@@ -312,8 +312,7 @@ chaipay/
 │           ├── router/              index.js + guard.js
 │           └── views/               每个业务域一个目录 + index.vue（含 chaipay、accounts）
 ├── scripts/demo.ps1                 八幕演示脚本
-├── .keys/                           chaipay 两对 RSA 密钥（演示用）
-├── .tools/                          项目自带 Maven（不进版本库）
+├── .tools/                          项目自带 Maven + 运行日志（不进版本库）
 └── docs/                            账务说明、面试问答
 ```
 

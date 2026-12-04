@@ -18,7 +18,6 @@ front.out.log
 .tools/
 
 # 密钥：演示用 RSA 私钥不入库（配置里也是演示值，生产应走密钥服务）
-.keys/
 *.pem
 
 # IDE
