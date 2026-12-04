@@ -97,7 +97,7 @@ try {
     Assert ($h.Status -eq 200 -and $h.Json.status -eq "UP") "服务在 $Base 正常响应"
 }
 catch {
-    Fail "连不上 $Base。先启动后端：cd corridor-web; java -jar target\corridor-web-1.0.0.jar"
+    Fail "连不上 $Base。先启动后端：cd source\back_end\corridor-web; java -jar target\corridor-web-1.0.0.jar"
     exit 1
 }
 
