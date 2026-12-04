@@ -76,6 +76,11 @@ export const STATUS = {
   SETTLED: { text: '已结算', type: 'success' },
   ACTIVE: { text: '启用', type: 'success' },
   DOWN: { text: '停用', type: 'info' },
+  SUCCESS: { text: '成功', type: 'success' },
+  CLOSED: { text: '已关闭', type: 'info' },
+  APPLIED: { text: '已受理', type: 'warning' },
+  PROCESSING: { text: '处理中', type: 'warning' },
+  FROZEN: { text: '已冻结', type: 'danger' },
   // chaipay 交易状态用的是网关协议里的原词，不另造一套中文码
   WAIT_BUYER_PAY: { text: '等待买家付款', type: 'warning' },
   TRADE_SUCCESS: { text: '交易成功', type: 'success' },

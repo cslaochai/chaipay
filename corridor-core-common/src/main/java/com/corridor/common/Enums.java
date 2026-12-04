@@ -55,6 +55,21 @@ public final class Enums {
     }
 
     public enum LedgerBizType {
-        CAPTURE, REFUND, CHANNEL_SETTLEMENT, MERCHANT_PAYOUT, DISPUTE, FX_CONVERSION
+        CAPTURE, REFUND, CHANNEL_SETTLEMENT, MERCHANT_PAYOUT, DISPUTE, FX_CONVERSION,
+        /** 余额充值入金：借备付金、贷用户负债 */
+        ACCOUNT_RECHARGE,
+        /** 余额支付：用户负债转商户待清算负债 */
+        ACCOUNT_PAY,
+        /** 提现出款：负债减少，手续费确认收入 */
+        ACCOUNT_WITHDRAW
+    }
+
+    /** 账户主体：买家钱包、商户结算、平台待清算 */
+    public enum AccountOwnerType {
+        BUYER, MERCHANT, PLATFORM
+    }
+
+    public enum PayAccountStatus {
+        ACTIVE, FROZEN, CLOSED
     }
 }

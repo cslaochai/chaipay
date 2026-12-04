@@ -35,5 +35,10 @@
       <groupId>com.corridor</groupId>
       <artifactId>corridor-core-spi</artifactId>
     </dependency>
+    <!-- 支付账户的资金动作要落到双分录账本上：账户表是业务账，ledger 是会计账，两者必须同步 -->
+    <dependency>
+      <groupId>com.corridor</groupId>
+      <artifactId>corridor-ms-ledger</artifactId>
+    </dependency>
   </dependencies>
 </project>

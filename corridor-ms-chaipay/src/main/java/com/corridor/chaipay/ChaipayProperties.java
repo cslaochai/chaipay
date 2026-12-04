@@ -42,4 +42,22 @@ public class ChaipayProperties {
 
     /** 通知重试次数上限 */
     private int notifyMaxRetry = 3;
+
+    /** 支付账户：充值单有效期（分钟），超时自动关单 */
+    private int rechargeExpireMinutes = 30;
+
+    /** 提现到账天数，真实业务 T+1，演示环境可调成 0 便于当天走完 */
+    private int withdrawArriveDays = 1;
+
+    /** 提现手续费率（万分之几），默认 5 表示 0.05% */
+    private int withdrawFeeBps = 5;
+
+    /** 提现手续费下限（分），默认 2 分，避免 1 元提现也走一趟银行 */
+    private long withdrawFeeMinMinor = 2;
+
+    /** 单笔限额默认值（分），开户未指定时用 */
+    private long defaultSingleLimitMinor = 500_000;
+
+    /** 日累计限额默认值（分） */
+    private long defaultDailyLimitMinor = 2_000_000;
 }
