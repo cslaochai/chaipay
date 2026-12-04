@@ -8,6 +8,7 @@ const menus = [
   { path: '/dashboard', label: '运行总览' },
   { path: '/payments', label: '交易' },
   { path: '/chaipay', label: 'chaipay 支付' },
+  { path: '/accounts', label: '支付账户' },
   { path: '/channels', label: '通道与路由' },
   { path: '/fx', label: '汇率与锁汇' },
   { path: '/settlement', label: '清算' },
