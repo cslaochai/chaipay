@@ -27,7 +27,7 @@ import java.util.List;
  * 第 3、4 项在跨日、在途场景下允许短暂差异，但差异必须有单据解释，不能凭空出现。
  */
 @Service
-public class ReconService {
+public class AccountReconService {
 
     private final PayAccountRepository accounts;
     private final PayAccountTxnRepository txns;
@@ -35,7 +35,7 @@ public class ReconService {
     private final PayWithdrawOrderRepository withdraws;
     private final AccountLedger ledger;
 
-    public ReconService(PayAccountRepository accounts, PayAccountTxnRepository txns,
+    public AccountReconService(PayAccountRepository accounts, PayAccountTxnRepository txns,
                         PayRechargeOrderRepository recharges, PayWithdrawOrderRepository withdraws,
                         AccountLedger ledger) {
         this.accounts = accounts;
@@ -107,3 +107,4 @@ public class ReconService {
                           long successOrdersWithoutChannelNo) {
     }
 }
+

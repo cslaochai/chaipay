@@ -108,15 +108,17 @@ public class AccountService {
         return record(accountNo, "UNFREEZE", "IN", amountMinor, bizNo, remark == null ? "超时释放冻结" : remark);
     }
 
-    /** 直接扣可用余额：只用于演示并发扣款，正常支付走 freeze → debitFrozen 两步 */
+    /** 直接扣可用余额：用于演示并发扣款。视同一次余额支付，同样要落账本，否则对账立刻差这一笔 */
     @Transactional
     public PayAccountTxn debit(String accountNo, long amountMinor, String bizNo, String remark) {
-        require(accountNo);
+        PayAccount account = require(accountNo);
         int rows = accounts.debitAvailable(accountNo, amountMinor, Enums.PayAccountStatus.ACTIVE.name());
         if (rows == 0) {
             throw new BizException("扣款失败：可用余额不足或账户不可用");
         }
-        return record(accountNo, "PAY", "OUT", amountMinor, bizNo, remark == null ? "余额扣款" : remark);
+        PayAccountTxn txn = record(accountNo, "PAY", "OUT", amountMinor, bizNo, remark == null ? "余额扣款" : remark);
+        ledger.pay(accountNo, account.getOwnerName(), amountMinor, account.getCurrency(), bizNo);
+        return txn;
     }
 
     /**

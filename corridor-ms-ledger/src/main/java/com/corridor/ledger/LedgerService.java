@@ -72,7 +72,8 @@ public class LedgerService {
         return txnId;
     }
 
-    private void ensureAccount(Posting p) {
+    /** 供上层预热科目用：并发首次记账时两个线程同时建同一个科目，会撞唯一键 */
+    public void ensureAccount(Posting p) {
         accountRepository.findByAccountNo(p.accountNo()).orElseGet(() -> {
             LedgerAccount account = new LedgerAccount();
             account.setAccountNo(p.accountNo());

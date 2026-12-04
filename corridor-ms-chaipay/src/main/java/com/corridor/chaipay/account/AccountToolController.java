@@ -16,16 +16,17 @@ import java.util.Map;
 @RequestMapping("/api/chaipay/account-tools")
 public class AccountToolController {
 
-    private final ReconService reconService;
+    private final AccountReconService reconService;
     private final AccountSimulationService simulationService;
 
-    public AccountToolController(ReconService reconService, AccountSimulationService simulationService) {
+    public AccountToolController(AccountReconService reconService,
+                                 AccountSimulationService simulationService) {
         this.reconService = reconService;
         this.simulationService = simulationService;
     }
 
     @GetMapping("/recon")
-    public ApiResult<ReconService.ReconResult> recon() {
+    public ApiResult<AccountReconService.ReconResult> recon() {
         return ApiResult.ok(reconService.recon());
     }
 
@@ -47,3 +48,4 @@ public class AccountToolController {
         };
     }
 }
+

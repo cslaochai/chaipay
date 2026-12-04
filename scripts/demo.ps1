@@ -2,13 +2,15 @@
 <#
   chaipay / 汇道 —— 资金一致性演示脚本
 
-  把面试里最容易被追问的六个场景按顺序演一遍：
+  把面试里最容易被追问的场景按顺序演一遍：
     1. 幂等键：同一个 key 只能扣一次钱
     2. 超时未知：先查证再决定，绝不直接判失败
     3. 通道拒付：换通道重试，对商户和外部世界 intentNo 不变
     4. 清算与三方对账：差异只标记、不抹平
     5. 退款与拒付：反向分录之后账本仍然平
     6. 锁汇：报价有效期与点差计算
+    7. chaipay 扫码付：下单、付款、通知入账、退款、拉账单
+    8. 支付账户：回调重放、并发扣减、提现退回、四面全平
 
   用法：
     pwsh -File scripts\demo.ps1
@@ -318,6 +320,43 @@ Info "intentStatus=$($chpRefund.Json.data.intentStatus)"
 
 $bill = Api "GET" "/api/chaipay/bill?date=$(Get-Date -Format 'yyyy-MM-dd')"
 Assert ($bill.Status -eq 200 -and $bill.Raw.Contains($chp.tradeNo)) "对账单里能查到这笔 tradeNo"
+
+# ---------------------------------------------------------------- 8
+Banner "8. 支付账户：回调重放、并发扣减、提现退回、四面全平"
+
+$sim = Api "POST" "/api/chaipay/account-tools/sim?scene=seed&count=3&amountMinor=5000"
+Assert ($sim.Status -eq 200) "造出 $($sim.Json.data.count) 个钱包账户并完成入金"
+
+$accNo = $sim.Json.data.accounts[0].Split('/')[0]
+Info "拿第一个账户演：$accNo"
+
+Step "开户幂等：同主体重复开户返回原账户"
+$openAgain = Api "POST" "/api/chaipay/accounts" @{
+    ownerType = "BUYER"; ownerId = "P20261203001"; ownerName = "王苗苗"; currency = "CNY"
+}
+Assert ($openAgain.Json.data.accountNo -eq $accNo) "没有生成第二个户"
+
+Step "回调重放：同一张充值单确认两次"
+$rch = (Api "POST" "/api/chaipay/recharges" @{ accountNo = $accNo; amountMinor = 1000; channel = "BANK_SIM" }).Json.data
+$before = [long](Api "GET" "/api/chaipay/accounts/$accNo").Json.data.availableMinor
+Api "POST" "/api/chaipay/recharges/$($rch.rechargeNo)/confirm" @{ channelTxnNo = "DEMO-TXN-1" } | Out-Null
+$dup = Api "POST" "/api/chaipay/recharges/$($rch.rechargeNo)/confirm" @{ channelTxnNo = "DEMO-TXN-1" }
+$after = [long](Api "GET" "/api/chaipay/accounts/$accNo").Json.data.availableMinor
+Assert ($dup.Json.data.status -eq "SUCCESS" -and ($after - $before) -eq 1000) "只入账一次，余额 +1000"
+
+Step "并发扣款：余额只够 10 笔，同时发 12 笔"
+$race = (Api "POST" "/api/chaipay/account-tools/sim?scene=race&amountMinor=100").Json.data
+Assert ($race.success -eq 10 -and $race.rejected -eq 2) "10 成功 / 2 因余额不足被拒"
+Assert ($race.balanceAfterMinor -eq 0) "余额正好扣到 0，没有透支也没有多扣"
+
+Step "提现失败：银行退票后本金与手续费回退"
+$wf = (Api "POST" "/api/chaipay/account-tools/sim?scene=withdraw-fail&amountMinor=100").Json.data
+Assert ($wf.status -eq "FAILED" -and $wf.refunded) "余额回到受理前 $($wf.balanceBeforeMinor) 分"
+
+Step "四面对账"
+$recon = (Api "GET" "/api/chaipay/account-tools/recon").Json.data
+Assert ($recon.balanced) "账户余额 = 流水净额 = 账本负债；充值单 = 入金流水；提现单 = 出款流水"
+Info "账户合计 $($recon.summary.accountTotalMinor) 分，备付金 $($recon.summary.bankAssetMinor) 分 = 余额 + 手续费 $($recon.summary.feeRevenueMinor) + 商户待清算 $($recon.summary.merchantPendingMinor)"
 
 # ---------------------------------------------------------------- 汇总
 Banner "汇总"

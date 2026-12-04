@@ -3,6 +3,7 @@ package com.corridor.chaipay.account;
 import com.corridor.common.Enums;
 import com.corridor.ledger.LedgerService;
 import com.corridor.ledger.Posting;
+import jakarta.annotation.PostConstruct;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -31,6 +32,18 @@ public class AccountLedger {
 
     public AccountLedger(LedgerService ledger) {
         this.ledger = ledger;
+    }
+
+    /**
+     * 启动时把平台自有的几个科目先建出来。
+     * 不预热的话，并发首笔入金会有两个线程同时判断「科目不存在」再各自 insert，
+     * 一个成功一个撞唯一键，那笔业务就白跑一次。
+     */
+    @PostConstruct
+    public void warmUpAccounts() {
+        ledger.ensureAccount(Posting.debit(BANK_SIM, "备付金-模拟银行", Enums.AccountType.ASSET, 1, "CNY"));
+        ledger.ensureAccount(Posting.credit(MERCHANT_PENDING, "商户待清算", Enums.AccountType.LIABILITY, 1, "CNY"));
+        ledger.ensureAccount(Posting.credit(FEE_REVENUE, "提现手续费收入", Enums.AccountType.REVENUE, 1, "CNY"));
     }
 
     /** 每个账户在账本里对应一个负债科目，账户号即科目号，对账时能一一对上 */
@@ -82,12 +95,16 @@ public class AccountLedger {
         ledger.post(Enums.LedgerBizType.ACCOUNT_WITHDRAW, refNo, postings);
     }
 
+    /**
+     * 账本的原始口径是「借 - 贷」。资产类借方为正，负债和收入类贷方为正，
+     * 所以对外给业务看的余额要取反，否则负债科目会显示成负数，对账时天天被误判成差错。
+     */
     public long liabilityBalance(String accountNo) {
-        return ledger.balanceOf(liabilityOf(accountNo));
+        return -ledger.balanceOf(liabilityOf(accountNo));
     }
 
     public long feeRevenueBalance() {
-        return ledger.balanceOf(FEE_REVENUE);
+        return -ledger.balanceOf(FEE_REVENUE);
     }
 
     public long bankBalance() {
@@ -95,6 +112,6 @@ public class AccountLedger {
     }
 
     public long merchantPendingBalance() {
-        return ledger.balanceOf(MERCHANT_PENDING);
+        return -ledger.balanceOf(MERCHANT_PENDING);
     }
 }

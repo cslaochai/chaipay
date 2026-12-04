@@ -65,7 +65,8 @@ public class AccountSimulationService {
     public Map<String, Object> race(long amountMinor) {
         PayAccount account = accountService.open(new AccountDtos.Open("BUYER", "P-SIM-RACE", "并发测试账户",
                 "CNY", 1_000_000L, 1_000_000L));
-        PayRechargeOrder recharge = rechargeService.create(account.getAccountNo(), amountMinor * 12, "ADMIN");
+        // 故意只准备 10 笔的钱，让 12 个并发请求去抢
+        PayRechargeOrder recharge = rechargeService.create(account.getAccountNo(), amountMinor * 10, "ADMIN");
         rechargeService.confirm(recharge.getRechargeNo(), "SIM-RACE-" + recharge.getRechargeNo());
 
         long balance = accountService.require(account.getAccountNo()).getAvailableMinor();
