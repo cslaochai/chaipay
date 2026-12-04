@@ -84,7 +84,7 @@ try {
 ```
 
 三个分支对应三种真实场景：改金额重发、并发重发、超时重发。
-演示脚本第一幕就是跑这个，能亲眼看到第二次是同 `intentNo` 的回放，第三次改金额是 409。
+同一个 key 重发，第二次拿到的是同 `intentNo` 的回放；改金额则直接 409。
 
 - 指纹 = 商户号 + 订单号 + 金额 + 币种 + 结算币种的 hash
 - 占位行带 24h 有效期，过期键在下次冲突回查时惰性回收（先删后插放在同一独立事务里），
@@ -121,7 +121,7 @@ try {
 2. 金额必须大于 0（方向由 DEBIT/CREDIT 表达，不靠负数）
 3. 借贷合计必须相等
 
-`GET /api/ledger/trial-balance` 按币种汇总借方和贷方，diff 必须为 0。演示脚本每跑完一轮都会验一次。
+`GET /api/ledger/trial-balance` 按币种汇总借方和贷方，diff 必须为 0，对账跑一轮就验一次。
 
 ### 3. 清算与对账：差异只标记，不抹平
 
@@ -218,12 +218,12 @@ HIS 侧配置在 `his-web/src/main/resources/application.yml` 的 `pay.chaipay` 
 
 ## 五、跑起来
 
-环境：JDK 21、Node 18+。项目自带 Maven 3.9.9（系统自带的 3.2.5 构建不了 Boot 3）。
+环境：JDK 21、Node 18+。打包走 IDEA 自带 Maven（Bundled Maven 3.9.9，跟 HIS 一样用 IDEA 的 Maven 面板）；系统 PATH 里那个 3.2.5 构建不了 Boot 3。
 
 ```powershell
 # 后端：目录跟 HIS 一样，源码在 source\back_end，前端的在 source\front
 cd E:\work_source\his_cslk\chaipay\source\back_end
-..\..\.tools\apache-maven-3.9.9\bin\mvn.cmd -DskipTests package
+# Maven 面板 clean → package，等价于 mvn -DskipTests package
 cd corridor-web
 java -jar target\corridor-web-1.0.0.jar
 
@@ -241,25 +241,6 @@ npm run dev
 
 数据库是 H2 文件库，落在 `source/back_end/corridor-web/data/`。删掉这个目录就是全新环境，启动会自动建表并灌种子数据。
 注意：枚举值变更（例如新增 attempt 状态）时 H2 的 check 约束不会随 `ddl-auto=update` 扩展，得删库重建。
-
-### 演示脚本
-
-```powershell
-pwsh -File scripts\demo.ps1
-```
-
-脚本按七幕跑，每幕都有断言，最后打印「全部 N 项检查通过」，当前是 31 项。可以对着屏幕讲，也可以当回归用。
-
-1. **幂等**：同 key 重发回放同一 intentNo，改金额 409
-2. **超时未知**：未查证前 retry 被拦，查证后落到终态
-3. **换通道重试**：首个通道拒绝，重试换通道，intentNo 不变
-4. **清算对账**：出批次、跑对账、三类差错、人工核实
-5. **退款拒付**：部分退款 + 拒付败诉，反向分录后试算仍平
-6. **锁汇**：报价、换算、点差计算
-7. **chaipay**：预下单 → 模拟付款 → 通知入账 → 部分退款 → 拉账单核对 tradeNo
-8. **支付账户**：造数开户 → 回调重放只入账一次 → 12 并发扣 10 笔余额 → 提现退票回退 → 四面全平
-
-同一天重复跑第 4 幕不会重复出批次，会出带序号的补批，所以脚本可以反复执行。
 
 ---
 
@@ -311,8 +292,6 @@ chaipay/
 │           ├── lib/                 金额/时间/状态字典
 │           ├── router/              index.js + guard.js
 │           └── views/               每个业务域一个目录 + index.vue（含 chaipay、accounts）
-├── scripts/demo.ps1                 八幕演示脚本
-├── .tools/                          项目自带 Maven + 运行日志（不进版本库）
 └── docs/                            账务说明、面试问答
 ```
 
