@@ -8,7 +8,7 @@ dist/
 node_modules/
 
 # 本地数据库与日志
-corridor-web/data/
+source/back_end/corridor-web/data/
 *.log
 run.out.log
 run.err.log

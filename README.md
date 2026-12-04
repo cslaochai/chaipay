@@ -221,14 +221,14 @@ HIS 侧配置在 `his-web/src/main/resources/application.yml` 的 `pay.chaipay` 
 环境：JDK 21、Node 18+。项目自带 Maven 3.9.9（系统自带的 3.2.5 构建不了 Boot 3）。
 
 ```powershell
-# 后端：多模块聚合构建，端口 8099（8080 常被别的项目占用）
-cd E:\work_source\his_cslk\chaipay
-.\tools\apache-maven-3.9.9\bin\mvn.cmd -DskipTests package
+# 后端：目录跟 HIS 一样，源码在 source\back_end，前端的在 source\front
+cd E:\work_source\his_cslk\chaipay\source\back_end
+..\..\.tools\apache-maven-3.9.9\bin\mvn.cmd -DskipTests package
 cd corridor-web
 java -jar target\corridor-web-1.0.0.jar
 
 # 前端，端口 5176，/api 与 /openapi 都代理到 8099
-cd corridor-console
+cd ..\front
 npm install
 npm run dev
 ```
@@ -237,9 +237,9 @@ npm run dev
 
 - 运营台：http://localhost:5176
 - Swagger：http://localhost:8099/swagger-ui.html
-- H2 控制台：http://localhost:8099/h2-console（JDBC URL 见 `corridor-web/src/main/resources/application.yml`）
+- H2 控制台：http://localhost:8099/h2-console（JDBC URL 见 `source/back_end/corridor-web/src/main/resources/application.yml`）
 
-数据库是 H2 文件库，落在 `corridor-web/data/`。删掉这个目录就是全新环境，启动会自动建表并灌种子数据。
+数据库是 H2 文件库，落在 `source/back_end/corridor-web/data/`。删掉这个目录就是全新环境，启动会自动建表并灌种子数据。
 注意：枚举值变更（例如新增 attempt 状态）时 H2 的 check 约束不会随 `ddl-auto=update` 扩展，得删库重建。
 
 ### 演示脚本
@@ -284,32 +284,36 @@ pwsh -File scripts\demo.ps1
 ## 七、目录
 
 ```
-chaipay/                             Maven 聚合 POM（Java 21 / Boot 3.3.6）
-├── corridor-core-common/            ApiResult、BizException、枚举、金额工具、outbox
-├── corridor-core-spi/               PaymentProductPort：产品模块调支付核心的唯一入口
-├── corridor-ms-merchant/            商户与费率
-├── corridor-ms-fx/                  汇率、报价、锁汇、币种小数位
-├── corridor-ms-channel/             通道模型 + adapter/（三个模拟实现 + Stripe 骨架）
-├── corridor-ms-ledger/              双分录账本
-├── corridor-ms-payment/             intent/attempt/refund 状态机、幂等、路由、风控
-├── corridor-ms-chaipay/             类支付宝开放平台
-│   ├── gateway/                     开放平台接口、收银台、通知重试
-│   ├── client/                      商户侧客户端（签名、验签）
-│   ├── account/                     支付账户：余额、充值、提现、冻结、对账、场景剧本
-│   ├── service/                     产品编排（下单/查/关/退/账单）
-│   └── support/                     RSA2 待签串、元分换算
-├── corridor-ms-settlement/          清算批次、补批
-├── corridor-ms-dispute/             拒付生命周期
-├── corridor-ms-platform/            运营指标、模拟流量、种子数据
-├── corridor-web/                    启动模块 + application.yml + data/
-├── corridor-console/                Vue 3 + Vite + Element Plus
-│   └── src/
-│       ├── api/                     request.js + 每个业务域一个模块
-│       ├── lib/                     金额/时间/状态字典
-│       ├── router/                  index.js + guard.js
-│       └── views/                   每个业务域一个目录 + index.vue（含 chaipay）
-├── scripts/demo.ps1                 七幕演示脚本
+chaipay/
+├── source/
+│   ├── back_end/                    Maven 聚合根（Java 21 / Boot 3.3.6）
+│   │   ├── pom.xml
+│   │   ├── corridor-core-common/    ApiResult、BizException、枚举、金额工具、outbox
+│   │   ├── corridor-core-spi/       PaymentProductPort：产品模块调支付核心的唯一入口
+│   │   ├── corridor-ms-merchant/    商户与费率
+│   │   ├── corridor-ms-fx/          汇率、报价、锁汇、币种小数位
+│   │   ├── corridor-ms-channel/     通道模型 + adapter/（三个模拟实现 + Stripe 骨架）
+│   │   ├── corridor-ms-ledger/      双分录账本
+│   │   ├── corridor-ms-payment/     intent/attempt/refund 状态机、幂等、路由、风控
+│   │   ├── corridor-ms-chaipay/     类支付宝开放平台
+│   │   │   ├── gateway/             开放平台接口、收银台、通知重试
+│   │   │   ├── client/              商户侧客户端（签名、验签）
+│   │   │   ├── account/             支付账户：余额、充值、提现、冻结、对账、场景剧本
+│   │   │   ├── service/             产品编排（下单/查/关/退/账单）
+│   │   │   └── support/             RSA2 待签串、元分换算
+│   │   ├── corridor-ms-settlement/  清算批次、补批
+│   │   ├── corridor-ms-dispute/     拒付生命周期
+│   │   ├── corridor-ms-platform/    运营指标、模拟流量、种子数据
+│   │   └── corridor-web/            启动模块 + application.yml + data/
+│   └── front/                       Vue 3 + Vite + Element Plus
+│       └── src/
+│           ├── api/                 request.js + 每个业务域一个模块
+│           ├── lib/                 金额/时间/状态字典
+│           ├── router/              index.js + guard.js
+│           └── views/               每个业务域一个目录 + index.vue（含 chaipay、accounts）
+├── scripts/demo.ps1                 八幕演示脚本
 ├── .keys/                           chaipay 两对 RSA 密钥（演示用）
+├── .tools/                          项目自带 Maven（不进版本库）
 └── docs/                            账务说明、面试问答
 ```
 
