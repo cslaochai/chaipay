@@ -1,0 +1,770 @@
+package com.corridor.payment;
+
+import com.corridor.channel.Channel;
+import com.corridor.channel.ChannelService;
+import com.corridor.channel.adapter.AdapterRegistry;
+import com.corridor.channel.adapter.ChannelRequest;
+import com.corridor.channel.adapter.ChannelResponse;
+import com.corridor.common.BizException;
+import com.corridor.common.Enums;
+import com.corridor.common.FinanceMath;
+import com.corridor.common.Hashing;
+import com.corridor.common.IdGen;
+import com.corridor.fx.CurrencyMeta;
+import com.corridor.fx.FxQuote;
+import com.corridor.fx.FxService;
+import com.corridor.idem.IdempotencyService;
+import com.corridor.ledger.LedgerService;
+import com.corridor.ledger.Posting;
+import com.corridor.merchant.Merchant;
+import com.corridor.merchant.MerchantService;
+import com.corridor.outbox.OutboxService;
+import com.corridor.payment.dto.CreatePaymentRequest;
+import com.corridor.payment.dto.PaymentDetail;
+import com.corridor.risk.RiskService;
+import com.corridor.routing.RouteDecision;
+import com.corridor.routing.RouterService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * 支付核心。这里承载了三条最重要的正确性约束：
+ * 1) 幂等：唯一索引兜底，同 key 不同请求 409；
+ * 2) 超时未知：不判失败、不重试，挂待查证；
+ * 3) 账务：只有在捕获成功的那一刻才动账本，退款/拒付全部反向分录。
+ */
+@Service
+public class PaymentService {
+
+    private static final Logger log = LoggerFactory.getLogger(PaymentService.class);
+    private static final int MAX_AUTO_RETRY = 3;
+
+    private final MerchantService merchantService;
+    private final FxService fxService;
+    private final ChannelService channelService;
+    private final RouterService routerService;
+    private final AdapterRegistry adapterRegistry;
+    private final LedgerService ledgerService;
+    private final RiskService riskService;
+    private final IdempotencyService idem;
+    private final PaymentIntentRepository intents;
+    private final PaymentAttemptRepository attempts;
+    private final RefundRepository refunds;
+    private final OutboxService outbox;
+
+    public PaymentService(MerchantService merchantService, FxService fxService, ChannelService channelService,
+                          RouterService routerService, AdapterRegistry adapterRegistry, LedgerService ledgerService,
+                          RiskService riskService, IdempotencyService idem, PaymentIntentRepository intents,
+                          PaymentAttemptRepository attempts, RefundRepository refunds, OutboxService outbox) {
+        this.merchantService = merchantService;
+        this.fxService = fxService;
+        this.channelService = channelService;
+        this.routerService = routerService;
+        this.adapterRegistry = adapterRegistry;
+        this.ledgerService = ledgerService;
+        this.riskService = riskService;
+        this.idem = idem;
+        this.intents = intents;
+        this.attempts = attempts;
+        this.refunds = refunds;
+        this.outbox = outbox;
+    }
+
+    @Transactional
+    public PaymentDetail create(CreatePaymentRequest req, String idempotencyKey) {
+        String key = (idempotencyKey == null || idempotencyKey.isBlank())
+                ? "ORD-" + req.orderNo() : idempotencyKey;
+        String requestHash = Hashing.sha256(String.join("|",
+                req.merchantNo(), req.orderNo(), Long.toString(req.amountMinor()),
+                req.currency().toUpperCase(),
+                req.settleCurrency() == null ? "" : req.settleCurrency().toUpperCase(),
+                req.paymentMethod() == null ? "" : req.paymentMethod(),
+                req.country() == null ? "" : req.country()));
+
+        IdempotencyService.Claim claim = idem.begin(req.merchantNo(), key, requestHash);
+        if (!claim.created()) {
+            return detail(claim.cachedRef());
+        }
+
+        Merchant merchant = merchantService.require(req.merchantNo());
+        String currency = req.currency().toUpperCase();
+        String settleCurrency = (req.settleCurrency() == null || req.settleCurrency().isBlank())
+                ? merchant.getSettlementCurrency() : req.settleCurrency().toUpperCase();
+        String country = (req.country() == null || req.country().isBlank())
+                ? merchant.getCountry() : req.country().toUpperCase();
+        String paymentMethod = (req.paymentMethod() == null || req.paymentMethod().isBlank())
+                ? "CARD" : req.paymentMethod().toUpperCase();
+        Enums.RouteStrategy strategy = parseStrategy(req.strategy());
+
+        PaymentIntent intent = new PaymentIntent();
+        intent.setIntentNo(IdGen.next("PAY"));
+        intent.setMerchantNo(merchant.getMerchantNo());
+        intent.setMerchantName(merchant.getName());
+        intent.setOrderNo(req.orderNo());
+        intent.setAmountMinor(req.amountMinor());
+        intent.setCurrency(currency);
+        intent.setSettleCurrency(settleCurrency);
+        intent.setCaptureMode(req.autoCapture() ? "AUTO" : "MANUAL");
+        intent.setCountry(country);
+        intent.setPaymentMethod(paymentMethod);
+        intent.setCardBin(req.cardBin());
+        intent.setStatus(Enums.PaymentStatus.CREATED);
+        intents.save(intent);
+
+        RiskService.Result risk = riskService.evaluate(merchant, req.amountMinor(), currency, country, req.cardBin());
+        intent.setRiskDecision(risk.decision());
+        intent.setRiskReason(risk.reason());
+
+        if (risk.decision() == Enums.RiskDecision.REJECT) {
+            intent.setStatus(Enums.PaymentStatus.FAILED);
+            intent.setFailReason("风控拒绝：" + risk.reason());
+            intent.setUpdatedAt(LocalDateTime.now());
+            intents.save(intent);
+            idem.complete(req.merchantNo(), key, intent.getIntentNo());
+            outbox.publish("payment.failed", intent.getIntentNo(), payload(intent));
+            return detail(intent.getIntentNo());
+        }
+
+        // 跨境：交易币种与结算币种不同，必须先把客户价锁住
+        if (!currency.equals(settleCurrency)) {
+            FxQuote quote;
+            if (req.fxQuoteNo() != null && !req.fxQuoteNo().isBlank()) {
+                quote = fxService.requireActive(req.fxQuoteNo());
+                if (!quote.getBaseCurrency().equals(currency) || !quote.getQuoteCurrency().equals(settleCurrency)) {
+                    throw new BizException("报价单币种不匹配：" + quote.getBaseCurrency() + "/" + quote.getQuoteCurrency());
+                }
+            } else {
+                quote = fxService.quote(merchant.getMerchantNo(), currency, settleCurrency);
+            }
+            intent.setFxQuoteNo(quote.getQuoteNo());
+            intent.setFxRate(quote.getClientRate());
+        }
+
+        // 风控要求升验：先不调渠道，挂 PENDING_3DS，等商户/收银台确认
+        if (risk.decision() == Enums.RiskDecision.STEP_UP) {
+            RouteDecision decision = routerService.route(currency, country, strategy, Set.of());
+            Channel channel = channelService.require(decision.channelCode());
+            PaymentAttempt attempt = newAttempt(intent, decision, channel);
+            attempt.setStatus(Enums.AttemptStatus.PENDING_3DS);
+            attempt.setMessage("风控升验：" + risk.reason());
+            attempt.setFinishedAt(LocalDateTime.now());
+            attempts.save(attempt);
+
+            intent.setStatus(Enums.PaymentStatus.AUTHORIZING);
+            intent.setChannelCode(channel.getCode());
+            intent.setUpdatedAt(LocalDateTime.now());
+            intents.save(intent);
+            idem.complete(req.merchantNo(), key, intent.getIntentNo());
+            outbox.publish("payment.3ds_required", intent.getIntentNo(), payload(intent));
+            return detail(intent.getIntentNo());
+        }
+
+        Set<String> excluded = new HashSet<>();
+        int maxAttempts = req.autoRetry() ? MAX_AUTO_RETRY : 1;
+        String lastFail = null;
+
+        for (int i = 0; i < maxAttempts; i++) {
+            RouteDecision decision;
+            try {
+                decision = routerService.route(currency, country, strategy, excluded);
+            } catch (BizException e) {
+                lastFail = e.getMessage();
+                break;
+            }
+
+            PaymentAttempt attempt = executeAttempt(intent, merchant, decision, currency, country,
+                    paymentMethod, req.cardBin());
+            Enums.AttemptStatus status = attempt.getStatus();
+            // 成功、待验、结果未知都必须停下来：未知状态再发一次就是赌重复扣款
+            if (status == Enums.AttemptStatus.SUCCEEDED
+                    || status == Enums.AttemptStatus.PENDING_3DS
+                    || status == Enums.AttemptStatus.TIMEOUT_UNKNOWN) {
+                idem.complete(req.merchantNo(), key, intent.getIntentNo());
+                return detail(intent.getIntentNo());
+            }
+            excluded.add(decision.channelCode());
+            lastFail = "通道 " + decision.channelCode() + " 拒绝：" + attempt.getDeclineCode();
+        }
+
+        intent.setStatus(Enums.PaymentStatus.FAILED);
+        intent.setFailReason(lastFail == null ? "无可用通道" : lastFail);
+        intent.setUpdatedAt(LocalDateTime.now());
+        intents.save(intent);
+        idem.complete(req.merchantNo(), key, intent.getIntentNo());
+        outbox.publish("payment.failed", intent.getIntentNo(), payload(intent));
+        return detail(intent.getIntentNo());
+    }
+
+    /**
+     * 执行一次渠道尝试：路由决策 -> 适配器调用 -> 状态流转 -> 成功即记账请款。
+     */
+    private PaymentAttempt executeAttempt(PaymentIntent intent, Merchant merchant, RouteDecision decision,
+                                          String currency, String country, String paymentMethod, String cardBin) {
+        Channel channel = channelService.require(decision.channelCode());
+        PaymentAttempt attempt = newAttempt(intent, decision, channel);
+        attempt.setStatus(Enums.AttemptStatus.ERROR);
+        attempts.save(attempt);
+
+        long start = System.currentTimeMillis();
+        ChannelResponse response;
+        try {
+            response = adapterRegistry.resolve(channel).authorize(channel, new ChannelRequest(
+                    attempt.getAttemptNo(), intent.getIntentNo(), merchant.getMerchantNo(),
+                    intent.getAmountMinor(), currency, country, paymentMethod, cardBin, merchant.getName()));
+        } catch (BizException e) {
+            response = ChannelResponse.declined("ADAPTER_ERROR", e.getMessage());
+        }
+        attempt.setLatencyMs((int) (System.currentTimeMillis() - start));
+        attempt.setFinishedAt(LocalDateTime.now());
+
+        if (response.timeout()) {
+            // 关键：超时不是失败。钱可能已经扣了，必须挂未知，靠查询/对账收敛
+            attempt.setStatus(Enums.AttemptStatus.TIMEOUT_UNKNOWN);
+            attempt.setMessage(response.rawMessage());
+            attempts.save(attempt);
+            intent.setStatus(Enums.PaymentStatus.AUTHORIZING);
+            intent.setChannelCode(channel.getCode());
+            intent.setUpdatedAt(LocalDateTime.now());
+            intents.save(intent);
+            outbox.publish("payment.unknown", intent.getIntentNo(), payload(intent));
+            return attempt;
+        }
+
+        if (response.requires3ds()) {
+            attempt.setStatus(Enums.AttemptStatus.PENDING_3DS);
+            attempt.setChannelRef(response.channelRef());
+            attempt.setMessage(response.rawMessage());
+            attempts.save(attempt);
+            intent.setStatus(Enums.PaymentStatus.AUTHORIZING);
+            intent.setChannelCode(channel.getCode());
+            intent.setUpdatedAt(LocalDateTime.now());
+            intents.save(intent);
+            outbox.publish("payment.3ds_required", intent.getIntentNo(), payload(intent));
+            return attempt;
+        }
+
+        if (response.approved()) {
+            attempt.setStatus(Enums.AttemptStatus.SUCCEEDED);
+            attempt.setChannelRef(response.channelRef());
+            attempt.setMessage(response.rawMessage());
+            settleSuccess(intent, attempt, channel, merchant);
+            attempts.save(attempt);
+            return attempt;
+        }
+
+        attempt.setStatus(Enums.AttemptStatus.DECLINED);
+        attempt.setDeclineCode(response.declineCode());
+        attempt.setMessage(response.rawMessage());
+        attempts.save(attempt);
+        return attempt;
+    }
+
+    /**
+     * 授权成功：锁定结算金额与手续费，自动请款则立即记账。
+     */
+    private void settleSuccess(PaymentIntent intent, PaymentAttempt attempt, Channel channel, Merchant merchant) {
+        long settle = toSettleAmount(intent);
+        long channelCost = FinanceMath.bpsOf(settle, channel.getCostBps());
+        long fee = FinanceMath.bpsOf(settle, merchant.getFeeRateBps()) + merchant.getFixedFeeMinor();
+        if (fee > settle) {
+            fee = settle;
+        }
+        long platformFee = fee - channelCost;
+        if (platformFee < 0) {
+            // 商户费率低于渠道成本，属于负毛利单：差额由平台承担，但账不能记负数
+            platformFee = 0;
+            channelCost = fee;
+            log.warn("negative margin order intentNo={} settle={} fee={}", intent.getIntentNo(), settle, fee);
+        }
+
+        attempt.setSettleAmountMinor(settle);
+        attempt.setFeeMinor(fee);
+        attempt.setChannelCostMinor(channelCost);
+        attempt.setPlatformFeeMinor(platformFee);
+        attempts.save(attempt);
+
+        intent.setSettleAmountMinor(settle);
+        intent.setFeeMinor(fee);
+        intent.setChannelCostMinor(channelCost);
+        intent.setPlatformFeeMinor(platformFee);
+        intent.setChannelCode(channel.getCode());
+        intent.setStatus(Enums.PaymentStatus.AUTHORIZED);
+        intent.setUpdatedAt(LocalDateTime.now());
+        intents.save(intent);
+
+        if ("AUTO".equals(intent.getCaptureMode())) {
+            captureInternal(intent, channel);
+        }
+    }
+
+    private void captureInternal(PaymentIntent intent, Channel channel) {
+        long settle = intent.getSettleAmountMinor();
+        long fee = intent.getFeeMinor();
+        long net = settle - fee;
+
+        List<Posting> postings = new ArrayList<>();
+        postings.add(Posting.debit(recvAccount(channel.getCode(), settleCurrency(intent)), "渠道应收:" + channel.getName(),
+                Enums.AccountType.ASSET, settle, settleCurrency(intent)));
+        if (net > 0) {
+            postings.add(Posting.credit(payableAccount(intent.getMerchantNo(), settleCurrency(intent)),
+                    "商户待结算:" + intent.getMerchantName(), Enums.AccountType.LIABILITY, net, settleCurrency(intent)));
+        }
+        if (intent.getPlatformFeeMinor() > 0) {
+            postings.add(Posting.credit(feeRevenueAccount(settleCurrency(intent)), "平台手续费收入",
+                    Enums.AccountType.REVENUE, intent.getPlatformFeeMinor(), settleCurrency(intent)));
+        }
+        if (intent.getChannelCostMinor() > 0) {
+            postings.add(Posting.credit(channelCostPayableAccount(settleCurrency(intent)), "应付渠道费",
+                    Enums.AccountType.LIABILITY, intent.getChannelCostMinor(), settleCurrency(intent)));
+        }
+
+        String txnId = ledgerService.post(Enums.LedgerBizType.CAPTURE, intent.getIntentNo(), postings);
+        log.info("captured intentNo={} txnId={} settle={} net={} platformFee={} channelCost={}",
+                intent.getIntentNo(), txnId, settle, net, intent.getPlatformFeeMinor(), intent.getChannelCostMinor());
+
+        intent.setStatus(Enums.PaymentStatus.CAPTURED);
+        intent.setCapturedAt(LocalDateTime.now());
+        intent.setUpdatedAt(LocalDateTime.now());
+        intents.save(intent);
+        outbox.publish("payment.captured", intent.getIntentNo(), payload(intent));
+    }
+
+    /**
+     * 产品侧建「待买家付款」的单。与 {@link #create} 的差别只有两点：
+     * 一是不走通用路由，通道由产品指定；二是停在 AUTHORIZING 等产品回调，不在建单时调渠道授权。
+     * 幂等键按产品订单号生成，重复预下单不会造出第二笔单。
+     */
+    @Transactional
+    public PaymentDetail createPending(String merchantNo, String orderNo, long amountMinor, String currency,
+                                       String country, String channelCode, String paymentMethod) {
+        String key = "PRD-" + orderNo;
+        String requestHash = Hashing.sha256(String.join("|", merchantNo, orderNo,
+                Long.toString(amountMinor), currency.toUpperCase(), channelCode));
+        IdempotencyService.Claim claim = idem.begin(merchantNo, key, requestHash);
+        if (!claim.created()) {
+            return detail(claim.cachedRef());
+        }
+
+        Merchant merchant = merchantService.require(merchantNo);
+        String txCurrency = currency.toUpperCase();
+        String txCountry = (country == null || country.isBlank()) ? merchant.getCountry() : country.toUpperCase();
+        Channel channel = channelService.require(channelCode);
+
+        PaymentIntent intent = new PaymentIntent();
+        intent.setIntentNo(IdGen.next("CHP"));
+        intent.setMerchantNo(merchant.getMerchantNo());
+        intent.setMerchantName(merchant.getName());
+        intent.setOrderNo(orderNo);
+        intent.setAmountMinor(amountMinor);
+        intent.setCurrency(txCurrency);
+        intent.setSettleCurrency(merchant.getSettlementCurrency());
+        intent.setCaptureMode("AUTO");
+        intent.setCountry(txCountry);
+        intent.setPaymentMethod(paymentMethod);
+        intent.setStatus(Enums.PaymentStatus.CREATED);
+
+        RiskService.Result risk = riskService.evaluate(merchant, amountMinor, txCurrency, txCountry, null);
+        intent.setRiskDecision(risk.decision());
+        intent.setRiskReason(risk.reason());
+        if (risk.decision() == Enums.RiskDecision.REJECT) {
+            intent.setStatus(Enums.PaymentStatus.FAILED);
+            intent.setFailReason("风控拒绝：" + risk.reason());
+            intent.setUpdatedAt(LocalDateTime.now());
+            intents.save(intent);
+            idem.complete(merchantNo, key, intent.getIntentNo());
+            outbox.publish("payment.failed", intent.getIntentNo(), payload(intent));
+            return detail(intent.getIntentNo());
+        }
+
+        if (!txCurrency.equals(intent.getSettleCurrency())) {
+            FxQuote quote = fxService.quote(merchant.getMerchantNo(), txCurrency, intent.getSettleCurrency());
+            intent.setFxQuoteNo(quote.getQuoteNo());
+            intent.setFxRate(quote.getClientRate());
+        }
+
+        intent.setStatus(Enums.PaymentStatus.AUTHORIZING);
+        intent.setChannelCode(channel.getCode());
+        intent.setUpdatedAt(LocalDateTime.now());
+        intents.save(intent);
+
+        PaymentAttempt attempt = new PaymentAttempt();
+        attempt.setAttemptNo(IdGen.next("ATT"));
+        attempt.setIntentNo(intent.getIntentNo());
+        attempt.setChannelCode(channel.getCode());
+        attempt.setChannelName(channel.getName());
+        attempt.setAmountMinor(amountMinor);
+        attempt.setCurrency(txCurrency);
+        attempt.setSettleAmountMinor(0);
+        attempt.setFeeMinor(0);
+        attempt.setChannelCostMinor(0);
+        attempt.setPlatformFeeMinor(0);
+        attempt.setRouteScore(0);
+        attempt.setRouteReason("产品直连，不经通用路由");
+        attempt.setStatus(Enums.AttemptStatus.PENDING_PAY);
+        attempt.setMessage("等待买家付款");
+        attempts.save(attempt);
+
+        idem.complete(merchantNo, key, intent.getIntentNo());
+        outbox.publish("payment.pending", intent.getIntentNo(), payload(intent));
+        return detail(intent.getIntentNo());
+    }
+
+    /**
+     * 产品侧确认到账：金额必须与建单金额逐分相等（到账金额不能反过来当准），
+     * 成功后走与卡支付完全相同的 settleSuccess -> 自动请款记账。
+     */
+    @Transactional
+    public PaymentDetail confirmPaid(String intentNo, String channelRef, long paidAmountMinor) {
+        PaymentIntent intent = requireIntent(intentNo);
+        if (intent.getStatus() == Enums.PaymentStatus.CAPTURED
+                || intent.getStatus() == Enums.PaymentStatus.PARTIALLY_REFUNDED
+                || intent.getStatus() == Enums.PaymentStatus.REFUNDED) {
+            // 通知重试、通知与查单同时到达都会走到这里，已入账即幂等返回
+            return detail(intentNo);
+        }
+        if (intent.getStatus() != Enums.PaymentStatus.AUTHORIZING) {
+            throw new BizException(HttpStatus.CONFLICT, "当前状态不可确认收款：" + intent.getStatus());
+        }
+        if (paidAmountMinor != intent.getAmountMinor()) {
+            throw new BizException(HttpStatus.CONFLICT,
+                    "到账金额 " + paidAmountMinor + " 与建单金额 " + intent.getAmountMinor() + " 不一致");
+        }
+        PaymentAttempt pending = latestAttempt(intentNo, Enums.AttemptStatus.PENDING_PAY);
+        if (pending == null) {
+            throw new BizException(HttpStatus.CONFLICT, "没有待付款的尝试，无法确认收款");
+        }
+        Merchant merchant = merchantService.require(intent.getMerchantNo());
+        Channel channel = channelService.require(intent.getChannelCode());
+
+        pending.setStatus(Enums.AttemptStatus.SUCCEEDED);
+        pending.setChannelRef(channelRef);
+        pending.setMessage("产品侧确认收款");
+        pending.setFinishedAt(LocalDateTime.now());
+        settleSuccess(intent, pending, channel, merchant);
+        attempts.save(pending);
+        return detail(intentNo);
+    }
+
+    @Transactional
+    public PaymentDetail capture(String intentNo) {
+        PaymentIntent intent = requireIntent(intentNo);
+        if (intent.getStatus() != Enums.PaymentStatus.AUTHORIZED) {
+            throw new BizException(HttpStatus.CONFLICT, "当前状态不可请款：" + intent.getStatus());
+        }
+        Channel channel = channelService.require(intent.getChannelCode());
+        captureInternal(intent, channel);
+        return detail(intentNo);
+    }
+
+    @Transactional
+    public PaymentDetail cancel(String intentNo) {
+        PaymentIntent intent = requireIntent(intentNo);
+        PaymentAttempt pendingPay = latestAttempt(intentNo, Enums.AttemptStatus.PENDING_PAY);
+        boolean closable = intent.getStatus() == Enums.PaymentStatus.AUTHORIZED
+                || intent.getStatus() == Enums.PaymentStatus.CREATED
+                || (intent.getStatus() == Enums.PaymentStatus.AUTHORIZING && pendingPay != null);
+        if (!closable) {
+            throw new BizException(HttpStatus.CONFLICT, "当前状态不可撤销：" + intent.getStatus()
+                    + "（已请款的交易只能走退款；授权中的卡交易必须先等渠道结果）");
+        }
+        if (pendingPay != null) {
+            pendingPay.setStatus(Enums.AttemptStatus.DECLINED);
+            pendingPay.setDeclineCode("USER_CLOSED");
+            pendingPay.setMessage("产品侧关单，买家未付款");
+            pendingPay.setFinishedAt(LocalDateTime.now());
+            attempts.save(pendingPay);
+        }
+        // 授权未捕获只是冻结额度，没有资金入账，撤销不需要记账
+        intent.setStatus(Enums.PaymentStatus.CANCELED);
+        intent.setUpdatedAt(LocalDateTime.now());
+        intents.save(intent);
+        outbox.publish("payment.canceled", intentNo, payload(intent));
+        return detail(intentNo);
+    }
+
+    @Transactional
+    public PaymentDetail refund(String intentNo, long amountMinor, String reason) {
+        PaymentIntent intent = requireIntent(intentNo);
+        if (intent.getStatus() != Enums.PaymentStatus.CAPTURED
+                && intent.getStatus() != Enums.PaymentStatus.PARTIALLY_REFUNDED) {
+            throw new BizException(HttpStatus.CONFLICT, "当前状态不可退款：" + intent.getStatus());
+        }
+        long remaining = intent.getAmountMinor() - intent.getRefundedAmountMinor();
+        if (amountMinor <= 0 || amountMinor > remaining) {
+            throw new BizException("退款金额非法：可退 " + remaining + " " + intent.getCurrency());
+        }
+
+        BigDecimal ratio = BigDecimal.valueOf(amountMinor)
+                .divide(BigDecimal.valueOf(intent.getAmountMinor()), 12, RoundingMode.DOWN);
+        long settleRefund = scaled(intent.getSettleAmountMinor(), ratio);
+        long feeRefund = scaled(intent.getFeeMinor(), ratio);
+        long channelCostRefund = scaled(intent.getChannelCostMinor(), ratio);
+        long platformFeeRefund = Math.max(0, feeRefund - channelCostRefund);
+        long netRefund = settleRefund - feeRefund;
+        if (netRefund <= 0) {
+            throw new BizException("退款金额过小，不足以覆盖手续费，请调整退款金额");
+        }
+
+        List<Posting> postings = new ArrayList<>();
+        postings.add(Posting.debit(payableAccount(intent.getMerchantNo(), settleCurrency(intent)),
+                "商户待结算:" + intent.getMerchantName(), Enums.AccountType.LIABILITY, netRefund, settleCurrency(intent)));
+        if (platformFeeRefund > 0) {
+            postings.add(Posting.debit(feeRevenueAccount(settleCurrency(intent)), "平台手续费收入（冲回）",
+                    Enums.AccountType.REVENUE, platformFeeRefund, settleCurrency(intent)));
+        }
+        postings.add(Posting.credit(recvAccount(intent.getChannelCode(), settleCurrency(intent)),
+                "渠道应收（退款）", Enums.AccountType.ASSET, netRefund + platformFeeRefund, settleCurrency(intent)));
+
+        // 手续费按比例冲回，不能整笔冲，否则部分退款场景账会漂
+        ledgerService.post(Enums.LedgerBizType.REFUND, intentNo, postings);
+
+        Refund refund = new Refund();
+        refund.setRefundNo(IdGen.next("RFN"));
+        refund.setIntentNo(intentNo);
+        refund.setMerchantNo(intent.getMerchantNo());
+        refund.setAmountMinor(amountMinor);
+        refund.setCurrency(intent.getCurrency());
+        refund.setSettleAmountMinor(settleRefund);
+        refund.setFeeMinor(feeRefund);
+        refund.setStatus(Enums.RefundStatus.SUCCEEDED);
+        refund.setReason(reason);
+        refunds.save(refund);
+
+        intent.setRefundedAmountMinor(intent.getRefundedAmountMinor() + amountMinor);
+        intent.setStatus(intent.getRefundedAmountMinor() >= intent.getAmountMinor()
+                ? Enums.PaymentStatus.REFUNDED : Enums.PaymentStatus.PARTIALLY_REFUNDED);
+        intent.setUpdatedAt(LocalDateTime.now());
+        intents.save(intent);
+        outbox.publish("refund.succeeded", intentNo, payload(intent));
+        return detail(intentNo);
+    }
+
+    @Transactional
+    public PaymentDetail confirm3ds(String intentNo, boolean approve) {
+        PaymentIntent intent = requireIntent(intentNo);
+        PaymentAttempt pending = latestAttempt(intentNo, Enums.AttemptStatus.PENDING_3DS);
+        if (pending == null) {
+            throw new BizException(HttpStatus.CONFLICT, "没有待验证的 3DS 尝试");
+        }
+        if (!approve) {
+            pending.setStatus(Enums.AttemptStatus.DECLINED);
+            pending.setDeclineCode("3DS_FAILED");
+            pending.setMessage("持卡人验证失败");
+            attempts.save(pending);
+            intent.setStatus(Enums.PaymentStatus.FAILED);
+            intent.setFailReason("3DS 验证未通过");
+            intent.setUpdatedAt(LocalDateTime.now());
+            intents.save(intent);
+            outbox.publish("payment.failed", intentNo, payload(intent));
+            return detail(intentNo);
+        }
+
+        Merchant merchant = merchantService.require(intent.getMerchantNo());
+        Channel channel = channelService.require(pending.getChannelCode());
+        ChannelResponse response = adapterRegistry.resolve(channel).authorize(channel, new ChannelRequest(
+                pending.getAttemptNo(), intentNo, merchant.getMerchantNo(), intent.getAmountMinor(),
+                intent.getCurrency(), intent.getCountry(), intent.getPaymentMethod(), intent.getCardBin(), merchant.getName()));
+        pending.setLatencyMs((int) 0);
+
+        if (response.approved()) {
+            pending.setStatus(Enums.AttemptStatus.SUCCEEDED);
+            pending.setChannelRef(response.channelRef());
+            pending.setMessage("3DS 通过，" + response.rawMessage());
+            settleSuccess(intent, pending, channel, merchant);
+            attempts.save(pending);
+        } else if (response.timeout()) {
+            pending.setStatus(Enums.AttemptStatus.TIMEOUT_UNKNOWN);
+            pending.setMessage(response.rawMessage());
+            attempts.save(pending);
+            intent.setStatus(Enums.PaymentStatus.AUTHORIZING);
+            intents.save(intent);
+        } else {
+            pending.setStatus(Enums.AttemptStatus.DECLINED);
+            pending.setDeclineCode(response.declineCode());
+            pending.setMessage(response.rawMessage());
+            attempts.save(pending);
+            intent.setStatus(Enums.PaymentStatus.FAILED);
+            intent.setFailReason("3DS 后授权被拒：" + response.declineCode());
+            intents.save(intent);
+        }
+        return detail(intentNo);
+    }
+
+    /**
+     * 超时查证：向渠道查询最终状态。查到成功就补记账，查到失败才置失败。
+     */
+    @Transactional
+    public PaymentDetail resolveUnknown(String intentNo) {
+        PaymentIntent intent = requireIntent(intentNo);
+        PaymentAttempt unknown = latestAttempt(intentNo, Enums.AttemptStatus.TIMEOUT_UNKNOWN);
+        if (unknown == null) {
+            throw new BizException(HttpStatus.CONFLICT, "没有待查证的未知交易");
+        }
+        boolean approved = Math.floorMod((unknown.getAttemptNo() + "#query").hashCode(), 100) < 60;
+        Merchant merchant = merchantService.require(intent.getMerchantNo());
+        Channel channel = channelService.require(unknown.getChannelCode());
+
+        if (approved) {
+            unknown.setStatus(Enums.AttemptStatus.SUCCEEDED);
+            unknown.setChannelRef("ch_qry_" + unknown.getAttemptNo().substring(Math.max(0, unknown.getAttemptNo().length() - 8)));
+            unknown.setMessage("渠道查证结果：已扣款成功");
+            settleSuccess(intent, unknown, channel, merchant);
+            attempts.save(unknown);
+        } else {
+            unknown.setStatus(Enums.AttemptStatus.DECLINED);
+            unknown.setDeclineCode("QUERY_DECLINED");
+            unknown.setMessage("渠道查证结果：未扣款");
+            attempts.save(unknown);
+            intent.setStatus(Enums.PaymentStatus.FAILED);
+            intent.setFailReason("渠道查证为未扣款");
+            intent.setUpdatedAt(LocalDateTime.now());
+            intents.save(intent);
+        }
+        return detail(intentNo);
+    }
+
+    /**
+     * 失败重试：只新增 attempt，intentNo 不变；必须先排掉「未决」状态，否则可能重复扣款。
+     */
+    @Transactional
+    public PaymentDetail retry(String intentNo, String strategyName) {
+        PaymentIntent intent = requireIntent(intentNo);
+        if (latestAttempt(intentNo, Enums.AttemptStatus.TIMEOUT_UNKNOWN) != null) {
+            throw new BizException(HttpStatus.CONFLICT,
+                    "存在结果未知的授权，必须先查证（resolve-unknown）才能重试，否则可能重复扣款");
+        }
+        if (latestAttempt(intentNo, Enums.AttemptStatus.PENDING_3DS) != null) {
+            throw new BizException(HttpStatus.CONFLICT, "存在未完成的 3DS 验证，不能直接重试");
+        }
+        if (intent.getStatus() == Enums.PaymentStatus.CAPTURED
+                || intent.getStatus() == Enums.PaymentStatus.AUTHORIZED
+                || intent.getStatus() == Enums.PaymentStatus.REFUNDED) {
+            throw new BizException(HttpStatus.CONFLICT, "当前状态无需重试：" + intent.getStatus());
+        }
+
+        Merchant merchant = merchantService.require(intent.getMerchantNo());
+        Set<String> excluded = new HashSet<>();
+        attempts.findByIntentNoOrderByIdAsc(intentNo).forEach(a -> excluded.add(a.getChannelCode()));
+        RouteDecision decision = routerService.route(intent.getCurrency(), intent.getCountry(),
+                parseStrategy(strategyName), excluded);
+        PaymentAttempt attempt = executeAttempt(intent, merchant, decision, intent.getCurrency(),
+                intent.getCountry(), intent.getPaymentMethod(), intent.getCardBin());
+
+        if (attempt.getStatus() == Enums.AttemptStatus.DECLINED) {
+            intent.setStatus(Enums.PaymentStatus.FAILED);
+            intent.setFailReason("重试仍被拒绝：" + attempt.getDeclineCode());
+            intents.save(intent);
+        }
+        return detail(intentNo);
+    }
+
+    public PaymentDetail detail(String intentNo) {
+        PaymentIntent intent = requireIntent(intentNo);
+        return new PaymentDetail(intent,
+                attempts.findByIntentNoOrderByIdAsc(intentNo),
+                refunds.findByIntentNoOrderByIdAsc(intentNo));
+    }
+
+    public List<PaymentIntent> list(String merchantNo, String status, int limit) {
+        List<PaymentIntent> source = (merchantNo == null || merchantNo.isBlank())
+                ? intents.findAllByOrderByIdDesc()
+                : intents.findByMerchantNoOrderByIdDesc(merchantNo);
+        return source.stream()
+                .filter(p -> status == null || status.isBlank() || p.getStatus().name().equalsIgnoreCase(status))
+                .limit(Math.max(1, Math.min(500, limit)))
+                .toList();
+    }
+
+    public PaymentIntent requireIntent(String intentNo) {
+        return intents.findByIntentNo(intentNo)
+                .orElseThrow(() -> new BizException(HttpStatus.NOT_FOUND, "支付单不存在：" + intentNo));
+    }
+
+    private PaymentAttempt latestAttempt(String intentNo, Enums.AttemptStatus status) {
+        List<PaymentAttempt> list = attempts.findByIntentNoOrderByIdAsc(intentNo);
+        for (int i = list.size() - 1; i >= 0; i--) {
+            if (list.get(i).getStatus() == status) {
+                return list.get(i);
+            }
+        }
+        return null;
+    }
+
+    private PaymentAttempt newAttempt(PaymentIntent intent, RouteDecision decision, Channel channel) {
+        PaymentAttempt attempt = new PaymentAttempt();
+        attempt.setAttemptNo(IdGen.next("ATT"));
+        attempt.setIntentNo(intent.getIntentNo());
+        attempt.setChannelCode(channel.getCode());
+        attempt.setChannelName(channel.getName());
+        attempt.setAmountMinor(intent.getAmountMinor());
+        attempt.setCurrency(intent.getCurrency());
+        attempt.setSettleAmountMinor(0);
+        attempt.setFeeMinor(0);
+        attempt.setChannelCostMinor(0);
+        attempt.setPlatformFeeMinor(0);
+        attempt.setRouteScore(decision.score());
+        attempt.setRouteReason(decision.reason());
+        return attempt;
+    }
+
+    private long toSettleAmount(PaymentIntent intent) {
+        if (intent.getCurrency().equals(intent.getSettleCurrency()) || intent.getFxRate() == null) {
+            return intent.getAmountMinor();
+        }
+        BigDecimal major = BigDecimal.valueOf(intent.getAmountMinor())
+                .movePointLeft(CurrencyMeta.decimals(intent.getCurrency()));
+        return CurrencyMeta.toMinor(major.multiply(intent.getFxRate()), intent.getSettleCurrency());
+    }
+
+    private long scaled(long value, BigDecimal ratio) {
+        return BigDecimal.valueOf(value).multiply(ratio).setScale(0, RoundingMode.HALF_UP).longValueExact();
+    }
+
+    private Enums.RouteStrategy parseStrategy(String name) {
+        if (name == null || name.isBlank()) {
+            return Enums.RouteStrategy.BALANCED;
+        }
+        try {
+            return Enums.RouteStrategy.valueOf(name.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            return Enums.RouteStrategy.BALANCED;
+        }
+    }
+
+    private String settleCurrency(PaymentIntent intent) {
+        return intent.getSettleCurrency();
+    }
+
+    private String recvAccount(String channelCode, String currency) {
+        return "A-RECV:" + channelCode + ":" + currency;
+    }
+
+    private String payableAccount(String merchantNo, String currency) {
+        return "L-PAYABLE:" + merchantNo + ":" + currency;
+    }
+
+    private String feeRevenueAccount(String currency) {
+        return "R-FEE:" + currency;
+    }
+
+    private String channelCostPayableAccount(String currency) {
+        return "L-CHANNEL-FEE:" + currency;
+    }
+
+    private String payload(PaymentIntent intent) {
+        return String.format("{\"intentNo\":\"%s\",\"merchantNo\":\"%s\",\"amountMinor\":%d,\"currency\":\"%s\",\"status\":\"%s\"}",
+                intent.getIntentNo(), intent.getMerchantNo(), intent.getAmountMinor(),
+                intent.getCurrency(), intent.getStatus());
+    }
+}

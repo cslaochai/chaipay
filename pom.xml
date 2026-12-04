@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>3.3.6</version>
+    <relativePath/>
+  </parent>
+
+  <groupId>com.corridor</groupId>
+  <artifactId>corridor-parent</artifactId>
+  <version>1.0.0</version>
+  <packaging>pom</packaging>
+  <name>corridor-parent</name>
+  <description>chaipay 汇道 - 跨境收单与清算平台</description>
+
+  <modules>
+    <module>corridor-core-common</module>
+    <module>corridor-core-spi</module>
+    <module>corridor-ms-merchant</module>
+    <module>corridor-ms-fx</module>
+    <module>corridor-ms-channel</module>
+    <module>corridor-ms-ledger</module>
+    <module>corridor-ms-payment</module>
+    <module>corridor-ms-chaipay</module>
+    <module>corridor-ms-settlement</module>
+    <module>corridor-ms-dispute</module>
+    <module>corridor-ms-platform</module>
+    <module>corridor-web</module>
+  </modules>
+
+  <properties>
+    <java.version>21</java.version>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <springdoc.version>2.6.0</springdoc.version>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>com.corridor</groupId>
+        <artifactId>corridor-core-common</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.corridor</groupId>
+        <artifactId>corridor-core-spi</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.corridor</groupId>
+        <artifactId>corridor-ms-merchant</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.corridor</groupId>
+        <artifactId>corridor-ms-fx</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.corridor</groupId>
+        <artifactId>corridor-ms-channel</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.corridor</groupId>
+        <artifactId>corridor-ms-ledger</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.corridor</groupId>
+        <artifactId>corridor-ms-payment</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.corridor</groupId>
+        <artifactId>corridor-ms-chaipay</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.corridor</groupId>
+        <artifactId>corridor-ms-settlement</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.corridor</groupId>
+        <artifactId>corridor-ms-dispute</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.corridor</groupId>
+        <artifactId>corridor-ms-platform</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.springdoc</groupId>
+        <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+        <version>${springdoc.version}</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <dependencies>
+    <dependency>
+      <groupId>org.projectlombok</groupId>
+      <artifactId>lombok</artifactId>
+      <optional>true</optional>
+    </dependency>
+  </dependencies>
+</project>
