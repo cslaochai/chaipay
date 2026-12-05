@@ -1,6 +1,6 @@
 package com.chaipay;
 
-import com.chaipay.chaipay.ChaipayProperties;
+import com.chaipay.open.ChaipayProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.domain.EntityScan;

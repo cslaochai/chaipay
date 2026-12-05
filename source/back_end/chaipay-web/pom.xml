@@ -46,7 +46,7 @@
         <artifactId>chaipay-ms-payment</artifactId>
       </dependency>      <dependency>
         <groupId>com.chaipay</groupId>
-        <artifactId>chaipay-ms-chaipay</artifactId>
+        <artifactId>chaipay-ms-open</artifactId>
       </dependency>      <dependency>
         <groupId>com.chaipay</groupId>
         <artifactId>chaipay-ms-settlement</artifactId>

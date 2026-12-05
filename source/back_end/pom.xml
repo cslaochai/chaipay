@@ -26,7 +26,7 @@
     <module>chaipay-ms-channel</module>
     <module>chaipay-ms-ledger</module>
     <module>chaipay-ms-payment</module>
-    <module>chaipay-ms-chaipay</module>
+    <module>chaipay-ms-open</module>
     <module>chaipay-ms-settlement</module>
     <module>chaipay-ms-dispute</module>
     <module>chaipay-ms-platform</module>
@@ -78,7 +78,7 @@
       </dependency>
       <dependency>
         <groupId>com.chaipay</groupId>
-        <artifactId>chaipay-ms-chaipay</artifactId>
+        <artifactId>chaipay-ms-open</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

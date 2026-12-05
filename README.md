@@ -28,7 +28,7 @@
 | `chaipay-ms-channel` | 通道模型与适配层，三个模拟渠道 + Stripe 骨架 |
 | `chaipay-ms-ledger` | 双分录账本、科目、试算平衡 |
 | `chaipay-ms-payment` | intent / attempt / refund 状态机、幂等、路由、风控 |
-| `chaipay-ms-chaipay` | 开放平台网关、商户客户端、产品编排、支付账户 |
+| `chaipay-ms-open` | 开放平台网关、商户客户端、产品编排、支付账户 |
 | `chaipay-ms-settlement` | 清算批次、补批 |
 | `chaipay-ms-dispute` | 拒付流程 |
 | `chaipay-ms-platform` | 运营指标、模拟流量、种子数据 |
