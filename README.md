@@ -257,7 +257,7 @@ npm run dev
 8. **chaipay 与 HIS**：自己实现一套开放平台（appId / RSA2 / 异步通知 / 查单兜底 / 对账单），
    再把它接进 HIS 收费台当第四个扫码渠道；讲的是「作为商户接别人」和「作为平台被接」两套视角。
 
-常见的追问和答法写在 `docs/interview.md`。
+常见的追问和答法写在 `docs/00-开发文档/02-面试问答.md`。
 
 ---
 
@@ -291,7 +291,7 @@ chaipay/
 │           ├── lib/                 金额/时间/状态字典
 │           ├── router/              index.js + guard.js
 │           └── views/               每个业务域一个目录 + index.vue（含 chaipay、accounts）
-└── docs/                            账务说明、面试问答
+└── docs/                            00-开发文档、01-初始化DDL、02-铺底基础数据
 ```
 
 模块依赖是单向的：`common ← 无`，业务模块各自依赖 `common`；`payment` 再依赖
