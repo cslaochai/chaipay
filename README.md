@@ -218,17 +218,16 @@ HIS 侧配置在 `his-web/src/main/resources/application.yml` 的 `pay.chaipay` 
 
 ## 五、跑起来
 
-环境：JDK 21、Node 18+。打包走 IDEA 自带 Maven（Bundled Maven 3.9.9，跟 HIS 一样用 IDEA 的 Maven 面板）；系统 PATH 里那个 3.2.5 构建不了 Boot 3。
+环境：JDK 21、Node 18+。打包走 IDEA 自带的 Maven 3.9.9（Maven 面板 clean → package），
+跟 HIS 一样不用系统 PATH 上那个 3.2.5。
 
 ```powershell
-# 后端：目录跟 HIS 一样，源码在 source\back_end，前端的在 source\front
-cd E:\work_source\his_cslk\chaipay\source\back_end
-# Maven 面板 clean → package，等价于 mvn -DskipTests package
-cd corridor-web
-java -jar target\corridor-web-1.0.0.jar
+# 后端：在项目根启动，脚本用 AppCDS + C1 + 固定堆，比 IDEA 默认启动快几秒
+cd E:\work_source\his_cslk\chaipay
+.\tools\backend-start.ps1
 
 # 前端，端口 5176，/api 与 /openapi 都代理到 8099
-cd ..\front
+cd source\front
 npm install
 npm run dev
 ```
@@ -292,6 +291,7 @@ chaipay/
 │           ├── lib/                 金额/时间/状态字典
 │           ├── router/              index.js + guard.js
 │           └── views/               每个业务域一个目录 + index.vue（含 chaipay、accounts）
+├── tools/backend-start.ps1          后端开发启动（AppCDS + C1 + 固定堆）
 └── docs/                            账务说明、面试问答
 ```
 

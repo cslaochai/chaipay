@@ -10,12 +10,6 @@ node_modules/
 # 本地数据库与日志
 source/back_end/corridor-web/data/
 *.log
-run.out.log
-run.err.log
-front.out.log
-
-# 项目自带的 Maven（体积大，不进版本库）
-.tools/
 
 # 密钥：演示用 RSA 私钥不入库（配置里也是演示值，生产应走密钥服务）
 *.pem
