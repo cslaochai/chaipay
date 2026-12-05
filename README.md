@@ -1,53 +1,82 @@
 # chaipay 汇道
 
-一个跨境支付编排与清算平台。单机可跑，模拟渠道，重点在**资金一致性**这条主线；
-另外自带一套 `chaipay` 开放平台（类支付宝：appId、RSA2 签名、异步通知、对账单），
-并已接进隔壁 HIS 项目的收费台，当成第四个扫码支付渠道。
+跨境支付编排与清算平台。单机可跑，渠道为模拟实现，主线是资金一致性：一笔支付从收单到清算、对账、退款、拒付，每一步的状态、账务和单据都能相互验证。
 
-写这个项目的目的很明确：面试时聊支付，光说"我做过支付"没用，得能回答清楚——
-同一笔请求重发了怎么办、渠道超时了算成功还是失败、钱从商户到平台再到底层渠道分别记在哪个账户、
-渠道对账单和内部流水对不上怎么处理。这些问题的答案都在代码里，不在 PPT 里。
+工程里同时包含一套自建的开放平台 `chaipay`（appId、RSA2 签名、异步通知、对账单、收银台、余额账户），并以商户身份接入旁边的 HIS 项目收费台，作为第四个扫码支付渠道。
+
+| 项 | 值 |
+|---|---|
+| 后端 | Java 21 / Spring Boot 3.3.6 / Spring Data JPA / H2 文件库 |
+| 前端 | Vue 3 / Vite 5 / Element Plus，端口 5176 |
+| 后端端口 | 8099（`/api/*` 产品接口，`/openapi/chaipay/*` 开放平台网关） |
+| 数据库表 | 21 张，建表基线见 `docs/01-初始化DDL`，铺底数据见 `docs/02-铺底基础数据` |
+| 金额口径 | 一律 `long` 最小单位（分），协议层的「元」只在 `ChaipaySign.toMajor/toMinor` 转换 |
 
 ---
 
-## 一、先说不做什么
+## 一、架构与模块
 
-市面上讲支付的开源项目不少，Jeepay、DaxPay、Hyperswitch 都能参考。它们的共同点是"渠道多、功能全"：
-收单、退款、分账、转账、代付、会员、运营后台一应俱全。照着做一个，大概率会变成"第二个 Jeepay"，
-面试官问一句"你这个和 Jeepay 有什么区别"，就答不上来了。
-
-所以这里主动砍掉三样东西：
-
-- **不做微服务**。支付的核心矛盾是"状态一致"，不是"服务拆分"。单应用分模块，事务边界清楚，
-  比十个服务之间靠消息最终一致更容易讲明白。真要拆，怎么拆在文末写了。
-- **不接一堆真渠道**。渠道适配器做成 `ChannelAdapter` 接口，三个模拟实现 + 一个 Stripe 骨架。
-  重点是适配层的契约长什么样，而不是接了二十家。
-- **不做大屏和炫技**。前端是运营台，表格和抽屉，能看清状态流转就行。
-
-留下的是一条完整的、能跑通的链路：
+支付的核心矛盾是状态一致，不是服务拆分，所以是单应用分模块：模块之间只暴露接口，事务边界落在同一个进程里，跨模块调用不引入分布式事务。
 
 ```
-收单 → 风控 → 路由 → 授权 → 请款 → 清算 → 对账 → 退款 / 拒付
+corridor-web ─┬─ corridor-ms-payment ─┬─ corridor-ms-merchant
+              │                       ├─ corridor-ms-fx
+              │                       ├─ corridor-ms-channel
+              │                       ├─ corridor-ms-ledger
+              │                       └─ corridor-core-spi
+              ├─ corridor-ms-chaipay ──┬─ corridor-core-common
+              ├─ corridor-ms-settlement│
+              ├─ corridor-ms-dispute   │
+              └─ corridor-ms-platform ─┘
+```
+
+| 模块 | 职责 |
+|---|---|
+| `corridor-core-common` | `ApiResult`、`BizException`、全局异常、枚举、金额工具、outbox 事件表与转发 |
+| `corridor-core-spi` | `PaymentProductPort`，产品模块调支付核心的唯一入口 |
+| `corridor-ms-merchant` | 商户主数据、费率（bps） |
+| `corridor-ms-fx` | 币种小数位、汇率报价、锁汇有效期、点差 |
+| `corridor-ms-channel` | 通道模型、`ChannelAdapter` 适配层、三个模拟实现 + Stripe 骨架 |
+| `corridor-ms-ledger` | 双分录账本：科目、分录、试算平衡 |
+| `corridor-ms-payment` | intent / attempt / refund 状态机、幂等、路由、风控 |
+| `corridor-ms-chaipay` | 开放平台网关、商户侧客户端、产品编排、支付账户 |
+| `corridor-ms-settlement` | 清算批次、补批、三方差错 |
+| `corridor-ms-dispute` | 拒付生命周期：举证、裁决、账务反向 |
+| `corridor-ms-platform` | 运营指标、模拟流量、种子数据 |
+| `corridor-web` | 启动模块、配置、H2 数据目录 |
+
+依赖方向单向：业务模块都只依赖 `core-common`；`payment` 额外依赖 `merchant + fx + channel + ledger + spi`；`chaipay` 依赖 `core-common + core-spi`，**不依赖 `payment`**；`web` 汇总所有模块并负责启动。
+
+```
+chaipay/
+├── source/
+│   ├── back_end/            Maven 聚合根，12 个模块
+│   └── front/               Vue 3 运营台
+│       └── src/{api,lib,router,views}
+└── docs/
+    ├── 00-开发文档/         账务说明、设计问答
+    ├── 01-初始化DDL/        21 张表的建表基线（6 个文件）
+    └── 02-铺底基础数据/     商户与通道的铺底 SQL
 ```
 
 ---
 
 ## 二、一条支付的生命周期
 
-`intent` 是"这笔订单要付多少钱"，`attempt` 是"这一次向渠道发起的扣款尝试"。两者分开是整套设计的地基。
+`intent` 是「这笔订单付多少钱」，`attempt` 是「这一次向渠道发起的扣款」。两者分开是整套设计的地基：重试只新增 attempt，`intentNo` 对外始终不变。
 
 ```mermaid
 stateDiagram-v2
     [*] --> CREATED
     CREATED --> AUTHORIZING: 发起授权
-    AUTHORIZING --> AUTHORIZED: 渠道返回成功
-    AUTHORIZING --> PENDING_3DS: 需要 3DS 验证
+    AUTHORIZING --> AUTHORIZED: 渠道成功
+    AUTHORIZING --> PENDING_3DS: 需要 3DS
     AUTHORIZING --> TIMEOUT_UNKNOWN: 渠道超时
-    AUTHORIZING --> FAILED: 渠道明确拒绝
+    AUTHORIZING --> FAILED: 明确拒绝
     PENDING_3DS --> AUTHORIZED: 验证通过
     PENDING_3DS --> FAILED: 验证失败
-    TIMEOUT_UNKNOWN --> AUTHORIZED: 查证确认成功
-    TIMEOUT_UNKNOWN --> FAILED: 查证确认失败
+    TIMEOUT_UNKNOWN --> AUTHORIZED: 查证成功
+    TIMEOUT_UNKNOWN --> FAILED: 查证失败
     AUTHORIZED --> CAPTURED: 请款
     AUTHORIZED --> VOIDED: 撤销
     CAPTURED --> PARTIALLY_REFUNDED: 部分退款
@@ -55,336 +84,230 @@ stateDiagram-v2
     PARTIALLY_REFUNDED --> REFUNDED: 退完
 ```
 
-关键点：
-
-- **重试只新增 attempt，不动 intentNo**。对商户和外部系统来说，订单号始终是那一个，
-  换了哪条通道、试了几次是平台内部的事。`attempts` 数组就是完整的尝试历史。
-- **超时不等于失败**。`TIMEOUT_UNKNOWN` 是一个独立状态，intent 停在 `AUTHORIZING` 等人查证。
-  此时调用 `retry` 会被 409 拦住——因为上一次扣款可能已经成功，盲目重试就是重复扣款。
-- **AUTHORIZED 和 CAPTURED 是两件事**。授权只是冻结额度，请款才真正产生应收和账务。
+- `TIMEOUT_UNKNOWN` 是独立状态，不代表失败。intent 停在 `AUTHORIZING` 等待查证，此时 `retry` 返回 409——上一次扣款可能已经成功。
+- `AUTHORIZED` 只冻结额度，`CAPTURED` 才产生应收与账务，两者是两件事。
+- `attempt.routeReason` 记录打分与落选原因，能回溯「为什么这笔走了 SEPA 而不是 US Card」。
 
 ---
 
-## 三、四个真正花时间的地方
+## 三、关键机制
 
-### 1. 幂等：一个 key 只能扣一次钱
+### 1. 幂等
 
-商户网络超时重发请求是常态。做法是 `(merchant_no, idem_key)` 唯一约束 + 请求指纹比对：
+`(merchant_no, idem_key)` 唯一约束 + 请求指纹比对，占位行用独立事务（`REQUIRES_NEW`）先插：
 
 ```java
-// IdempotencyStore 用独立事务(REQUIRES_NEW)先插占位行，冲突就回查
 try {
-    insert(placeHolder);          // 唯一索引，并发下只有一个能成功
+    insert(placeHolder);                  // 唯一索引，并发下只有一个成功
 } catch (DataIntegrityViolationException e) {
     record = query(key);
-    if (fingerprint 不同) throw 409;      // 拿老 key 改金额，直接拒
-    if (记录未完成)        throw 409;      // 还在处理，让商户稍后重试
-    return replay(record.responseRef);    // 已完成，原样回放上次结果
+    if (指纹不同)     throw 409;           // 拿旧 key 改金额
+    if (记录未完成)   throw 409;           // 仍在处理，让商户稍后重试
+    return replay(record.responseRef);    // 已完成，回放上次响应
 }
 ```
 
-三个分支对应三种真实场景：改金额重发、并发重发、超时重发。
-同一个 key 重发，第二次拿到的是同 `intentNo` 的回放；改金额则直接 409。
+- 指纹 = 商户号 + 订单号 + 金额 + 币种 + 结算币种做 hash，改一位金额就会命中。
+- 占位行带 24 小时有效期，冲突回查时惰性回收（先删后插在同一独立事务里），避免旧 key 回放过时响应。
+- 回放的是上次的响应体，不重跑业务。
 
-- 指纹 = 商户号 + 订单号 + 金额 + 币种 + 结算币种的 hash
-- 占位行带 24h 有效期，过期键在下次冲突回查时惰性回收（先删后插放在同一独立事务里），
-  不做这个判断的话，商户一年后拿同一个 key 重发会被回放一笔过时的响应
-- 回放的是**上次的响应体**，不是重新走一遍业务
+### 2. 双分录账本
 
-### 2. 账本：双分录、只追加、余额靠汇总
+余额不是可改字段，而是记账的结果。事实只有 `ledger_entry`，一次业务动作生成一个 `txnId`，同一凭证内借贷必平。
 
-不用"商户余额"这种可变字段。余额是记账的结果，不是事实本身。事实只有一张 `ledger_entry` 表：
-
-| 字段 | 含义 |
-|---|---|
-| txnId | 一次业务动作生成一个凭证号，同一凭证内必须借贷相等 |
-| accountNo | 账户号，如 `A-RECV:CH_US_CARD:USD` |
-| direction | DEBIT / CREDIT |
-| amountMinor | 最小单位整数，币种见 currency |
-| refNo | 关联的业务单据（intentNo / disputeNo） |
-
-一次捕获（USD 19.99，商户费率 250bps，渠道成本 180bps）记四笔：
+一笔捕获（USD 19.99、商户费率 250bps、渠道成本 180bps）记四笔：
 
 ```
-借  A-RECV:CH_US_CARD:USD          1999     渠道应收（钱还在渠道手里）
-贷  L-PAYABLE:MERUS0001:USD        1949     商户待结算（净额）
-贷  R-FEE:USD                        14     平台手续费收入
-贷  L-CHANNEL-FEE:USD                36     应付渠道费
+借  A-RECV:CH_US_CARD:USD      1999    渠道应收（钱还在渠道手里）
+贷  L-PAYABLE:MERUS0001:USD    1949    商户待结算（净额）
+贷  R-FEE:USD                    14    平台手续费收入
+贷  L-CHANNEL-FEE:USD            36    应付渠道费
 ```
 
-`1999 = 1949 + 14 + 36`，借贷必平。清算时再把"渠道应收"换成"平台备付金"，
-退款、拒付都是这个模型的反向操作。
+`1999 = 1949 + 14 + 36`。清算时把「渠道应收」换成「平台备付金」，退款、拒付都是同一模型的反向分录。
 
-三道硬校验写在 `LedgerService.post()` 里，任一不满足直接抛 500：
+`LedgerService.post()` 有三道硬校验，任一不满足直接抛 500：同一凭证内币种一致、金额大于 0（方向由 DEBIT/CREDIT 表达）、借贷合计相等。`GET /api/ledger/trial-balance` 按币种汇总，diff 必须为 0。
 
-1. 同一凭证内币种必须一致（不做跨币种混记）
-2. 金额必须大于 0（方向由 DEBIT/CREDIT 表达，不靠负数）
-3. 借贷合计必须相等
+科目按需建户（`LedgerAccounts.ensure`），平台自有科目在启动时预建，避免并发首次记账撞科目唯一键。
 
-`GET /api/ledger/trial-balance` 按币种汇总借方和贷方，diff 必须为 0，对账跑一轮就验一次。
+### 3. 清算与对账
 
-### 3. 清算与对账：差异只标记，不抹平
+清算按「渠道 + 结算币种」分组出批次，批号形如 `STL20261204-CH_US_CARD-USD`，净额 = 交易总额 - 渠道成本。
 
-清算按"渠道 + 结算币种"分组出批次，批号 `STL20261204-CH_US_CARD-USD`，净额 = 交易总额 - 渠道成本。
+对账是三方：内部流水、渠道回单、清算批次。模拟渠道按固定规则注入三类差错：
 
-对账是三方：内部流水、渠道回单、清算批次。模拟渠道会确定性注入三类差错，方便反复演示：
-
-| 差错 | 触发规则 | 含义 |
+| 差错 | 规则 | 含义 |
 |---|---|---|
-| MISSING_IN_CHANNEL | 每 18 笔抽掉一笔 | 内部有、渠道没有 → 短款 |
-| AMOUNT_MISMATCH | 每 22 笔金额 +500 | 金额对不上 |
-| MISSING_INTERNAL | 每 30 笔伪造一笔 `ch_ghost_i` | 渠道有、内部没有 → 长款 |
+| `MISSING_IN_CHANNEL` | 每 18 笔抽掉一笔 | 内部有、渠道没有，短款 |
+| `AMOUNT_MISMATCH` | 每 22 笔金额 +500 分 | 金额对不上 |
+| `MISSING_INTERNAL` | 每 30 笔伪造一笔 `ch_ghost_i` | 渠道有、内部没有，长款 |
 
-差错记录**只改状态，不改金额**，`resolve` 接口也只是人工写备注、置为 RESOLVED。
-自动调平是财务大忌：账上差 500，正确做法是查清是手续费算错还是渠道漏结，而不是补一笔把差额抹掉。
+差错记录只改状态不改金额，`resolve` 只写备注并置 `RESOLVED`。差额不自动抹平，调平会掩盖真实原因（手续费算错、渠道漏结、重复结算）。
 
-### 4. 路由：可解释，不是黑盒
+### 4. 路由与风控
 
-硬条件先过滤：通道状态、熔断、币种、国家、本次已失败的通道。
-剩下的按策略打分，四种策略权重不同：
+路由先过滤硬条件：通道状态、熔断、币种、国家、本次已失败的通道。剩余候选按策略打分：
 
-| 策略 | 成功率 | 成本 | 优先级 |
+| 策略 | 成功率权重 | 成本权重 | 优先级权重 |
 |---|---|---|---|
-| BALANCED | 45% | 30% | 25% |
-| COST_FIRST | 15% | 70% | 15% |
-| SUCCESS_RATE_FIRST | 70% | 15% | 15% |
-| PRIORITY_FIRST | 15% | 15% | 70% |
+| `BALANCED` | 45% | 30% | 25% |
+| `COST_FIRST` | 15% | 70% | 15% |
+| `SUCCESS_RATE_FIRST` | 70% | 15% | 15% |
+| `PRIORITY_FIRST` | 15% | 15% | 70% |
 
-打分结果和落选原因都写进 `attempt.routeReason`，事后能回答"为什么当时走了 SEPA 而不是 US Card"。
-没上机器学习——没有真实数据训出来的模型，在面试里讲不清特征和冷启动，不如把规则讲透。
+风控是规则：金额阈值、国家黑名单、卡 BIN 频次，命中即拒并落 `risk_event`。
 
 ---
 
-## 四、chaipay：自己当一次第三方支付
+## 四、chaipay 开放平台
 
-跨境那条主线讲的是「接别人的通道」，chaipay 讲的是「被别人接」——同一个工程里扮演两个角色：
-`corridor-ms-chaipay` 既是商户（用应用私钥签请求），又是开放平台（用应用公钥验商户、用平台私钥签应答）。
+跨境主线是「接别人的通道」，chaipay 是「被别人接」。`corridor-ms-chaipay` 在同一工程里扮演两个角色：对下游商户是开放平台（用平台私钥签应答、应用公钥验商户），对支付核心是产品模块。
 
-### 为什么是产品模块，不是又一个适配器
+### 与支付核心的边界
 
-`ChannelAdapter.authorize` 是同步的：调一次，当场给结果。扫码付给不出这个结果——预下单只是把码交出去，
-买家什么时候付、付不付，要等网关异步通知。所以这一层单独做成产品：
+`ChannelAdapter.authorize` 是同步的，调一次当场给结果；扫码付给不出结果——预下单只是把码交出去，买家何时付、付不付要等异步通知。所以产品层单独成模块，只通过 `PaymentProductPort` 调核心：
 
 ```
 商户/收银台 → chaipay 产品层（下单 / 出码 / 关单 / 退款 / 账单）
-                    │  PaymentProductPort（core-spi）
+                    │  PaymentProductPort
                     ↓
-              支付核心 PaymentService（建单、确认收款、撤销）
+              支付核心（createPending / confirmPaid / cancel / refund / view）
 ```
 
-产品层不 import 支付核心任何类，只通过端口调 `createPending / confirmPaid / cancel / refund / view`。
-支付核心那边加一个 `PaymentProductAdapter` 实现这个端口，产品换一套协议不用改核心。
+产品层不 import 支付核心任何类，换一套协议不用改核心。
 
 ### 协议面
 
 | 方向 | 接口 | 说明 |
 |---|---|---|
-| 网关 | `POST /openapi/chaipay/trade/precreate` 等 | form 进、JSON 出，错误码 `40004` |
-| 网关 | `POST /openapi/chaipay/trade/fastpay` | 模拟买家在收银台点「确认付款」，只校验 `trade_no` |
+| 网关 | `POST /openapi/chaipay/trade/{precreate,query,close,refund}` | form 进、JSON 出，业务错误码 `40004` |
+| 网关 | `POST /openapi/chaipay/trade/fastpay` | 模拟买家在收银台确认付款，只校验 `trade_no` |
 | 网关 | `GET /openapi/chaipay/bill/download` | 验签后回 CSV，`Content-Disposition` 带文件名 |
-| 网关 | `GET /openapi/chaipay/cashier?trade_no=` | HTML 收银台，页内按钮就是调 fastpay |
-| 产品 | `POST /api/chaipay/precreate` | 商户下单，返回 `intentNo / tradeNo / qrCode / cashierUrl` |
+| 网关 | `GET /openapi/chaipay/cashier?trade_no=` | HTML 收银台，页内按钮调 fastpay |
+| 产品 | `POST /api/chaipay/precreate` | 下单，返回 `intentNo / tradeNo / qrCode / cashierUrl` |
 | 产品 | `GET /api/chaipay/{intentNo}/query` | 主动查单，查到已付会补入账 |
-| 产品 | `POST /api/chaipay/{intentNo}/close` | 关单 |
-| 产品 | `POST /api/chaipay/{intentNo}/refund` | 退款，先退渠道再冲本地账 |
+| 产品 | `POST /api/chaipay/{intentNo}/{close,refund}` | 关单、退款 |
 | 产品 | `POST /api/chaipay/notify` | 网关回调入口，应答裸文本 `success` |
 
-公共参数 `app_id / method / charset / version / timestamp / sign_type=RSA2 / sign`；
-待签串照支付宝：key 升序、去 `sign` 与 `sign_type`、空值不参与、`k=v` 用 `&` 连。
-金额在协议里是「元」字符串，进库统一转最小单位，换算只在 `ChaipaySign.toMajor/toMinor` 一处。
+公共参数 `app_id / method / charset / version / timestamp / sign_type=RSA2 / sign`。待签串照支付宝规则：key 升序、去掉 `sign` 与 `sign_type`、空值不参与、`k=v` 用 `&` 连接。
 
-### 三个真正会踩的坑
+### 通知幂等
 
-1. **通知幂等不能用「已支付」判**。网关先把交易置 `TRADE_SUCCESS` 再发通知，
-   如果商户拿 `paid` 判重，第一条通知就会被当成重复而丢弃，钱永远不入账。
-   所以交易单上单独有 `applied`，表示「商户侧已入账」。
-2. **同一库两个角色不能都插交易单**。网关落库是主，产品侧只读。早期两边都插，
-   同一个 `out_trade_no` 撞唯一键，预下单直接失败。
-3. **GET 下载账单的签名要自己编码**。Base64 里的 `+`、`/`、`=` 交给 RestClient 的 URI 模板
-   会被二次编码（`%2B` → `%252B`），网关验签必失败。最后是用 `URLEncoder` 编好再 `URI.create` 直发。
+网关先把交易置 `TRADE_SUCCESS` 再发通知，所以判重不能用「已支付」。交易单上单独有 `applied` 字段表示「商户侧已入账」，通知处理以 `applied` 为准，重放的通知直接应答成功，避免商户侧入账两次或一次都不入。
 
-### 接进 HIS 收费台
+网关与商户共用一个库，写入边界是「网关落库、产品侧只读」，避免两边插同一笔交易撞唯一键。
 
-HIS 那边（`E:\work_source\his_cslk`）新增码值 `PayChannelEnum.CHAIPAY=4`、
-`PaymentMethodEnum.CHAIPAY=8`，实现 `ChaipayChannelService`（与 `AlipayChannelService` 同契约）。
-`QrPayServiceImpl.cashierChannel()` 在开关打开时优先返回 CHAIPAY，出码走 chaipay 预下单，
-`settleFromChannel` 与 `confirmByChaipayNotify` 负责到账与回调。
+---
 
-回调四道闸：验签 + `app_id` 匹配 → `trade_status=TRADE_SUCCESS` → 单号归属与渠道正确 →
-金额与建单金额逐分比对 → `confirmPaid` 幂等入账 → 记账出票。任一不过回 `failure`，网关退避重试。
+## 五、支付账户
 
-HIS 侧配置在 `his-web/src/main/resources/application.yml` 的 `pay.chaipay` 段：
-网关地址、appId、两把密钥、回调地址、结算币种（人民币场景固定 `CNY`）。
+扫码付是钱从银行卡直达平台；账户体系是钱先存进来再慢慢花，风险全在内部：余额准不准、并发会不会重复扣、回调重放会不会加两次钱。
 
-## 五、跑起来
+表结构：
 
-环境：JDK 21、Node 18+。打包走 IDEA 自带的 Maven 3.9.9（Maven 面板 clean → package）；
-后端在 IDEA 里直接 Run `CorridorApplication` 就行，命令行启动见下。
+| 表 | 作用 | 关键约束 |
+|---|---|---|
+| `pay_account` | 账户余额 | 可用 + 冻结，`long` 分 |
+| `pay_account_txn` | 只追加的账户流水 | 每笔带「变动后余额」，可定位到具体一笔 |
+| `pay_recharge_order` | 充值单 | `PENDING → SUCCESS/CLOSED`，30 分钟过期自动关单 |
+| `pay_withdraw_order` | 提现单 | 受理时本金进冻结 + 手续费确认收入，T+1 到账，失败全额退回 |
+
+四条口径：
+
+1. 余额是缓存，流水才是账。每次改余额必须同时插流水；对账以流水净额为准，差额只能反向流水纠正，不许直接 update 余额。
+2. 扣钱用带条件的 UPDATE：`update ... set available = available - ? where available >= ?`，返回 0 即余额不足，行锁保证并发下不透支。
+3. 回调幂等靠状态 CAS：`update ... set status='SUCCESS' where status='PENDING' and expire_at > now`，拿到 1 才加钱，拿到 0 按已处理回成功。
+4. 手续费先收后退：提现受理时确认收入，出款失败时反向冲回。
+
+四面核对（`GET /api/chaipay/account-tools/recon`）：
+
+| 面 | 比什么 | 不平意味着 |
+|---|---|---|
+| 业务账 | 账户余额 = 流水净额 | 绕过流水改了余额，或流水写失败但事务提交了 |
+| 会计账 | 账本负债余额 = 账户余额 | 资金动作漏记账或记错方向 |
+| 单据 | 充值成功单合计 = 入金流水合计 | 有单没入账，或有入账没单 |
+| 渠道 | 提现成功单合计 = 出款流水，且每笔有渠道流水号 | 回执没回来就销账 |
+
+记账走 `corridor-ms-ledger`，新增业务类型 `ACCOUNT_RECHARGE / ACCOUNT_PAY / ACCOUNT_WITHDRAW`。负债与收入科目余额按「借 - 贷」取反后再对外呈现。
+
+---
+
+## 六、接入 HIS 收费台
+
+HIS 侧（`E:\work_source\his_cslk\cslk`）新增码值 `PayChannelEnum.CHAIPAY=4`、`PaymentMethodEnum.CHAIPAY=8`，实现 `ChaipayChannelService`，与既有扫码渠道同契约。`QrPayServiceImpl.cashierChannel()` 在开关打开时优先返回 CHAIPAY：出码走预下单，到账与回调走 `settleFromChannel` 与 `confirmByChaipayNotify`。
+
+回调四道闸：
+
+1. 验签 + `app_id` 匹配
+2. `trade_status = TRADE_SUCCESS`
+3. 单号归属与渠道正确
+4. 金额与建单金额逐分比对 → `confirmPaid` 幂等入账 → 记账出票
+
+任一不过回 `failure`，网关按退避重试。HIS 侧配置在 `his-web/src/main/resources/application.yml` 的 `pay.chaipay` 段：网关地址、appId、两把密钥、回调地址、结算币种（人民币场景固定 `CNY`）。
+
+---
+
+## 七、接口一览
+
+| 域 | 前缀 | 主要能力 |
+|---|---|---|
+| 支付 | `/api/payments` | 下单、查询、重试、确认、撤销、退款 |
+| 账本 | `/api/ledger` | 科目与分录查询、试算平衡 |
+| 商户 | `/api/merchants` | 商户维护、费率 |
+| 汇率 | `/api/fx` | 报价、换算、锁汇 |
+| 通道 | `/api/channels` | 通道列表、状态、适配器元信息 |
+| 清算 | `/api/settlements` | 出批次、补批、批次明细 |
+| 对账 | `/api/recon` | 跑对账、差错列表、人工核实 |
+| 拒付 | `/api/disputes` | 举证、裁决、关闭 |
+| 运营 | `/api/dashboard`、`/api/simulation` | 指标汇总、模拟流量 |
+| 开放平台 | `/openapi/chaipay/*` | 预下单、查单、关单、退款、收银台、账单下载 |
+| 产品侧 | `/api/chaipay` | 下单、查单、关单、退款、通知 |
+| 支付账户 | `/api/chaipay/accounts`、`/recharges`、`/withdraws`、`/account-tools` | 开户、流水、充值、提现、冻结、四面核对 |
+
+Swagger：`http://localhost:8099/swagger-ui.html`。
+
+---
+
+## 八、运行
+
+环境：JDK 21、Node 18+。打包用 IDEA 自带的 Maven 3.9.9（Maven 面板 `clean → package`），系统 PATH 上的 Maven 3.2.5 构建不了 Boot 3。
 
 ```powershell
 # 后端：工作目录必须在 corridor-web，H2 用的是相对路径 ./data/corridor
-cd E:\work_source\his_cslk\chaipay\source\back_end\corridor-web
+cd source\back_end\corridor-web
 java -jar target\corridor-web-1.0.0.jar
 
-# 前端，端口 5176，/api 与 /openapi 都代理到 8099
-cd ..\..\front
+# 前端
+cd source\front
 npm install
 npm run dev
 ```
 
-打包前先停掉正在跑的 java：Windows 会锁住 jar，repackage 写不进去。
-
 - 运营台：http://localhost:5176
-- Swagger：http://localhost:8099/swagger-ui.html
-- H2 控制台：http://localhost:8099/h2-console（JDBC URL 见 `source/back_end/corridor-web/src/main/resources/application.yml`）
+- 后端：http://localhost:8099
+- H2 控制台：http://localhost:8099/h2-console
 
-数据库是 H2 文件库，落在 `source/back_end/corridor-web/data/`。删掉这个目录就是全新环境，启动会自动建表并灌种子数据。
-注意：枚举值变更（例如新增 attempt 状态）时 H2 的 check 约束不会随 `ddl-auto=update` 扩展，得删库重建。
+打包前先停掉在跑的 java，Windows 会锁住 jar。
 
----
+数据库是 H2 文件库，落在 `source/back_end/corridor-web/data/`，启动时 `ddl-auto=update` 自动建表补列，空库会由 `SeedData` 灌入商户、通道与基础数据。删掉 `data/` 就是全新环境。
 
-## 六、如果面试只给十分钟
+需要显式初始化时：
 
-按这个顺序讲，每段一句话，能撑住追问：
+- 建表：`docs/01-初始化DDL` 下 6 个 SQL，按 01→06 顺序执行（`org.h2.tools.RunScript` 或贴进 h2-console）；
+- 铺底：`docs/02-铺底基础数据/01-种子数据（商户·通道）.sql`，导入后按 README 调 `ID` 的 `RESTART WITH`。
 
-1. **架构选择**：单应用分模块，因为支付的核心是事务边界而不是服务边界。
-2. **intent / attempt 分离**：重试不动 intentNo，attempt 记录每次通道交互，支付状态机和渠道状态机解耦。
-3. **幂等三层**：唯一索引防并发、指纹防改单、响应回放防重复扣款。
-4. **超时未知**：`TIMEOUT_UNKNOWN` 独立状态，未决期间禁止重试，必须先向渠道查证。
-5. **账本**：双分录只追加，余额是汇总出来的，捕获时四笔分录借贷必平，试算平衡接口兜底。
-6. **对账**：三方比对，差错分类不自动抹平，人工核实留痕。
-7. **取舍**：不堆微服务、不上 Kafka、不用 ML 路由，因为讲不清细节的技术不如不讲。
-8. **chaipay 与 HIS**：自己实现一套开放平台（appId / RSA2 / 异步通知 / 查单兜底 / 对账单），
-   再把它接进 HIS 收费台当第四个扫码渠道；讲的是「作为商户接别人」和「作为平台被接」两套视角。
-
-常见的追问和答法写在 `docs/00-开发文档/02-面试问答.md`。
+注意：H2 的 check 约束不随 `ddl-auto` 扩展。枚举新增取值（如 `LedgerBizType` 加 `ACCOUNT_RECHARGE`）后老库会插不进去，要么删 `data/` 重建，要么按 `LedgerSchemaPatch` 的做法 drop 旧约束。
 
 ---
 
-## 七、目录
+## 九、当前限制
 
-```
-chaipay/
-├── source/
-│   ├── back_end/                    Maven 聚合根（Java 21 / Boot 3.3.6）
-│   │   ├── pom.xml
-│   │   ├── corridor-core-common/    ApiResult、BizException、枚举、金额工具、outbox
-│   │   ├── corridor-core-spi/       PaymentProductPort：产品模块调支付核心的唯一入口
-│   │   ├── corridor-ms-merchant/    商户与费率
-│   │   ├── corridor-ms-fx/          汇率、报价、锁汇、币种小数位
-│   │   ├── corridor-ms-channel/     通道模型 + adapter/（三个模拟实现 + Stripe 骨架）
-│   │   ├── corridor-ms-ledger/      双分录账本
-│   │   ├── corridor-ms-payment/     intent/attempt/refund 状态机、幂等、路由、风控
-│   │   ├── corridor-ms-chaipay/     类支付宝开放平台
-│   │   │   ├── gateway/             开放平台接口、收银台、通知重试
-│   │   │   ├── client/              商户侧客户端（签名、验签）
-│   │   │   ├── account/             支付账户：余额、充值、提现、冻结、对账、场景剧本
-│   │   │   ├── service/             产品编排（下单/查/关/退/账单）
-│   │   │   └── support/             RSA2 待签串、元分换算
-│   │   ├── corridor-ms-settlement/  清算批次、补批
-│   │   ├── corridor-ms-dispute/     拒付生命周期
-│   │   ├── corridor-ms-platform/    运营指标、模拟流量、种子数据
-│   │   └── corridor-web/            启动模块 + application.yml + data/
-│   └── front/                       Vue 3 + Vite + Element Plus
-│       └── src/
-│           ├── api/                 request.js + 每个业务域一个模块
-│           ├── lib/                 金额/时间/状态字典
-│           ├── router/              index.js + guard.js
-│           └── views/               每个业务域一个目录 + index.vue（含 chaipay、accounts）
-└── docs/                            00-开发文档、01-初始化DDL、02-铺底基础数据
-```
+- 渠道为模拟实现，成功率与延迟由 `attemptNo` 确定性散列得出；Stripe 适配器只有骨架，无真实签名与证书。
+- 清算是同步触发，批次直接置 `PAID`，没有「已出账待打款」的中间态。
+- 未做分账、代付与多商户结算。
+- chaipay 只做扫码付，没有 APP 调起、免密代扣；小程序统一下单明确返回不支持。
+- 支付账户没有实名与限额分级，备付金账户不计息。
+- 网关与商户在同一库，靠写入边界区分角色，真实部署需拆库拆应用。
+- 单机单库，未做分库分表与读写分离。
 
-模块依赖是单向的：`common ← 无`，业务模块各自依赖 `common`；`payment` 再依赖
-`merchant + fx + channel + ledger + spi`；`chaipay` 只依赖 `common + spi`，不依赖 `payment`；
-`platform` 汇总所有模块，`web` 依赖所有模块并负责启动。
-
----
-
-## 八、已知边界
-
-写在明面上，免得被问到时现编：
-
-- **渠道是模拟的**。成功率和延迟由 attemptNo 做确定性散列算出来，同一笔重放结果一致。
-  Stripe 适配器只有骨架，没有真实签名和证书。
-- **清算是同步跑批**。真实系统是 T+1 定时任务 + 文件交换，这里用接口手动触发，
-  批次状态直接置 PAID，没有"已出账待打款"的中间态。
-- **没有做分账和代付**。跨境里这两块很重（平台抽佣、多商户结算），但会把范围撑爆。
-- **风控是规则不是模型**。金额阈值、国家黑名单、卡 BIN 频次，够演示拦截逻辑，谈不上策略。
-- **chaipay 是同库两个角色**。网关和商户共用一个 H2，靠「网关落库、产品只读」划清写入边界；
-  真实部署必须拆成两个库、两个应用，这里是为了让一条链路能在一台机器上讲完。
-- **chaipay 只做扫码付**。没有 APP 调起、没有免密代扣、没有分账；HIS 的小程序统一下单那一支
-  明确返回不支持，而不是给假参数。
-- **单机单库**。并发和分片没验证过，真要上量，先按商户分库，再考虑读写分离。
-
----
-
-## 九、支付账户：余额这一块最容易出事
-
-扫码付走的是「钱从银行卡直接到平台」，账户体系走的是「钱先存在平台，再慢慢花」。
-后者的风险全在内部：余额到底准不准、并发会不会重复扣、回调重放会不会加两次钱。
-这一块单独做在 `corridor-ms-chaipay/account`，共四张表：
-
-| 表 | 作用 | 关键约束 |
-|---|---|---|
-| `pay_account` | 账户当前余额 | 可用 + 冻结，金额为 long 分 |
-| `pay_account_txn` | 只追加的账户流水 | 每笔带「变动后余额」，对账能定位到具体一笔 |
-| `pay_recharge_order` | 充值单 | `PENDING → SUCCESS/CLOSED`，30 分钟过期 |
-| `pay_withdraw_order` | 提现单 | 受理时本金进冻结，T+1 到账 |
-
-### 四条口径，先定死再写代码
-
-1. **余额是缓存，流水才是账**。`available_minor` 可以改，但每次改都必须同时插一条流水；
-   对账永远以流水净额为准，差额只能靠反向流水纠正，不许直接 update 余额。
-2. **扣钱用带条件的 UPDATE，不用先查再改**。`update ... set available = available - ? where available >= ?`，
-   返回 0 就是余额不足。两个请求同时读到 100 都想扣 100，行锁保证只有一个能成功。
-3. **回调幂等靠状态 CAS**。`update ... set status='SUCCESS' where status='PENDING' and expire_at > now`，
-   拿到 1 才加钱，拿到 0 就当已处理直接回成功——报错会让渠道一直重试。
-4. **手续费先收后退**。提现受理时确认收入，出款失败时反向冲回，账上不留没有依据的收入。
-
-### 四面：对账对的是什么
-
-| 面 | 比什么 | 不平说明什么 |
-|---|---|---|
-| 业务账 | 账户余额 = 流水净额 | 有人绕过流水改了余额，或流水写失败但事务提交了 |
-| 会计账 | 账本负债余额 = 账户余额 | 资金动作漏了记账，或记错方向 |
-| 单据 | 充值成功单合计 = 入金流水合计 | 有单没入账（回调丢了），或有入账没单（凭空加钱） |
-| 渠道 | 提现成功单合计 = 出款流水，且每笔都有渠道流水号 | 银行回执没回来就销了账 |
-
-接口在 `GET /api/chaipay/account-tools/recon`，返回每一笔差异的账户、四个金额和差异说明，
-不做自动抹平——差异是查出来的，不是平掉的。
-
-### 演示时怎么讲
-
-页面上「场景剧本」下拉直接跑四个剧本，跑完的结果弹窗里就是对照数字：
-
-- **并发扣款**：余额只够 10 笔，同时发 12 笔 → 成功 10、被拒 2、余额正好 0。
-  讲的是「条件更新把判断和扣减压进一条 SQL」，比分布式锁便宜，也不会被锁超时拖死。
-- **回调重放**：同一张充值单确认 5 次、同一订单支付 3 次 → 入账流水 1 条、扣款流水 1 条。
-  讲的是「幂等键 + 状态 CAS」，不是靠查一遍再判断。
-- **提现失败**：受理 → 银行退票 → 本金和手续费都回可用，余额回到受理前。
-  讲的是「在途资金必须放冻结，不能在受理时直接扣掉」。
-- **四面全平**：账户合计 = 账本负债 = 流水净额；备付金 = 账户余额 + 手续费收入 + 商户待清算。
-  讲的是「余额、流水、账本、单据四个来源互相验证」。
-
-### 三个坑，都是这轮真踩出来的
-
-1. **H2 的 check 约束不跟 ddl-auto 走**。给 `LedgerBizType` 加了 `ACCOUNT_RECHARGE` 之后，
-   建表时生成的 `check (biz_type in (...))` 还钉在老库文件里，插新值直接约束冲突。
-   处理是启动后从 `INFORMATION_SCHEMA` 找到该列的约束并 drop（`LedgerSchemaPatch`），
-   生产环境应该出迁移脚本，不能这么干。
-2. **账本余额口径是「借 - 贷」**，负债和收入科目贷方为正，直接展示会是负数。
-   `AccountLedger` 里对负债、收入、待清算统一取反，否则对账页面天天报「余额与账本不符」。
-3. **并发首次记账会撞科目唯一键**。两个线程同时发现科目不存在、同时 insert，一个必然失败。
-   所以启动时把平台自有科目（备付金、商户待清算、手续费收入）先建出来。
-
-### 边界
-
-- **没有真实银行**。充值靠手动调 `confirm` 模拟回调，提现靠 `settle/fail` 模拟回执。
-- **没有实名与限额分级**。限额是账户上的两个字段，真实系统要按实名等级、场景、监管要求分档。
-- **没有利息与资金池计息**。备付金账户只做加减，不计息、不分账。
-- **余额支付还没接进 HIS 收费台**。要不要加 `PaymentMethodEnum` 的码值得跟 HIS 主系统对齐，
-  这里先不擅自定码。
-
-如果继续做，下一步是：把清算改成定时任务 + 状态机（PENDING → GENERATED → PAID），
-加上分账（一笔交易拆给多个收款方），再把 outbox 的投递端从日志换成真实的 MQ / webhook，
-让"账记了但消息没发出去"这种情况真的可控。
+后续方向：清算改为定时任务 + 状态机（`PENDING → GENERATED → PAID`）；支持一笔交易拆分给多个收款方；outbox 投递端从日志换成真实 MQ / webhook。
