@@ -21,18 +21,18 @@
 
 | 模块 | 内容 |
 |---|---|
-| `corridor-core-common` | 统一返回、异常处理、枚举、金额工具、outbox 事件 |
-| `corridor-core-spi` | `PaymentProductPort`，产品模块调支付核心的端口 |
-| `corridor-ms-merchant` | 商户与费率 |
-| `corridor-ms-fx` | 汇率报价、锁汇、币种小数位 |
-| `corridor-ms-channel` | 通道模型与适配层，三个模拟渠道 + Stripe 骨架 |
-| `corridor-ms-ledger` | 双分录账本、科目、试算平衡 |
-| `corridor-ms-payment` | intent / attempt / refund 状态机、幂等、路由、风控 |
-| `corridor-ms-chaipay` | 开放平台网关、商户客户端、产品编排、支付账户 |
-| `corridor-ms-settlement` | 清算批次、补批 |
-| `corridor-ms-dispute` | 拒付流程 |
-| `corridor-ms-platform` | 运营指标、模拟流量、种子数据 |
-| `corridor-web` | 启动模块与配置 |
+| `chaipay-core-common` | 统一返回、异常处理、枚举、金额工具、outbox 事件 |
+| `chaipay-core-spi` | `PaymentProductPort`，产品模块调支付核心的端口 |
+| `chaipay-ms-merchant` | 商户与费率 |
+| `chaipay-ms-fx` | 汇率报价、锁汇、币种小数位 |
+| `chaipay-ms-channel` | 通道模型与适配层，三个模拟渠道 + Stripe 骨架 |
+| `chaipay-ms-ledger` | 双分录账本、科目、试算平衡 |
+| `chaipay-ms-payment` | intent / attempt / refund 状态机、幂等、路由、风控 |
+| `chaipay-ms-chaipay` | 开放平台网关、商户客户端、产品编排、支付账户 |
+| `chaipay-ms-settlement` | 清算批次、补批 |
+| `chaipay-ms-dispute` | 拒付流程 |
+| `chaipay-ms-platform` | 运营指标、模拟流量、种子数据 |
+| `chaipay-web` | 启动模块与配置 |
 
 ## 目录
 
@@ -92,9 +92,9 @@ Swagger：`http://localhost:8099/swagger-ui.html`
 环境 JDK 21、Node 18+。打包用 IDEA 自带的 Maven 3.9.9（Maven 面板 `clean → package`）。
 
 ```powershell
-# 后端，工作目录必须在 corridor-web（H2 用相对路径 ./data/corridor）
-cd source\back_end\corridor-web
-java -jar target\corridor-web-1.0.0.jar
+# 后端，工作目录必须在 chaipay-web（H2 用相对路径 ./data/chaipay）
+cd source\back_end\chaipay-web
+java -jar target\chaipay-web-1.0.0.jar
 
 # 前端
 cd source\front
@@ -106,7 +106,7 @@ npm run dev
 - 后端 http://localhost:8099
 - H2 控制台 http://localhost:8099/h2-console
 
-数据库为 H2 文件库，位于 `source/back_end/corridor-web/data/`。启动时自动建表补列，空库会灌入商户、通道与基础数据；删掉 `data/` 即重置。需要显式初始化时按顺序执行 `docs/01-初始化DDL` 的 6 个 SQL，再导入 `docs/02-铺底基础数据` 中的种子数据。
+数据库为 H2 文件库，位于 `source/back_end/chaipay-web/data/`。启动时自动建表补列，空库会灌入商户、通道与基础数据；删掉 `data/` 即重置。需要显式初始化时按顺序执行 `docs/01-初始化DDL` 的 6 个 SQL，再导入 `docs/02-铺底基础数据` 中的种子数据。
 
 ## 已知限制
 

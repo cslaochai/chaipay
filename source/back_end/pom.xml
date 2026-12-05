@@ -11,26 +11,26 @@
     <relativePath/>
   </parent>
 
-  <groupId>com.corridor</groupId>
-  <artifactId>corridor-parent</artifactId>
+  <groupId>com.chaipay</groupId>
+  <artifactId>chaipay-parent</artifactId>
   <version>1.0.0</version>
   <packaging>pom</packaging>
-  <name>corridor-parent</name>
+  <name>chaipay-parent</name>
   <description>chaipay 汇道 - 跨境收单与清算平台</description>
 
   <modules>
-    <module>corridor-core-common</module>
-    <module>corridor-core-spi</module>
-    <module>corridor-ms-merchant</module>
-    <module>corridor-ms-fx</module>
-    <module>corridor-ms-channel</module>
-    <module>corridor-ms-ledger</module>
-    <module>corridor-ms-payment</module>
-    <module>corridor-ms-chaipay</module>
-    <module>corridor-ms-settlement</module>
-    <module>corridor-ms-dispute</module>
-    <module>corridor-ms-platform</module>
-    <module>corridor-web</module>
+    <module>chaipay-core-common</module>
+    <module>chaipay-core-spi</module>
+    <module>chaipay-ms-merchant</module>
+    <module>chaipay-ms-fx</module>
+    <module>chaipay-ms-channel</module>
+    <module>chaipay-ms-ledger</module>
+    <module>chaipay-ms-payment</module>
+    <module>chaipay-ms-chaipay</module>
+    <module>chaipay-ms-settlement</module>
+    <module>chaipay-ms-dispute</module>
+    <module>chaipay-ms-platform</module>
+    <module>chaipay-web</module>
   </modules>
 
   <properties>
@@ -42,58 +42,58 @@
   <dependencyManagement>
     <dependencies>
       <dependency>
-        <groupId>com.corridor</groupId>
-        <artifactId>corridor-core-common</artifactId>
+        <groupId>com.chaipay</groupId>
+        <artifactId>chaipay-core-common</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
-        <groupId>com.corridor</groupId>
-        <artifactId>corridor-core-spi</artifactId>
+        <groupId>com.chaipay</groupId>
+        <artifactId>chaipay-core-spi</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
-        <groupId>com.corridor</groupId>
-        <artifactId>corridor-ms-merchant</artifactId>
+        <groupId>com.chaipay</groupId>
+        <artifactId>chaipay-ms-merchant</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
-        <groupId>com.corridor</groupId>
-        <artifactId>corridor-ms-fx</artifactId>
+        <groupId>com.chaipay</groupId>
+        <artifactId>chaipay-ms-fx</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
-        <groupId>com.corridor</groupId>
-        <artifactId>corridor-ms-channel</artifactId>
+        <groupId>com.chaipay</groupId>
+        <artifactId>chaipay-ms-channel</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
-        <groupId>com.corridor</groupId>
-        <artifactId>corridor-ms-ledger</artifactId>
+        <groupId>com.chaipay</groupId>
+        <artifactId>chaipay-ms-ledger</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
-        <groupId>com.corridor</groupId>
-        <artifactId>corridor-ms-payment</artifactId>
+        <groupId>com.chaipay</groupId>
+        <artifactId>chaipay-ms-payment</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
-        <groupId>com.corridor</groupId>
-        <artifactId>corridor-ms-chaipay</artifactId>
+        <groupId>com.chaipay</groupId>
+        <artifactId>chaipay-ms-chaipay</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
-        <groupId>com.corridor</groupId>
-        <artifactId>corridor-ms-settlement</artifactId>
+        <groupId>com.chaipay</groupId>
+        <artifactId>chaipay-ms-settlement</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
-        <groupId>com.corridor</groupId>
-        <artifactId>corridor-ms-dispute</artifactId>
+        <groupId>com.chaipay</groupId>
+        <artifactId>chaipay-ms-dispute</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
-        <groupId>com.corridor</groupId>
-        <artifactId>corridor-ms-platform</artifactId>
+        <groupId>com.chaipay</groupId>
+        <artifactId>chaipay-ms-platform</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

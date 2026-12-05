@@ -1,0 +1,56 @@
+spring:
+  application:
+    name: chaipay-server
+  datasource:
+    url: jdbc:h2:file:./data/chaipay;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: Asia/Shanghai
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+  jackson:
+    time-zone: Asia/Shanghai
+    date-format: yyyy-MM-dd HH:mm:ss
+
+server:
+  port: 8099
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  level:
+    com.chaipay: INFO
+    org.hibernate.SQL: WARN
+
+# chaipay 开放平台（模拟网关与商户应用在同一进程，两侧密钥分开）
+chaipay:
+  enabled: true
+  app-id: "2021000000000001"
+  gateway-url: http://localhost:8099/openapi/chaipay
+  notify-url: http://localhost:8099/api/chaipay/notify
+  cashier-url: http://localhost:8099/openapi/chaipay/cashier
+  notify-max-retry: 3
+  app-private-key: "MIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQCwDSh6AAKzh8GtPEjl7kXnSiCktGzUxxnvml6nM5GBtt+6x62zf4zXpOSz/h+D7aouy+Vvj6owPAk+zL/lax+aGvYvZVQefuJelbSxj2XmEFb1GMURtMBPdD0UUsLadkwWEfXRj0N0r85bjVYObEs+0947OxZjKSsg+ioqskTorUyuhgJRV/nlvJvZ4g+1A81xxWOqt3usRUo57skh2WnAAXhs13VWEkrY0gqPXNFor3ukPHePPtGaFrgm+2z6J8hiFzFIX4AgN2zdvBokX7Ayka67PfZdyT9SWrjMcqKw/N2Jfb81dWLe+0gBNfLFSZ8w2ITLi1MFvCR/TRSB3U9hAgMBAAECggEAC8r12SZDCA+h857EK1LIr/ORODc1yxMDM7+dc4nKx2uelP5nLkzu/Er5Xu044zd6XOQfnFd9SPncjK5edFm2pjYEI6yf8+L/+uIAVpyKcNzLVmOwX71B3JCmvsPEdanS8u+FDeKQ3DIimpNfHlw2tiCvFDyjBUVutCjNxkpmv0cwF61UWNL0yE24YGYBPFL5ymI3SmP+DHNv+YovLKCSU9QnE69sEt6c5p2Yb0kiPwfM2AKhmwskKw//BUaCZPl2wnsDwYsGdspVzN2APr7xtYj6nQ4HOeP+Jaa/XXDBpqYafIIc9Wa54GN2xtaIe1A0OJwxPAJAe8/5u6z/s50FGQKBgQDX74ePoFpt5IYZYj0RW9md8fTYBKDJx2vrjH6m+pGdbeEF+M1v3z0iVLgF0ENZYzmOGs4zktPwVnXRXYkxjkHxnSVE9utgm4HPD0CzHKm4h/q1mMq0YFGOoWcCsfYFTK6lLHXwBRkMdnc6GT1ZIT+rivFXlqvZQSxZwUmHzXdcXwKBgQDQtzapYZteVFcCZvHBrqQsJ4a9EGEUEcf3oypZCcnIkLp19irsuM3wz/97iizbQ0Vq7HqmjmSgwbHOzcn0xksWkYZgrlxyc8Btr3/i4Bq1RtUC0BKsPlvQUX9fjdNSquFW4ms1RHBwlbCJ3WXrwZ9hWSMh/5qE9d5tHBct92rsPwKBgQCeAVytgQWKkgR6AIN090PGqiyiAMjyvSS/6D8oygLRMnzM1ODmcnCWdW1ue5U8jDmqPP0TieXhYDK373ybMWAZfwatbwyO1Vtn+t458chTCdUvGk2BLVWgS4RH2ZaPDCxjGqR17BUHJIxbi+pzFLw1NucgU1UOFP1x89htMbCcewKBgCGkpsb+2NCHv86/UVDrGcOUS3/GWB+oDhe40Waw0TnnOmcxWxH1aBzdKk17pGdjnJjzrYGTilzvW/395gPywr/MjWCgOn6oceg8Vdz4StXVqRhe+eOR2bLmsCVy8xFsQg6DSMy5T3aWanKOoZMzDsHeYG9miD3OdCAaWxIpw655AoGBAMXa/HRPg17RGd1uP8FCeyZF+AMPU/mTvUIRV/qcyjzm/kCLU8H/JiYxp7A5zr196JWokFuzRE5dWj+EUyhRPQQBqcgOUnmt+x9gWV8K8DDNPgNVNzqEZQyKJetZvHc+cCEBkb0blyueAgRajVbv+FBtjlKf23/oquxPuGxVYMv4"
+  chaipay-public-key: "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA3jV635Godq/xiseaoRORb+dSiU1/eyEPZbt3Pxv8LQnj8/6jtMas/qicpr7vjRbfCN5D9XCBe2KWVHkNfJht6xSb1O3lRUc/3XAYIghp/Lsnk6MC3jGemmMgfhy6NraFUjE9orhSmw4BDwlFCiWWu7/t6FYQgcSYtoy4wLyfQVPHVj+IgvwqcDArTNm0rXPgbV92SzkiLCnFkSaIyAWgQ6pbdk/0WJHZhkLgx9pye3OVRtM/fSXiitaul1qiGxeLcz83+JTReo5UBXQkNRW6565ZT/iuZj2W6UzAnT2ttJH/oWE/xS/kTFaa733SAD5lXgTNatG34A/2xrd3AlOkOQIDAQAB"
+  platform-private-key: "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQDeNXrfkah2r/GKx5qhE5Fv51KJTX97IQ9lu3c/G/wtCePz/qO0xqz+qJymvu+NFt8I3kP1cIF7YpZUeQ18mG3rFJvU7eVFRz/dcBgiCGn8uyeTowLeMZ6aYyB+HLo2toVSMT2iuFKbDgEPCUUKJZa7v+3oVhCBxJi2jLjAvJ9BU8dWP4iC/CpwMCtM2bStc+BtX3ZLOSIsKcWRJojIBaBDqlt2T/RYkdmGQuDH2nJ7c5VG0z99JeKK1q6XWqIbF4tzPzf4lNF6jlQFdCQ1FbrnrllP+K5mPZbpTMCdPa20kf+hYT/FL+RMVprvfdIAPmVeBM1q0bfgD/bGt3cCU6Q5AgMBAAECggEAd+XfcPbFMZVp/XoKY1ONrBXjIRbh7GxARKJMi47sGNk3WJZTet2gxp/wNsDbvQNUQRK9FJgqJYtilh3jOxF8bdXm55OdnC3/tdogC20C002g4zaX+5BGhgNqquGRUKhXc6wCF+ThHa0GwTg9OmZh2NiM5EpcCckspYN0xPqB69rpUW35tAeiAfevMzg6gI6lb3BvrzgHixlokHoxF9tT9mcxcsH1HJNJj0GM7DfZIAx/TdqTh9aMe7c8a5dQFpRF69syQhxXYk/WKpYpJzEJCsVZqhgth/Kyoiy7T6hPEaid3MDNSuqSLeZak9ov2p4n4sQWACiVbhlSGYg7ZPnGSQKBgQDxlMUR8CdejAJPg0qvGTkYRyqswk9pj+m1mQ3B3cRDfKJTpI3AGHtEizFnYki6GmWRsSEiSyepP569FbNjeiifopOyQ5LGubhQJlghCRUwXBjYUBQCyZlaGS1cp3G1H67+S5zj6ZFb9pYx9GvCcTU/4HrMDtEYiZ9k/mW94yF6SwKBgQDreLaDW7rKzu0sV0gQKEgd69Blv9GYChCwq507e9KDjb6q3Z7+GIAPJinmD90O63XjxbGkBOBhcRF1K7zoQ2XCeiamO0QGkGyp7RCMC3s38ereLL/wt+dMmmHAKI/vw6QgjlEFLNxkgs5KtDwQ4oyrG9YSTD7IcCYPXZfsmYxJCwKBgQCVCTG2ylCPbJK0WQwHD+mAR89U+x8gwa7t4HlzQ4wkEkzWiysD+lZ5x+F3pVO2tDg69Gq7jF/wcxZMEooz8ZYEPbkefb+cJ9FEaRNvdfoDdp3BPU3LFnIr+mJYydhFZEGCEkW8+Ug60tqAAQlF0K+IM8WuA+oNWEHkfWlpBymNFwKBgAh3Cnimb4yi67vQV3LdP9pzg8ZkovBITFlNkhV1WhgInHYgCXsw/kmNIax3nYbPyCksDjrLQhW+rtX7gIsJATuAkKshLkzeHEnvj8y5DPDx7XOXQD8zHUmPszvpOWNxMRFKjHcXKcUjPq9I02/39P6hvYxi2U7zWSrsPm3vBzAJAoGANjswyYoj5WWCpY6OIOnT4nBwdZifOsr8w0MIceRfAzZx7Rg1CoDZX4Hk7o5T5h887Fgm6q7RlqQdRycVfUhN5vxVb557VtSF3CCz2I47y2ttq2UxdsHFvwIWuHPN0jjb57YFNMyDsnugJRLQnpV2wVKdrws3/CWyMEFmQO1IG9o="
+  app-public-key: "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsA0oegACs4fBrTxI5e5F50ogpLRs1McZ75pepzORgbbfusets3+M16Tks/4fg+2qLsvlb4+qMDwJPsy/5Wsfmhr2L2VUHn7iXpW0sY9l5hBW9RjFEbTAT3Q9FFLC2nZMFhH10Y9DdK/OW41WDmxLPtPeOzsWYykrIPoqKrJE6K1MroYCUVf55byb2eIPtQPNccVjqrd7rEVKOe7JIdlpwAF4bNd1VhJK2NIKj1zRaK97pDx3jz7Rmha4Jvts+ifIYhcxSF+AIDds3bwaJF+wMpGuuz32Xck/Ulq4zHKisPzdiX2/NXVi3vtIATXyxUmfMNiEy4tTBbwkf00Ugd1PYQIDAQAB"
