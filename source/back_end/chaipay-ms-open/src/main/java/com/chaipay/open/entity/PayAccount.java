@@ -1,9 +1,8 @@
 package com.chaipay.open.entity;
 
+import com.chaipay.common.id.SnowflakeId;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
@@ -33,7 +32,7 @@ import java.time.LocalDateTime;
 public class PayAccount {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @SnowflakeId
     private Long id;
 
     /** 账户号：ACC + 毫秒时间戳 + 随机，展示给运营看 */

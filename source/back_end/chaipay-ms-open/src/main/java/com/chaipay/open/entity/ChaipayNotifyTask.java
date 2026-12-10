@@ -1,9 +1,8 @@
 package com.chaipay.open.entity;
 
+import com.chaipay.common.id.SnowflakeId;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Lob;
@@ -30,7 +29,7 @@ public class ChaipayNotifyTask {
     public static final String FAILED = "FAILED";
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @SnowflakeId
     private Long id;
 
     @Column(name = "trade_no", nullable = false, length = 64)

@@ -1,12 +1,11 @@
 package com.chaipay.payment;
 
 import com.chaipay.common.Enums;
+import com.chaipay.common.id.SnowflakeId;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
@@ -34,7 +33,7 @@ import java.time.LocalDateTime;
 public class PaymentIntent {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @SnowflakeId
     private Long id;
 
     @Column(name = "intent_no", nullable = false, length = 40)
