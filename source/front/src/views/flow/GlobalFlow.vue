@@ -1,7 +1,7 @@
 <script setup>
 import mapflowApi from '@/api/mapflow'
 import { buildGlobalLinks } from '@/lib/flowMap'
-import { money, time } from '@/lib/format'
+import { amount, currencyText, time } from '@/lib/format'
 import FlowMapPanel from './FlowMapPanel.vue'
 
 const latest = (s) => (s?.flows || [])[0]
@@ -36,7 +36,8 @@ const latest = (s) => (s?.flows || [])[0]
           <div class="kpi-label">最新一笔</div>
           <div class="kpi-text">
             <template v-if="latest(summary)">
-              {{ money(latest(summary).amountMinor, latest(summary).currency) }}
+              {{ amount(latest(summary).amountMinor, latest(summary).currency) }}
+              <span class="kpi-unit">{{ currencyText(latest(summary).currency) }}</span>
               <span class="kpi-sub">{{ time(latest(summary).at).slice(11) }}</span>
             </template>
             <template v-else>-</template>

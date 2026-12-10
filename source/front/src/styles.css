@@ -505,6 +505,31 @@ body {
   background: #fafcfe;
 }
 
+/* 弹窗高度口径：弹窗最高到视口内（顶部间距按 top 属性自适应），
+   超长内容在弹窗 body 内部滚动，遮罩层与浏览器不再出现整页滚动条 */
+.el-overlay-dialog {
+  overflow: hidden;
+}
+
+.el-dialog {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - var(--el-dialog-margin-top, 6vh) - 24px);
+  margin-bottom: 0;
+}
+
+.el-dialog__header,
+.el-dialog__footer {
+  flex: 0 0 auto;
+}
+
+.el-dialog__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 /* 抽屉：标题区与 HIS 弹窗同一套浅蓝底 */
 .el-drawer__header {
   padding: 16px 24px;

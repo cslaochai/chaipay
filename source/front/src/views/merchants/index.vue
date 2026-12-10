@@ -248,7 +248,7 @@ onMounted(async () => {
       </div>
     </el-card>
 
-    <el-drawer v-model="drawer.open" size="56%" :with-header="false">
+    <el-dialog v-model="drawer.open" title="商户详情" width="820px" top="8vh" destroy-on-close>
       <div v-if="drawer.loading" style="padding: 20px"><el-skeleton :rows="8" animated /></div>
       <div v-else-if="drawer.merchant" class="drawer-body">
         <div class="drawer-head">
@@ -297,7 +297,7 @@ onMounted(async () => {
           </el-table>
         </div>
       </div>
-    </el-drawer>
+    </el-dialog>
 
     <el-dialog v-model="createDialog.open" title="新增商户（进件）" width="560px">
       <el-form label-width="110px">

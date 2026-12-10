@@ -23,7 +23,45 @@ export const WORLD_NODES = {
   VN: { name: '越南', coord: [105.85, 21.03] },
   AE: { name: '阿联酋', coord: [54.37, 24.45] },
   AU: { name: '澳大利亚', coord: [133.78, -25.27] },
+  CA: { name: '加拿大', coord: [-106.35, 56.13] },
+  PT: { name: '葡萄牙', coord: [-8.22, 39.4] },
+  BE: { name: '比利时', coord: [4.47, 50.5] },
+  AT: { name: '奥地利', coord: [14.55, 47.52] },
+  IE: { name: '爱尔兰', coord: [-8.24, 53.41] },
+  FI: { name: '芬兰', coord: [25.75, 61.92] },
+  GR: { name: '希腊', coord: [21.82, 39.07] },
+  IN: { name: '印度', coord: [78.96, 20.59] },
+  BR: { name: '巴西', coord: [-51.93, -14.24] },
+  MX: { name: '墨西哥', coord: [-102.55, 23.63] },
+  ZA: { name: '南非', coord: [22.94, -30.56] },
+  TR: { name: '土耳其', coord: [35.24, 38.96] },
+  SE: { name: '瑞典', coord: [18.64, 60.13] },
+  PL: { name: '波兰', coord: [19.15, 51.92] },
+  DK: { name: '丹麦', coord: [9.5, 56.26] },
+  NO: { name: '挪威', coord: [8.47, 60.47] },
+  CH: { name: '瑞士', coord: [8.23, 46.82] },
+  SA: { name: '沙特阿拉伯', coord: [45.08, 23.89] },
   CN: { name: '中国', coord: [104.2, 35.86] }
+}
+
+/** 世界地图底图上的英文国名 -> 中文，鼠标悬停和标签都走这套，不让人看见英文 */
+export const WORLD_NAME_CN = {
+  'United States': '美国', 'United States of America': '美国', 'United Kingdom': '英国',
+  Germany: '德国', France: '法国', Netherlands: '荷兰', Spain: '西班牙', Italy: '意大利',
+  Portugal: '葡萄牙', Belgium: '比利时', Austria: '奥地利', Ireland: '爱尔兰',
+  Finland: '芬兰', Greece: '希腊', Poland: '波兰', Sweden: '瑞典', Norway: '挪威',
+  Denmark: '丹麦', Switzerland: '瑞士', Czechia: '捷克', 'Czech Rep.': '捷克',
+  Hungary: '匈牙利', Romania: '罗马尼亚', Turkey: '土耳其', Russia: '俄罗斯',
+  China: '中国', 'Hong Kong': '中国香港', Macao: '中国澳门', Taiwan: '中国台湾',
+  Japan: '日本', 'South Korea': '韩国', 'Korea': '韩国', Mongolia: '蒙古',
+  Singapore: '新加坡', Malaysia: '马来西亚', Thailand: '泰国', Indonesia: '印度尼西亚',
+  Philippines: '菲律宾', Vietnam: '越南', Cambodia: '柬埔寨', Myanmar: '缅甸',
+  India: '印度', Pakistan: '巴基斯坦', Bangladesh: '孟加拉国', 'Sri Lanka': '斯里兰卡',
+  Australia: '澳大利亚', 'New Zealand': '新西兰', Canada: '加拿大', Mexico: '墨西哥',
+  Brazil: '巴西', Argentina: '阿根廷', Chile: '智利', Peru: '秘鲁', Colombia: '哥伦比亚',
+  'United Arab Emirates': '阿联酋', 'Saudi Arabia': '沙特阿拉伯', Qatar: '卡塔尔',
+  Kuwait: '科威特', Israel: '以色列', Egypt: '埃及', 'South Africa': '南非',
+  Nigeria: '尼日利亚', Kenya: '肯尼亚', Morocco: '摩洛哥'
 }
 
 /** 境内清算中心（上海），两张图的汇聚终点 */

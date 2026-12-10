@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import api from '@/api'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
-import { money, statusText, statusType, time } from '@/lib/format'
+import { amount, statusText, statusType, time, channelName, countryText, currencyText, intentTail } from '@/lib/format'
 
 const router = useRouter()
 const loading = ref(false)
@@ -14,7 +14,7 @@ const filter = reactive({ hours: 24, type: '' })
 const TYPES = {
   TIMEOUT_UNKNOWN: { text: '超时未知', type: 'danger' },
   PENDING_3DS: { text: '3DS 超时', type: 'warning' },
-  UNCAPPED: { text: '授权未请款', type: 'warning' },
+  UNCAPPED: { text: '已授权未收款', type: 'warning' },
   REFUND_FAILED: { text: '退款失败', type: 'danger' }
 }
 
@@ -72,7 +72,7 @@ onMounted(load)
         <div class="val">{{ count('PENDING_3DS') }}</div>
       </div>
       <div class="s-item warn">
-        <div class="lbl">授权未请款</div>
+        <div class="lbl">已授权未收款</div>
         <div class="val">{{ count('UNCAPPED') }}</div>
       </div>
       <div class="s-item bad">
@@ -121,21 +121,21 @@ onMounted(load)
         </el-table-column>
         <el-table-column label="交易单号" min-width="190">
           <template #default="{ row }">
-            <el-button v-if="row.intentNo" link type="primary" @click="goPayment(row)">{{ row.intentNo }}</el-button>
+            <el-button v-if="row.intentNo" link type="primary" @click="goPayment(row)">{{ intentTail(row.intentNo) }}</el-button>
             <span v-else class="muted">-</span>
           </template>
         </el-table-column>
         <el-table-column label="商户" min-width="180">
           <template #default="{ row }">
-            <div>{{ row.merchantName || row.merchantNo }}</div>
-            <div class="muted">{{ row.merchantNo }}</div>
+            <div>{{ row.merchantName || '未知商户' }}</div>
+            <div class="muted">{{ countryText(row.country) }}</div>
           </template>
         </el-table-column>
         <el-table-column label="金额" width="140" align="right">
-          <template #default="{ row }"><span class="num">{{ money(row.amountMinor, row.currency) }}</span></template>
+          <template #default="{ row }"><span class="num">{{ amount(row.amountMinor, row.currency) }}</span> <span class="muted">{{ currencyText(row.currency) }}</span></template>
         </el-table-column>
-        <el-table-column prop="channelCode" label="通道" width="130">
-          <template #default="{ row }"><span class="muted">{{ row.channelCode || '-' }}</span></template>
+        <el-table-column label="通道" width="150">
+          <template #default="{ row }"><span class="muted">{{ row.channelCode ? channelName(row.channelCode) : '-' }}</span></template>
         </el-table-column>
         <el-table-column label="当前状态" width="110">
           <template #default="{ row }">

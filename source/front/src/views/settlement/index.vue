@@ -286,7 +286,7 @@ onMounted(async () => {
       </el-tabs>
     </el-card>
 
-    <el-drawer v-model="drawer.open" size="52%" :with-header="false">
+    <el-dialog v-model="drawer.open" title="清算批次详情" width="860px" top="8vh" destroy-on-close>
       <div v-if="drawer.batch" class="drawer-body">
         <div class="drawer-head">
           <div>
@@ -332,7 +332,7 @@ onMounted(async () => {
           </el-table-column>
         </el-table>
       </div>
-    </el-drawer>
+    </el-dialog>
   </div>
 </template>
 

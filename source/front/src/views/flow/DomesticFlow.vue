@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import mapflowApi from '@/api/mapflow'
 import { buildDomesticLinks } from '@/lib/flowMap'
-import { money, time } from '@/lib/format'
+import { amount, currencyText, time } from '@/lib/format'
 import FlowMapPanel from './FlowMapPanel.vue'
 
 const latest = (s) => (s?.flows || [])[0]
@@ -30,7 +30,7 @@ const merchantCount = (s) => (s?.flows || []).filter(f => f.source === 'MERCHANT
         </div>
         <div class="kpi">
           <div class="kpi-label">流转金额</div>
-          <div class="kpi-text">{{ money(summary?.totalAmountMinor, 'CNY') }}</div>
+          <div class="kpi-text">{{ amount(summary?.totalAmountMinor, 'CNY') }}<span class="kpi-unit">元</span></div>
         </div>
         <div class="kpi">
           <div class="kpi-label">来源构成（最近 120 笔）</div>
@@ -42,7 +42,7 @@ const merchantCount = (s) => (s?.flows || []).filter(f => f.source === 'MERCHANT
           <div class="kpi-label">最新一笔</div>
           <div class="kpi-text">
             <template v-if="latest(summary)">
-              {{ money(latest(summary).amountMinor, 'CNY') }}
+              {{ amount(latest(summary).amountMinor, 'CNY') }}<span class="kpi-unit">元</span>
               <span class="kpi-sub">{{ time(latest(summary).at).slice(11) }}</span>
             </template>
             <template v-else>-</template>

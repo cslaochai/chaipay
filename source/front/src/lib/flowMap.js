@@ -1,6 +1,6 @@
 import * as echarts from 'echarts'
-import { WORLD_NODES, SETTLE_CENTER, DOMESTIC_CITY_COORD } from '@/lib/geo'
-import { money, time } from '@/lib/format'
+import { WORLD_NODES, WORLD_NAME_CN, SETTLE_CENTER, DOMESTIC_CITY_COORD } from '@/lib/geo'
+import { COUNTRY_CN } from '@/lib/countryCN'
 
 let geoRegistered = false
 
@@ -16,25 +16,18 @@ export async function registerFlowMaps() {
   geoRegistered = true
 }
 
-/** 节点只从真实链路提取：起点有连线才打点；终点统一是清算中心，由单独一层脉冲画 */
-function collectNodes(links) {
-  const map = new Map()
-  links.forEach(l => {
-    if (l.fromName !== SETTLE_CENTER.name) map.set(l.fromName, l.coords[0])
-  })
-  return [...map.entries()].map(([name, coord]) => ({ name, value: [...coord] }))
-}
-
 /**
- * 逐笔流水画线：一笔交易一根线，才有「钱在一笔一笔往外走」的感觉。
- * 后端挂了逐笔（flows）就按笔展开，没挂则退回按国家/城市聚合的链路。
+ * 逐笔流水展开成线。后端挂了逐笔（flows）就按笔展开，
+ * 没挂就退回按国家/城市聚合的链路，每根线都带一个稳定的 key。
  */
 function toLines(flows, respLinks, resolveFrom, mapper) {
   const lines = []
   ;(flows || []).forEach(f => {
     const from = resolveFrom(f.from)
     if (!from) return
-    lines.push(mapper(f, from))
+    const line = mapper(f, from)
+    line.key = f.no ? `F|${f.no}` : `F|${from.name}|${f.at || ''}|${f.amountMinor}`
+    lines.push(line)
   })
   if (lines.length) return lines
   ;(respLinks || []).forEach(l => {
@@ -42,7 +35,8 @@ function toLines(flows, respLinks, resolveFrom, mapper) {
     if (!from) return
     lines.push({
       ...mapper({ no: l.fromCountry ?? l.fromCity, amountMinor: l.amountMinor, source: 'AGG' }, from),
-      count: l.count
+      count: l.count,
+      key: `AGG|${from.name}`
     })
   })
   return lines
@@ -61,7 +55,7 @@ export function buildGlobalLinks(resp) {
       at: f.at,
       source: f.source
     }))
-  return { lines, nodes: collectNodes(lines) }
+  return { lines, nodes: [] }
 }
 
 /** 国内本币流转：买家城市（含 HIS 院内扫码）→ 境内清算中心 */
@@ -77,18 +71,13 @@ export function buildDomesticLinks(resp) {
       at: f.at,
       source: f.source
     }))
-  return { lines, nodes: collectNodes(lines) }
+  return { lines, nodes: [] }
 }
 
-/** 分三条曲率带：同一国家连着好几笔时不会叠成一条，画出来是散开的扇面 */
-function splitBands(lines) {
-  const bands = [[], [], []]
-  lines.forEach((l, i) => bands[i % 3].push(l))
-  return bands
+/** 一笔流水的稳定标识：轮询时比对它就知道是不是新单 */
+export function lineKey(l) {
+  return l.key || `${l.fromName}|${l.amountMinor}|${l.at || ''}`
 }
-
-const BAND_CURVENESS = [0.16, -0.2, 0.3]
-const BAND_PERIOD = [3.6, 4.2, 4.8]
 
 function tip(formatter) {
   return {
@@ -104,102 +93,27 @@ function tip(formatter) {
 }
 
 /**
- * 流向地图 option：逐笔飞线（三条曲率带各带一组光点）+ 节点涟漪 + 清算中心脉冲。
- * 空链路时只留底图与一行说明，不画任何装饰线——没有真实交易就没有方向。
+ * 只渲染底图。流水线、光点、节点都在面板自己那层 canvas 上画，
+ * 所以这个 option 只在挂载时 setOption 一次，数据怎么变都不会让地图重绘。
  */
-export function flowOption({ mapName, zoom, center, lines, nodes, lineColor, tooltipKind }) {
-  const bands = splitBands(lines || [])
-
-  // 三条曲率带的 series 恒定存在（没数据就是空数组）：每 5 秒轮询只换 data，
-  // series 数量不变，飞线动画就不会一刷新就从头再来一遍
-  const series = bands.map((data, idx) => ({
-    name: `资金流-${idx + 1}`,
-    type: 'lines',
-    coordinateSystem: 'geo',
-    zlevel: 3,
-    effect: {
-      show: true,
-      period: BAND_PERIOD[idx],
-      trailLength: 0.6,
-      symbol: 'circle',
-      symbolSize: 5,
-      color: lineColor,
-      trailOpacity: 0.85
-    },
-    lineStyle: {
-      color: lineColor,
-      width: 1.1,
-      opacity: 0.34,
-      curveness: BAND_CURVENESS[idx]
-    },
-    emphasis: { lineStyle: { width: 2.2, opacity: 0.85 } },
-    data
-  }))
-
-  // 节点散点：有连线才打点；清算中心单独给一层脉冲，屏幕上认得出钱往哪汇
-  series.push({
-    name: '参与方',
-    type: 'effectScatter',
-    coordinateSystem: 'geo',
-    zlevel: 4,
-    symbolSize: 8,
-    rippleEffect: { brushType: 'stroke', scale: 2.6, period: 4 },
-    label: {
-      show: true,
-      formatter: '{b}',
-      position: 'right',
-      fontSize: 11,
-      color: '#33526b',
-      textBorderColor: '#fff',
-      textBorderWidth: 2
-    },
-    itemStyle: { color: lineColor, shadowBlur: 8, shadowColor: 'rgba(18,105,181,0.35)' },
-    labelLayout: { hideOverlap: true },
-    data: nodes || []
-  })
-
-  series.push({
-    name: '清算中心',
-    type: 'effectScatter',
-    coordinateSystem: 'geo',
-    zlevel: 5,
-    symbolSize: 12,
-    rippleEffect: { brushType: 'fill', scale: 4, period: 3 },
-    label: {
-      show: true,
-      formatter: SETTLE_CENTER.name,
-      position: 'bottom',
-      distance: 6,
-      fontSize: 11,
-      fontWeight: 600,
-      color: '#0e528f',
-      textBorderColor: '#fff',
-      textBorderWidth: 2
-    },
-    itemStyle: { color: '#0e528f', shadowBlur: 12, shadowColor: 'rgba(14,82,143,0.45)' },
-    data: (lines || []).length ? [{ name: SETTLE_CENTER.name, value: SETTLE_CENTER.coord }] : []
-  })
-
+export function mapBaseOption({ mapName, zoom, center }) {
   return {
     backgroundColor: '#ffffff',
+    animation: false,
     tooltip: tip(p => {
-      if (p.seriesType === 'lines') {
-        const d = p.data
-        const label = d.source === 'HIS' ? '院内扫码' : d.source === 'AGG' ? '合计' : '商户收单'
-        return [
-          `<div style="font-weight:600;color:#0e528f">${d.fromName} → ${d.toName}</div>`,
-          `<div style="margin-top:4px">${label}　${money(d.amountMinor, d.currency)}</div>`,
-          d.count ? `<div style="color:#64808f">${d.count} 笔</div>` : '',
-          d.at && tooltipKind ? `<div style="color:#64808f">${time(d.at)}</div>` : ''
-        ].join('')
+      if (p.componentType === 'geo') {
+        const cn = mapName === 'world' ? (COUNTRY_CN[p.name] || WORLD_NAME_CN[p.name]) : p.name
+        return cn ? `<div style="font-weight:600;color:#0e528f">${cn}</div>` : ''
       }
-      return `<div style="font-weight:600">${p.name}</div>`
+      return ''
     }),
     geo: {
       map: mapName,
       roam: true,
       zoom,
       ...(Array.isArray(center) ? { center } : {}),
+      // 底图国名直接映射成中文，悬停和标签都不再冒英文
+      ...(mapName === 'world' ? { nameMap: COUNTRY_CN } : {}),
       scaleLimit: { min: 0.8, max: 8 },
       label: { show: false },
       itemStyle: {
@@ -216,7 +130,8 @@ export function flowOption({ mapName, zoom, center, lines, nodes, lineColor, too
         itemStyle: { areaColor: '#e8f2fb', borderColor: '#7fa8cd' }
       }
     },
-    graphic: [],
-    series
+    // 空序列让 geo 区域悬停的提示能正常触发，本身不画东西
+    series: [{ name: '底图', type: 'scatter', coordinateSystem: 'geo', data: [] }],
+    graphic: []
   }
 }

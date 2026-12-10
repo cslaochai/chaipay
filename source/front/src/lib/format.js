@@ -39,6 +39,39 @@ export function bps(value) {
   return `${Number(value)} bps`
 }
 
+/** 币种中文名：表格里先用中文，代码只是括号里的补充 */
+export const CURRENCY_NAME = {
+  CNY: '人民币', USD: '美元', EUR: '欧元', GBP: '英镑', HKD: '港币', JPY: '日元',
+  SGD: '新加坡元', THB: '泰铢', MYR: '林吉特', IDR: '印尼盾', AUD: '澳元', CAD: '加元', KRW: '韩元'
+}
+
+export function currencyText(code) {
+  if (!code) return '-'
+  const c = String(code).toUpperCase()
+  return CURRENCY_NAME[c] || c
+}
+
+/** 带代码的完整写法，例如 "美元 USD"，用在需要精确对齐的地方 */
+export function currencyFull(code) {
+  if (!code) return '-'
+  const c = String(code).toUpperCase()
+  return CURRENCY_NAME[c] ? `${CURRENCY_NAME[c]} ${c}` : c
+}
+
+/** 国家/地区中文名 */
+export const COUNTRY_NAME = {
+  CN: '中国', US: '美国', GB: '英国', DE: '德国', FR: '法国', NL: '荷兰', ES: '西班牙',
+  IT: '意大利', HK: '中国香港', TW: '中国台湾', SG: '新加坡', MY: '马来西亚', TH: '泰国',
+  ID: '印度尼西亚', PH: '菲律宾', JP: '日本', KR: '韩国', AU: '澳大利亚', CA: '加拿大',
+  VN: '越南', IN: '印度', AE: '阿联酋', BR: '巴西'
+}
+
+export function countryText(code) {
+  if (!code) return '-'
+  const c = String(code).toUpperCase()
+  return COUNTRY_NAME[c] || c
+}
+
 export function percent(value) {
   return `${(Number(value) * 100).toFixed(2)}%`
 }
@@ -52,7 +85,7 @@ export const STATUS = {
   CREATED: { text: '已创建', type: 'info' },
   AUTHORIZING: { text: '授权中', type: 'warning' },
   AUTHORIZED: { text: '已授权', type: 'warning' },
-  CAPTURED: { text: '已请款', type: 'success' },
+  CAPTURED: { text: '已收款', type: 'success' },
   PARTIALLY_REFUNDED: { text: '部分退款', type: 'warning' },
   REFUNDED: { text: '已退款', type: 'info' },
   VOIDED: { text: '已撤销', type: 'info' },
@@ -143,8 +176,104 @@ export function rechargeChannelText(v) {
   return RECHARGE_CHANNEL[v] || v || '-'
 }
 
+/**
+ * 商户订单号：早期仿真灌进来的 SIMPAY+长数字、以及页面手工建单的 WEB-时间戳，
+ * 展示层统一折算成「SO+日期-序号」，跟真实商户单号一个样子。
+ * 库里存的原值不动，对账仍按原单号匹配。
+ */
+export function orderText(no) {
+  const s = String(no || '')
+  if (!s) return '-'
+  let m = /^SIMPAY(\d{6})(\d{3,})$/.exec(s)
+  if (m) return `SO${m[1]}-${m[2].slice(-5)}`
+  m = /^WEB-(\d{10,})$/.exec(s)
+  if (m) {
+    const d = new Date(Number(m[1]))
+    const p = n => String(n).padStart(2, '0')
+    return `SO${String(d.getFullYear()).slice(2)}${p(d.getMonth() + 1)}${p(d.getDate())}-${String(Number(m[1]) % 10000).padStart(4, '0')}`
+  }
+  return s
+}
+
+/** 各类外部流水号（锁汇单、通道流水）：保留前缀 + 尾号，中段都是系统流水，不必全露 */
+export function refText(no) {
+  const s = String(no || '')
+  if (!s) return '-'
+  const m = /^([A-Za-z]{2,5})[_-]?(\d{6,})$/.exec(s)
+  if (m) return `${m[1].toUpperCase()}…${m[2].slice(-8)}`
+  return s
+}
+
+/** 平台流水号：只露后 8 位，前面全是系统前缀，没必要占一行 */
+export function intentTail(no) {
+  const s = String(no || '')
+  return s.length > 8 ? `…${s.slice(-8)}` : s
+}
+
 /** 账本科目名：兼容早期库里写死的科目名，展示时统一成中性叫法 */
 export function accountLabel(name) {
   if (!name) return '-'
   return String(name).replace('备付金-模拟银行', '备付金-银行')
+}
+
+/**
+ * 分录的科目编码翻译成中文科目。
+ * 编码形如 A-RECV:CH_US_CARD:USD、L-PAYABLE:MERUS0001:USD，界面只出中文，编码留给对账用。
+ */
+export function accountName(accountNo) {
+  if (!accountNo) return '-'
+  const [head, mid] = String(accountNo).split(':')
+  switch (head) {
+    case 'A-RECV': return mid ? `渠道应收（${channelName(mid)}）` : '渠道应收'
+    case 'L-CHANNEL-FEE': return '应付渠道费'
+    case 'L-PAYABLE': return '商户待结算'
+    case 'R-FEE': return '平台手续费收入'
+    case 'ASSET': return '备付金-银行'
+    case 'LIAB': return '商户待清算'
+    case 'REVENUE': return '手续费收入'
+    default: return head
+  }
+}
+
+/** 科目的一句话说明：界面上不放编码，只告诉人这笔钱在这本账里代表什么 */
+export function accountHint(accountNo) {
+  if (!accountNo) return ''
+  const head = String(accountNo).split(':')[0]
+  switch (head) {
+    case 'A-RECV': return '通道侧已收，尚未划回备付金'
+    case 'L-CHANNEL-FEE': return '按笔计提，月结付给通道'
+    case 'L-PAYABLE': return '待清算给商户的款项'
+    case 'R-FEE': return '平台留存的手续费收入'
+    case 'ASSET': return '银行备付金账户'
+    case 'LIAB': return '商户待清算余额'
+    case 'REVENUE': return '手续费收入'
+    default: return ''
+  }
+}
+
+/** 分录业务类型 */
+export const BIZ_TYPE = {
+  CAPTURE: '收款入账', REFUND: '退款出账', SETTLE: '清算出账',
+  FEE: '费用计提', RECHARGE: '账户充值', WITHDRAW: '账户提现', ADJUST: '调账'
+}
+
+export function bizTypeText(v) {
+  return BIZ_TYPE[v] || v || '-'
+}
+
+/** 路由策略 */
+export const STRATEGY = {
+  BALANCED: '均衡', COST_FIRST: '成本优先', SUCCESS_RATE_FIRST: '成功率优先', PRIORITY_FIRST: '优先级优先'
+}
+
+export function strategyText(v) {
+  return STRATEGY[v] || v || '-'
+}
+
+/** 路由说明是后端拼的字符串，里面还夹着策略枚举和 bps，界面统一换成中文 */
+export function reasonText(v) {
+  if (!v) return '-'
+  let s = String(v)
+  Object.entries(STRATEGY).forEach(([k, t]) => { s = s.split(k).join(t) })
+  return s.replace(/(\d+(?:\.\d+)?)\s*bps/g, '$1 个基点')
 }
