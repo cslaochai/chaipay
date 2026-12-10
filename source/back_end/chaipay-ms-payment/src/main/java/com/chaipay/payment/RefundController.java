@@ -1,0 +1,38 @@
+package com.chaipay.payment;
+
+import com.chaipay.common.ApiResult;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+/**
+ * 退款单列表。退款不是一个按钮，是一张单据：
+ * 原交易号、退款金额、手续费冲回、结算金额、失败原因都留在单据上，后续争议举证靠它。
+ */
+@RestController
+@RequestMapping("/api/refunds")
+public class RefundController {
+
+    private final RefundRepository refunds;
+
+    public RefundController(RefundRepository refunds) {
+        this.refunds = refunds;
+    }
+
+    @GetMapping
+    public ApiResult<List<Refund>> list(@RequestParam(required = false) String merchantNo,
+                                        @RequestParam(required = false) String status,
+                                        @RequestParam(defaultValue = "100") int limit) {
+        List<Refund> source = (merchantNo == null || merchantNo.isBlank())
+                ? refunds.findAllByOrderByIdDesc()
+                : refunds.findByMerchantNoOrderByIdDesc(merchantNo);
+        int max = Math.max(1, Math.min(500, limit));
+        return ApiResult.ok(source.stream()
+                .filter(r -> status == null || status.isBlank() || r.getStatus().name().equalsIgnoreCase(status))
+                .limit(max)
+                .toList());
+    }
+}

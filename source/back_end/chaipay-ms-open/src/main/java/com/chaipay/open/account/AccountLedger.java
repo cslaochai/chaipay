@@ -19,7 +19,7 @@ import java.util.List;
 @Component
 public class AccountLedger {
 
-    /** 模拟银行备付金账户：充值进来钱记这里，提现出去从这里扣 */
+    /** 银行备付金账户：充值进来钱记这里，提现出去从这里扣 */
     public static final String BANK_SIM = "ASSET:BANK_SIM";
 
     /** 商户待清算负债：余额支付先记这里，结算时再转到商户头上 */
@@ -41,7 +41,7 @@ public class AccountLedger {
      */
     @PostConstruct
     public void warmUpAccounts() {
-        ledger.ensureAccount(Posting.debit(BANK_SIM, "备付金-模拟银行", Enums.AccountType.ASSET, 1, "CNY"));
+        ledger.ensureAccount(Posting.debit(BANK_SIM, "备付金-银行", Enums.AccountType.ASSET, 1, "CNY"));
         ledger.ensureAccount(Posting.credit(MERCHANT_PENDING, "商户待清算", Enums.AccountType.LIABILITY, 1, "CNY"));
         ledger.ensureAccount(Posting.credit(FEE_REVENUE, "提现手续费收入", Enums.AccountType.REVENUE, 1, "CNY"));
     }
@@ -53,7 +53,7 @@ public class AccountLedger {
 
     public void recharge(String accountNo, String ownerName, long amountMinor, String currency, String refNo) {
         List<Posting> postings = new ArrayList<>();
-        postings.add(Posting.debit(BANK_SIM, "备付金-模拟银行", Enums.AccountType.ASSET, amountMinor, currency));
+        postings.add(Posting.debit(BANK_SIM, "备付金-银行", Enums.AccountType.ASSET, amountMinor, currency));
         postings.add(Posting.credit(liabilityOf(accountNo), "用户余额-" + ownerName,
                 Enums.AccountType.LIABILITY, amountMinor, currency));
         ledger.post(Enums.LedgerBizType.ACCOUNT_RECHARGE, refNo, postings);
@@ -72,7 +72,7 @@ public class AccountLedger {
         List<Posting> postings = new ArrayList<>();
         postings.add(Posting.debit(liabilityOf(accountNo), "用户余额-" + ownerName,
                 Enums.AccountType.LIABILITY, amountMinor, currency));
-        postings.add(Posting.credit(BANK_SIM, "备付金-模拟银行", Enums.AccountType.ASSET, amountMinor, currency));
+        postings.add(Posting.credit(BANK_SIM, "备付金-银行", Enums.AccountType.ASSET, amountMinor, currency));
         ledger.post(Enums.LedgerBizType.ACCOUNT_WITHDRAW, refNo, postings);
     }
 

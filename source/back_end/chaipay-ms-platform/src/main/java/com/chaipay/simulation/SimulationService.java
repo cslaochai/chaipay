@@ -48,7 +48,7 @@ public class SimulationService {
                 .toList();
 
         if (merchants.isEmpty() || channels.isEmpty()) {
-            throw new BizException("缺少商户或可用通道，无法生成模拟流量");
+            throw new BizException("缺少商户或可用通道，无法生成流量数据");
         }
 
         int captured = 0;

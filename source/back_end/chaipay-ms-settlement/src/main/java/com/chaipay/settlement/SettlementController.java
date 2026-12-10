@@ -39,6 +39,23 @@ public class SettlementController {
         return ApiResult.ok(service.itemsOf(batchNo));
     }
 
+    /** 待打款：按商户 + 币种列出待结算余额 */
+    @GetMapping("/payables")
+    public ApiResult<List<SettlementService.PayableRow>> payables() {
+        return ApiResult.ok(service.payables());
+    }
+
+    /** 结算单：批次下按商户拆分的应收应付 */
+    @GetMapping("/statements")
+    public ApiResult<List<SettlementService.StatementRow>> statements() {
+        return ApiResult.ok(service.statements());
+    }
+
+    @GetMapping("/payouts")
+    public ApiResult<List<SettlementService.PayoutRow>> payouts() {
+        return ApiResult.ok(service.payouts());
+    }
+
     @PostMapping("/payout")
     public ApiResult<SettlementService.PayoutResult> payout(@RequestParam String merchantNo,
                                                             @RequestParam String currency) {

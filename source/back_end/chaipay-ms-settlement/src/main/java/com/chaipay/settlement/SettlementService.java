@@ -3,6 +3,9 @@ package com.chaipay.settlement;
 import com.chaipay.common.BizException;
 import com.chaipay.common.Enums;
 import com.chaipay.common.IdGen;
+import com.chaipay.ledger.LedgerAccount;
+import com.chaipay.ledger.LedgerEntry;
+import com.chaipay.ledger.LedgerEntryRepository;
 import com.chaipay.ledger.LedgerService;
 import com.chaipay.ledger.Posting;
 import com.chaipay.outbox.OutboxService;
@@ -37,16 +40,18 @@ public class SettlementService {
     private final SettlementBatchRepository batches;
     private final SettlementItemRepository items;
     private final LedgerService ledgerService;
+    private final LedgerEntryRepository entries;
     private final OutboxService outbox;
 
     public SettlementService(PaymentAttemptRepository attempts, PaymentIntentRepository intents,
                              SettlementBatchRepository batches, SettlementItemRepository items,
-                             LedgerService ledgerService, OutboxService outbox) {
+                             LedgerService ledgerService, LedgerEntryRepository entries, OutboxService outbox) {
         this.attempts = attempts;
         this.intents = intents;
         this.batches = batches;
         this.items = items;
         this.ledgerService = ledgerService;
+        this.entries = entries;
         this.outbox = outbox;
     }
 
@@ -172,6 +177,91 @@ public class SettlementService {
 
     public List<SettlementItem> itemsOf(String batchNo) {
         return items.findByBatchNoOrderByIdAsc(batchNo);
+    }
+
+    /**
+     * 待打款：商户待结算账户是负债，贷方余额（负数）就是平台还欠商户的钱。
+     * 这里不做汇总口径的臆测，直接按账户名拆出商户号与币种。
+     */
+    public List<PayableRow> payables() {
+        List<PayableRow> rows = new ArrayList<>();
+        for (LedgerAccount account : ledgerService.accounts()) {
+            if (!account.getAccountNo().startsWith("L-PAYABLE:")) {
+                continue;
+            }
+            long balance = ledgerService.balanceOf(account.getAccountNo());
+            if (balance >= 0) {
+                continue;
+            }
+            String[] parts = account.getAccountNo().split(":");
+            String merchantNo = parts.length > 1 ? parts[1] : "";
+            String currency = parts.length > 2 ? parts[2] : account.getCurrency();
+            String name = account.getName() == null ? merchantNo : account.getName().replaceFirst("商户待结算:", "");
+            rows.add(new PayableRow(account.getAccountNo(), merchantNo, name, currency, -balance));
+        }
+        return rows;
+    }
+
+    /**
+     * 结算单：批次是渠道视角（一个渠道一天一批），商户要看的是同一批里「我这一份」。
+     * 所以按 batchNo + merchantNo 再聚合一层，不建新表。
+     */
+    public List<StatementRow> statements() {
+        List<StatementRow> rows = new ArrayList<>();
+        Map<String, PaymentIntent> cache = new LinkedHashMap<>();
+        for (SettlementBatch batch : batches.findAllByOrderByIdDesc()) {
+            Map<String, long[]> agg = new LinkedHashMap<>();
+            Map<String, String> names = new LinkedHashMap<>();
+            for (SettlementItem item : items.findByBatchNoOrderByIdAsc(batch.getBatchNo())) {
+                PaymentIntent intent = cache.computeIfAbsent(item.getIntentNo(),
+                        no -> intents.findByIntentNo(no).orElse(null));
+                if (intent == null) {
+                    continue;
+                }
+                long[] v = agg.computeIfAbsent(intent.getMerchantNo(), k -> new long[4]);
+                v[0] += item.getGrossMinor();
+                v[1] += item.getChannelCostMinor();
+                v[2] += item.getNetMinor();
+                v[3] += 1;
+                names.put(intent.getMerchantNo(), intent.getMerchantName());
+            }
+            for (Map.Entry<String, long[]> entry : agg.entrySet()) {
+                long[] v = entry.getValue();
+                rows.add(new StatementRow(batch.getBatchNo(), batch.getSettleDate(), batch.getChannelCode(),
+                        entry.getKey(), names.get(entry.getKey()), batch.getCurrency(),
+                        v[0], v[1], v[2], (int) v[3]));
+                if (rows.size() >= 500) {
+                    return rows;
+                }
+            }
+        }
+        return rows;
+    }
+
+    /** 打款记录。账本里只有 MERCHANT_PAYOUT 分录，没有单独的打款表，页面口径以此为准 */
+    public List<PayoutRow> payouts() {
+        return entries.findByBizTypeOrderByIdDesc(Enums.LedgerBizType.MERCHANT_PAYOUT).stream()
+                .filter(e -> e.getDirection() == Enums.Direction.DEBIT)
+                .limit(200)
+                .map(e -> {
+                    String[] parts = e.getAccountNo().split(":");
+                    String merchantNo = parts.length > 1 ? parts[1] : "";
+                    return new PayoutRow(e.getRefNo(), merchantNo, e.getCurrency(), e.getAmountMinor(), e.getCreatedAt());
+                })
+                .toList();
+    }
+
+    public record PayableRow(String accountNo, String merchantNo, String merchantName,
+                             String currency, long payableMinor) {
+    }
+
+    public record StatementRow(String batchNo, LocalDate settleDate, String channelCode,
+                               String merchantNo, String merchantName, String currency,
+                               long grossMinor, long channelCostMinor, long netMinor, int itemCount) {
+    }
+
+    public record PayoutRow(String payoutNo, String merchantNo, String currency,
+                            long amountMinor, java.time.LocalDateTime createdAt) {
     }
 
     public record PayoutResult(String payoutNo, String merchantNo, String currency, long amountMinor) {

@@ -9,4 +9,6 @@ public interface RefundRepository extends JpaRepository<Refund, Long> {
     List<Refund> findByIntentNoOrderByIdAsc(String intentNo);
 
     List<Refund> findAllByOrderByIdDesc();
+
+    List<Refund> findByMerchantNoOrderByIdDesc(String merchantNo);
 }

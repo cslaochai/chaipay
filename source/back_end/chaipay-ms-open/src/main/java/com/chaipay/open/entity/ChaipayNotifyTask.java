@@ -42,8 +42,13 @@ public class ChaipayNotifyTask {
     @Column(nullable = false, length = 12)
     private String state = PENDING;
 
+    /**
+     * 通知报文整条 JSON，含 RSA2 签名（光签名就 300+ 字节）。
+     * 必须显式 LONGTEXT：带上 @Lob 却没写列类型时，Hibernate 在 MySQL 上会落成 tinytext(255)，
+     * 付款成功写通知任务那一步就 Data too long，钱收了、单没入账、还报「系统异常」。
+     */
     @Lob
-    @Column(name = "payload", nullable = false)
+    @Column(name = "payload", nullable = false, columnDefinition = "LONGTEXT")
     private String payload;
 
     @Column(name = "last_response", length = 500)

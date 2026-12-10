@@ -47,6 +47,13 @@ public class PaymentController {
         return ApiResult.ok(paymentService.detail(intentNo));
     }
 
+    /** 异常池：超时未知、3DS 超时、授权未请款、退款失败，按持续时长倒序 */
+    @GetMapping("/anomalies")
+    public ApiResult<List<PaymentService.AnomalyRow>> anomalies(
+            @RequestParam(defaultValue = "24") int hours) {
+        return ApiResult.ok(paymentService.anomalies(hours));
+    }
+
     @PostMapping("/{intentNo}/capture")
     public ApiResult<PaymentDetail> capture(@PathVariable String intentNo) {
         return ApiResult.ok(paymentService.capture(intentNo));

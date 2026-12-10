@@ -4,10 +4,12 @@ import com.chaipay.common.ApiResult;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -37,6 +39,19 @@ public class MerchantController {
     @GetMapping("/{merchantNo}")
     public ApiResult<Merchant> detail(@PathVariable String merchantNo) {
         return ApiResult.ok(service.require(merchantNo));
+    }
+
+    @PatchMapping("/{merchantNo}/status")
+    public ApiResult<Merchant> updateStatus(@PathVariable String merchantNo,
+                                            @RequestParam String status) {
+        return ApiResult.ok(service.updateStatus(merchantNo, status));
+    }
+
+    @PatchMapping("/{merchantNo}/fee")
+    public ApiResult<Merchant> updateFee(@PathVariable String merchantNo,
+                                         @RequestParam int feeRateBps,
+                                         @RequestParam(defaultValue = "0") long fixedFeeMinor) {
+        return ApiResult.ok(service.updateFee(merchantNo, feeRateBps, fixedFeeMinor));
     }
 
     public record CreateMerchantRequest(

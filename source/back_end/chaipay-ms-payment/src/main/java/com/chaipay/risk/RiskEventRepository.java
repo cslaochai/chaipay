@@ -8,5 +8,7 @@ public interface RiskEventRepository extends JpaRepository<RiskEvent, Long> {
 
     List<RiskEvent> findTop50ByOrderByIdDesc();
 
+    List<RiskEvent> findAllByOrderByIdDesc();
+
     List<RiskEvent> findByMerchantNoOrderByIdDesc(String merchantNo);
 }

@@ -2,8 +2,10 @@ package com.chaipay.open.gateway;
 
 import com.chaipay.open.ChaipayProperties;
 import com.chaipay.open.entity.ChaipayNotifyTask;
+import com.chaipay.open.entity.ChaipayRefund;
 import com.chaipay.open.entity.ChaipayTrade;
 import com.chaipay.open.repository.ChaipayNotifyTaskRepository;
+import com.chaipay.open.repository.ChaipayRefundRepository;
 import com.chaipay.open.repository.ChaipayTradeRepository;
 import com.chaipay.open.support.ChaipaySign;
 import com.chaipay.common.BizException;
@@ -41,13 +43,15 @@ public class ChaipayGatewayService {
 
     private final ChaipayProperties props;
     private final ChaipayTradeRepository trades;
+    private final ChaipayRefundRepository refunds;
     private final ChaipayNotifyTaskRepository tasks;
     private final RestClient http = RestClient.create();
 
     public ChaipayGatewayService(ChaipayProperties props, ChaipayTradeRepository trades,
-                                 ChaipayNotifyTaskRepository tasks) {
+                                 ChaipayRefundRepository refunds, ChaipayNotifyTaskRepository tasks) {
         this.props = props;
         this.trades = trades;
+        this.refunds = refunds;
         this.tasks = tasks;
     }
 
@@ -126,11 +130,25 @@ public class ChaipayGatewayService {
 
     /**
      * 退款（同步返回）。退多少、还能退多少由平台判，商户侧不能凭自己记的账就退。
+     *
+     * <p>幂等按 out_refund_no：商户重试同一笔退费，拿回的是上一次的结果，
+     * 不会再退一次钱（只靠「累计已退金额」是判不出来的，部分退款时尤其明显）。
      */
     public Map<String, String> refund(Map<String, String> params) {
         requireApp(params);
         verifyAppSign(params);
         ChaipayTrade trade = findTrade(params.get("out_trade_no"), params.get("trade_no"));
+        String outRefundNo = required(params, "out_refund_no");
+
+        ChaipayRefund existing = refunds.findByOutRefundNo(outRefundNo).orElse(null);
+        if (existing != null) {
+            if (!trade.getTradeNo().equals(existing.getTradeNo())) {
+                throw new BizException(HttpStatus.CONFLICT,
+                        "退费单号已被另一笔交易使用：" + outRefundNo + "（" + existing.getTradeNo() + "）");
+            }
+            return refundResult(trade, existing, existing.getAmountMinor());
+        }
+
         String refundAmount = required(params, "refund_amount");
         long refundMinor = ChaipaySign.toMinor(refundAmount, trade.getCurrency());
 
@@ -142,19 +160,39 @@ public class ChaipayGatewayService {
                     "退款金额非法：可退 " + ChaipaySign.toMajor(trade.refundableMinor(), trade.getCurrency())
                             + " " + trade.getCurrency());
         }
+
+        ChaipayRefund refund = new ChaipayRefund();
+        refund.setTradeNo(trade.getTradeNo());
+        refund.setOutTradeNo(trade.getOutTradeNo());
+        refund.setOutRefundNo(outRefundNo);
+        refund.setRefundNo(nextRefundNo());
+        refund.setAmountMinor(refundMinor);
+        refund.setCurrency(trade.getCurrency());
+        refund.setReason(params.getOrDefault("refund_reason", ""));
+        refunds.save(refund);
+
         trade.setRefundedAmountMinor(trade.getRefundedAmountMinor() + refundMinor);
         trade.setUpdatedAt(LocalDateTime.now());
         trades.save(trade);
 
-        log.info("chaipay refund tradeNo={} refund={} {} totalRefunded={}",
-                trade.getTradeNo(), refundAmount, trade.getCurrency(), trade.getRefundedAmountMinor());
+        log.info("chaipay refund tradeNo={} outRefundNo={} refund={} {} totalRefunded={}",
+                trade.getTradeNo(), outRefundNo, refundAmount, trade.getCurrency(), trade.getRefundedAmountMinor());
 
+        return refundResult(trade, refund, refundMinor);
+    }
+
+    /**
+     * 退款应答：首次退款与幂等重试回同一份字段，商户侧不需要为「是不是重试」写分支。
+     */
+    private Map<String, String> refundResult(ChaipayTrade trade, ChaipayRefund refund, long refundMinor) {
         return ok(Map.of(
                 "out_trade_no", trade.getOutTradeNo(),
                 "trade_no", trade.getTradeNo(),
-                "refund_fee", refundAmount,
-                "refund_status", "REFUND_SUCCESS",
-                "gmt_refund", LocalDateTime.now().format(TS)));
+                "out_refund_no", refund.getOutRefundNo(),
+                "refund_no", refund.getRefundNo(),
+                "refund_fee", ChaipaySign.toMajor(refundMinor, trade.getCurrency()),
+                "refund_status", refund.getStatus(),
+                "gmt_refund", refund.getCreatedAt().format(TS)));
     }
 
     /**
@@ -164,12 +202,26 @@ public class ChaipayGatewayService {
     public Map<String, String> fastpay(String tradeNo, String buyerId) {
         ChaipayTrade trade = trades.findByTradeNo(tradeNo)
                 .orElseThrow(() -> new BizException(HttpStatus.NOT_FOUND, "交易不存在：" + tradeNo));
+        return markPaid(trade, buyerId);
+    }
+
+    /**
+     * 同一动作按商户订单号发起：外部系统（HIS 收费台、仿真引擎）只持有自己下单时的
+     * out_trade_no，拿不到平台交易号，付款只能靠这一跳对齐。
+     */
+    public Map<String, String> fastpayByOutTradeNo(String outTradeNo, String buyerId) {
+        ChaipayTrade trade = trades.findByOutTradeNo(outTradeNo == null ? "" : outTradeNo)
+                .orElseThrow(() -> new BizException(HttpStatus.NOT_FOUND, "交易不存在：" + outTradeNo));
+        return markPaid(trade, buyerId);
+    }
+
+    private Map<String, String> markPaid(ChaipayTrade trade, String buyerId) {
         if (trade.paid()) {
             return ok(Map.of("trade_no", trade.getTradeNo(), "trade_status", trade.getStatus(),
                     "msg", "交易已支付，重复付款被忽略"));
         }
         if (ChaipayTrade.TRADE_CLOSED.equals(trade.getStatus())) {
-            throw new BizException(HttpStatus.CONFLICT, "交易已关闭，不能再付：" + tradeNo);
+            throw new BizException(HttpStatus.CONFLICT, "交易已关闭，不能再付：" + trade.getTradeNo());
         }
 
         trade.setStatus(ChaipayTrade.TRADE_SUCCESS);
@@ -179,7 +231,7 @@ public class ChaipayGatewayService {
         trades.save(trade);
 
         enqueueNotify(trade);
-        log.info("chaipay fastpay tradeNo={} amount={} {}", tradeNo,
+        log.info("chaipay fastpay tradeNo={} amount={} {}", trade.getTradeNo(),
                 ChaipaySign.toMajor(trade.getAmountMinor(), trade.getCurrency()), trade.getCurrency());
         return ok(Map.of("trade_no", trade.getTradeNo(), "trade_status", trade.getStatus(),
                 "gmt_payment", trade.getPaidAt().format(TS)));
@@ -188,6 +240,9 @@ public class ChaipayGatewayService {
     /**
      * 对账单：按支付日期出 CSV。真实平台是日终文件，这里同样只出「那一天付成功的交易」，
      * 这样对账差异才可能是真的差异（短款、金额不符），而不是拿一份空账单去比。
+     *
+     * <p>当天发生的退款另出一行（金额为负、退款单号作流水号）：商户的退款流水记的就是退款单号，
+     * 合成在收款行的 refunded 列里，商户那边按号勾对就永远勾不上，只能靠金额猜。
      */
     public String bill(LocalDate billDate) {
         LocalDateTime from = billDate.atStartOfDay();
@@ -202,6 +257,15 @@ public class ChaipayGatewayService {
                     .append(t.getStatus()).append(',')
                     .append(t.getPaidAt() == null ? "" : t.getPaidAt().format(TS)).append(',')
                     .append(ChaipaySign.toMajor(t.getRefundedAmountMinor(), t.getCurrency())).append('\n');
+        }
+        for (ChaipayRefund r : refunds.findByCreatedAtBetween(from, to)) {
+            sb.append(r.getRefundNo()).append(',')
+                    .append(r.getOutTradeNo()).append(',')
+                    .append('-' + ChaipaySign.toMajor(r.getAmountMinor(), r.getCurrency())).append(',')
+                    .append(r.getCurrency()).append(',')
+                    .append(r.getStatus()).append(',')
+                    .append(r.getCreatedAt().format(TS)).append(',')
+                    .append("0.00").append('\n');
         }
         return sb.toString();
     }
@@ -355,6 +419,11 @@ public class ChaipayGatewayService {
 
     private String nextTradeNo() {
         return "CP" + LocalDateTime.now().format(TRADE_NO_TS)
+                + String.format("%06d", ThreadLocalRandom.current().nextInt(1_000_000));
+    }
+
+    private String nextRefundNo() {
+        return "CPR" + LocalDateTime.now().format(TRADE_NO_TS)
                 + String.format("%06d", ThreadLocalRandom.current().nextInt(1_000_000));
     }
 

@@ -97,7 +97,7 @@ public class PaymentService {
             return detail(claim.cachedRef());
         }
 
-        Merchant merchant = merchantService.require(req.merchantNo());
+        Merchant merchant = merchantService.requireActive(req.merchantNo());
         String currency = req.currency().toUpperCase();
         String settleCurrency = (req.settleCurrency() == null || req.settleCurrency().isBlank())
                 ? merchant.getSettlementCurrency() : req.settleCurrency().toUpperCase();
@@ -122,7 +122,8 @@ public class PaymentService {
         intent.setStatus(Enums.PaymentStatus.CREATED);
         intents.save(intent);
 
-        RiskService.Result risk = riskService.evaluate(merchant, req.amountMinor(), currency, country, req.cardBin());
+        RiskService.Result risk = riskService.evaluate(merchant, intent.getIntentNo(),
+                req.amountMinor(), currency, country, req.cardBin());
         intent.setRiskDecision(risk.decision());
         intent.setRiskReason(risk.reason());
 
@@ -356,7 +357,7 @@ public class PaymentService {
             return detail(claim.cachedRef());
         }
 
-        Merchant merchant = merchantService.require(merchantNo);
+        Merchant merchant = merchantService.requireActive(merchantNo);
         String txCurrency = currency.toUpperCase();
         String txCountry = (country == null || country.isBlank()) ? merchant.getCountry() : country.toUpperCase();
         Channel channel = channelService.require(channelCode);
@@ -374,7 +375,8 @@ public class PaymentService {
         intent.setPaymentMethod(paymentMethod);
         intent.setStatus(Enums.PaymentStatus.CREATED);
 
-        RiskService.Result risk = riskService.evaluate(merchant, amountMinor, txCurrency, txCountry, null);
+        RiskService.Result risk = riskService.evaluate(merchant, intent.getIntentNo(),
+                amountMinor, txCurrency, txCountry, null);
         intent.setRiskDecision(risk.decision());
         intent.setRiskReason(risk.reason());
         if (risk.decision() == Enums.RiskDecision.REJECT) {
@@ -689,6 +691,69 @@ public class PaymentService {
     public PaymentIntent requireIntent(String intentNo) {
         return intents.findByIntentNo(intentNo)
                 .orElseThrow(() -> new BizException(HttpStatus.NOT_FOUND, "支付单不存在：" + intentNo));
+    }
+
+    /**
+     * 异常池。真实运营每天先看这一页：超时未知、3DS 挂太久、授权未请款、退款失败。
+     * 这些单子不能靠人记，必须按规则筛出来，而且每条都要给出处置建议。
+     */
+    public List<AnomalyRow> anomalies(int hours) {
+        int window = Math.max(1, Math.min(24 * 30, hours));
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime cut = now.minusHours(window);
+        List<AnomalyRow> rows = new ArrayList<>();
+
+        int scanned = 0;
+        for (PaymentIntent intent : intents.findAllByOrderByIdDesc()) {
+            if (++scanned > 500) {
+                break;
+            }
+            if (intent.getStatus() == Enums.PaymentStatus.AUTHORIZING) {
+                for (PaymentAttempt a : attempts.findByIntentNoOrderByIdAsc(intent.getIntentNo())) {
+                    if (a.getStatus() == Enums.AttemptStatus.TIMEOUT_UNKNOWN) {
+                        rows.add(anomaly("TIMEOUT_UNKNOWN", intent, a.getCreatedAt(), now,
+                                "渠道结果未知：先查证再补记账或置失败，不能直接重试"));
+                    }
+                    if (a.getStatus() == Enums.AttemptStatus.PENDING_3DS && a.getCreatedAt().isBefore(cut)) {
+                        rows.add(anomaly("PENDING_3DS", intent, a.getCreatedAt(), now,
+                                "3DS 长时间未完成：联系商户或持卡人，超时后按失败处理"));
+                    }
+                }
+            } else if (intent.getStatus() == Enums.PaymentStatus.AUTHORIZED && intent.getUpdatedAt().isBefore(cut)) {
+                rows.add(anomaly("UNCAPPED", intent, intent.getUpdatedAt(), now,
+                        "授权成功未请款：额度被占用，按合同补请款或撤销"));
+            }
+        }
+
+        for (Refund refund : refunds.findAllByOrderByIdDesc()) {
+            if (refund.getStatus() == Enums.RefundStatus.FAILED && refund.getCreatedAt().isBefore(cut)) {
+                rows.add(new AnomalyRow("REFUND_FAILED", refund.getIntentNo(), refund.getMerchantNo(),
+                        refund.getMerchantNo(), refund.getAmountMinor(), refund.getCurrency(),
+                        refund.getStatus().name(), null, refund.getCreatedAt(),
+                        hoursBetween(refund.getCreatedAt(), now), "退款失败：核对渠道回执后重新发起"));
+            }
+        }
+
+        return rows.stream()
+                .sorted(java.util.Comparator.comparing(AnomalyRow::since))
+                .limit(200)
+                .toList();
+    }
+
+    private AnomalyRow anomaly(String type, PaymentIntent intent, LocalDateTime since,
+                               LocalDateTime now, String hint) {
+        return new AnomalyRow(type, intent.getIntentNo(), intent.getMerchantNo(), intent.getMerchantName(),
+                intent.getAmountMinor(), intent.getCurrency(), intent.getStatus().name(),
+                intent.getChannelCode(), since, hoursBetween(since, now), hint);
+    }
+
+    private long hoursBetween(LocalDateTime from, LocalDateTime to) {
+        return from == null ? 0 : java.time.Duration.between(from, to).toHours();
+    }
+
+    public record AnomalyRow(String type, String intentNo, String merchantNo, String merchantName,
+                             long amountMinor, String currency, String status, String channelCode,
+                             LocalDateTime since, long ageHours, String hint) {
     }
 
     private PaymentAttempt latestAttempt(String intentNo, Enums.AttemptStatus status) {

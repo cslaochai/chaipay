@@ -64,8 +64,14 @@ public class ChaipayGatewayController {
      * 不需要商户签名，所以这里只校验交易存在。
      */
     @PostMapping("/trade/fastpay")
-    public Map<String, String> fastpay(@RequestParam String trade_no,
+    public Map<String, String> fastpay(@RequestParam(required = false) String trade_no,
+                                       @RequestParam(required = false) String out_trade_no,
                                        @RequestParam(required = false) String buyer_id) {
+        // 交易号与商户订单号二选一：收银台页面拿到的是平台交易号，
+        // 外部系统（HIS 仿真、联调脚本）只持有自己下单时的 out_trade_no。
+        if (trade_no == null || trade_no.isBlank()) {
+            return handle(() -> gateway.fastpayByOutTradeNo(out_trade_no, buyer_id));
+        }
         return handle(() -> gateway.fastpay(trade_no, buyer_id));
     }
 
@@ -94,7 +100,7 @@ public class ChaipayGatewayController {
     }
 
     /**
-     * 收银台页面：扫码后看到的那一页。做成网页而不是接口，是为了演示时能直接拿手机/浏览器打开。
+     * 收银台页面：扫码后看到的那一页。做成网页而不是接口，是为了能直接拿手机/浏览器打开。
      */
     @GetMapping(value = "/cashier", produces = MediaType.TEXT_HTML_VALUE)
     public String cashier(@RequestParam String trade_no) {
@@ -114,10 +120,10 @@ public class ChaipayGatewayController {
                 : "<button onclick=\"pay()\">确认付款</button><div id='tip' class='muted'></div>"
                 + "<script>function pay(){fetch('/openapi/chaipay/trade/fastpay',{method:'POST',"
                 + "headers:{'Content-Type':'application/x-www-form-urlencoded'},"
-                + "body:'trade_no=" + escape(trade.getTradeNo()) + "&buyer_id=2088demo'})"
+                + "body:'trade_no=" + escape(trade.getTradeNo()) + "&buyer_id=2088000001'})"
                 + ".then(r=>r.json()).then(d=>{document.getElementById('tip').innerText="
                 + "d.code==='10000'?'付款成功，平台已发起回调':'付款失败：'+d.msg;setTimeout(()=>location.reload(),1200)})}</script>";
-        return page("chaipay 收银台", body + action, "");
+        return page("财付宝收银台", body + action, "");
     }
 
     private Map<String, String> handle(Supplier<Map<String, String>> action) {

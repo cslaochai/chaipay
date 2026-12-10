@@ -41,8 +41,9 @@ public class OutboxEvent {
     @Column(nullable = false, length = 40)
     private String refNo;
 
+    /** 同样必须显式 LONGTEXT：@Lob 不带列类型会被 Hibernate 落成 tinytext(255)。 */
     @Lob
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "LONGTEXT")
     private String payload;
 
     @Column(nullable = false, length = 12)
