@@ -141,17 +141,17 @@ onMounted(load)
             <el-tag size="small" :type="typeTag(row.type)">{{ typeText(row.type) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="交易单号" min-width="190">
+        <el-table-column label="交易单号" min-width="230">
           <template #default="{ row }">
-            <el-button v-if="row.intentNo" link type="primary" @click="goPayment(row)">{{ intentTail(row.intentNo) }}</el-button>
+            <span v-if="row.intentNo" class="mono">{{ row.intentNo }}</span>
             <span v-else class="muted">-</span>
           </template>
         </el-table-column>
-        <el-table-column label="商户" min-width="180">
-          <template #default="{ row }">
-            <div>{{ row.merchantName || '未知商户' }}</div>
-            <div class="muted">{{ countryText(row.country) }}</div>
-          </template>
+        <el-table-column label="商户" min-width="170" show-overflow-tooltip>
+          <template #default="{ row }">{{ row.merchantName || '未知商户' }}</template>
+        </el-table-column>
+        <el-table-column label="国家/地区" width="110">
+          <template #default="{ row }">{{ countryText(row.country) }}</template>
         </el-table-column>
         <el-table-column label="金额" width="140" align="right">
           <template #default="{ row }"><span class="num">{{ amount(row.amountMinor, row.currency) }}</span> <span class="muted">{{ currencyText(row.currency) }}</span></template>
@@ -203,6 +203,11 @@ onMounted(load)
 </template>
 
 <style scoped>
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+
 .summary {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

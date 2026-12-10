@@ -4,11 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import api from '@/api'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
-import { amount, decimals, statusText, statusType, time, channelName, currencyText, currencyFull, accountName, accountHint, bizTypeText, reasonText, orderText, intentTail, refText } from '@/lib/format'
-
-/** 结算币种：与商户库、汇率源支持的币种一致，避免选了算不出汇率 */
-const SETTLE_CURRENCIES = ['USD', 'CNY', 'EUR', 'GBP', 'HKD', 'SGD', 'JPY', 'KRW', 'THB', 'MYR', 'IDR', 'PHP',
-  'VND', 'AED', 'AUD', 'CAD', 'BRL', 'INR', 'MXN', 'ZAR', 'TRY', 'SEK', 'PLN', 'DKK', 'NOK', 'CHF', 'SAR', 'TWD']
+import { amount, statusText, statusType, time, channelName, currencyText, currencyFull, accountName, accountHint, bizTypeText, reasonText, orderText, intentTail, refText } from '@/lib/format'
 
 const route = useRoute()
 const router = useRouter()
@@ -20,21 +16,6 @@ const filter = reactive({ merchantNo: '', status: '', limit: 200 })
 const { page, size, total, rows } = usePager(list)
 
 const drawer = reactive({ open: false, loading: false, detail: null, entries: [] })
-
-const createDialog = reactive({ open: false, submitting: false })
-const form = reactive({
-  merchantNo: 'MERUS0001',
-  orderNo: '',
-  amount: 100,
-  currency: 'USD',
-  settleCurrency: 'USD',
-  country: 'US',
-  paymentMethod: 'CARD',
-  strategy: 'BALANCED',
-  autoCapture: true,
-  autoRetry: true,
-  idempotencyKey: ''
-})
 
 const statuses = ['CREATED', 'AUTHORIZING', 'AUTHORIZED', 'CAPTURED', 'PARTIALLY_REFUNDED', 'REFUNDED', 'FAILED', 'VOIDED']
 
@@ -89,36 +70,7 @@ async function act(kind) {
   }
 }
 
-function openCreate() {
-  form.orderNo = 'WEB-' + Date.now()
-  form.idempotencyKey = 'web-' + Date.now()
-  form.amount = 100
-  createDialog.open = true
-}
 
-async function submitCreate() {
-  createDialog.submitting = true
-  try {
-    const body = {
-      merchantNo: form.merchantNo,
-      orderNo: form.orderNo,
-      amountMinor: Math.round(Number(form.amount) * Math.pow(10, decimals(form.currency))),
-      currency: form.currency,
-      settleCurrency: form.settleCurrency,
-      country: form.country,
-      paymentMethod: form.paymentMethod,
-      strategy: form.strategy,
-      autoCapture: form.autoCapture,
-      autoRetry: form.autoRetry
-    }
-    const result = await api.createPayment(body, form.idempotencyKey || null)
-    createDialog.open = false
-    await load()
-    await openDetail({ intentNo: result.intent.intentNo })
-  } finally {
-    createDialog.submitting = false
-  }
-}
 
 function timelineType(s) {
   if (s === 'SUCCEEDED') return 'success'
@@ -181,7 +133,6 @@ function goDisputes() {
       </div>
       <div class="toolbar">
         <el-button @click="load">刷新</el-button>
-        <el-button v-perm="'payment:operate'" type="primary" @click="openCreate">新建支付</el-button>
       </div>
     </div>
 
@@ -377,48 +328,6 @@ function goDisputes() {
       </div>
     </el-dialog>
 
-    <el-dialog v-model="createDialog.open" title="新建支付" width="560px">
-      <el-form label-width="110px">
-        <el-form-item label="商户">
-          <el-select v-model="form.merchantNo" filterable style="width: 100%">
-            <el-option v-for="m in merchants" :key="m.merchantNo" :label="`${m.name} (${m.merchantNo})`" :value="m.merchantNo" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="订单号"><el-input v-model="form.orderNo" /></el-form-item>
-        <el-form-item label="金额 / 币种">
-          <div class="toolbar">
-            <el-input-number v-model="form.amount" :min="0.01" :precision="2" :step="1" style="width: 160px" />
-            <el-select v-model="form.currency" style="width: 110px">
-              <el-option v-for="c in ['USD', 'EUR', 'GBP', 'HKD', 'SGD', 'CNY', 'THB', 'JPY', 'IDR', 'MYR']" :key="c" :label="c" :value="c" />
-            </el-select>
-            <span class="muted">结算币种</span>
-            <el-select v-model="form.settleCurrency" filterable style="width: 150px">
-              <el-option v-for="c in SETTLE_CURRENCIES" :key="c" :label="currencyFull(c)" :value="c" />
-            </el-select>
-          </div>
-        </el-form-item>
-        <el-form-item label="路由策略">
-          <el-radio-group v-model="form.strategy">
-            <el-radio-button value="BALANCED">均衡</el-radio-button>
-            <el-radio-button value="COST_FIRST">成本优先</el-radio-button>
-            <el-radio-button value="SUCCESS_RATE_FIRST">成功率优先</el-radio-button>
-            <el-radio-button value="PRIORITY_FIRST">优先级优先</el-radio-button>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item label="幂等键">
-          <el-input v-model="form.idempotencyKey" placeholder="留空则按订单号幂等" />
-        </el-form-item>
-        <el-form-item label="自动请款">
-          <el-switch v-model="form.autoCapture" />
-          <span class="muted" style="margin-left: 12px">重试</span>
-          <el-switch v-model="form.autoRetry" style="margin-left: 8px" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="createDialog.open = false">取消</el-button>
-        <el-button type="primary" :loading="createDialog.submitting" @click="submitCreate">下单</el-button>
-      </template>
-    </el-dialog>
   </div>
 </template>
 

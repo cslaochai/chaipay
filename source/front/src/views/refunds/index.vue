@@ -198,7 +198,6 @@ onMounted(() => {
         </el-form>
         <div class="query-actions">
           <el-button :loading="loading" @click="load">刷新</el-button>
-          <el-button v-perm="'refund:create'" type="primary" @click="openCreate">发起退款</el-button>
         </div>
       </div>
     </el-card>
@@ -264,46 +263,6 @@ onMounted(() => {
       width="600px"
     />
 
-    <el-dialog v-model="createDialog.open" title="发起退款" width="520px">
-      <el-form label-width="100px">
-        <el-form-item label="原交易单号">
-          <el-input
-            v-model="createDialog.intentNo"
-            placeholder="PAY…"
-            clearable
-            @blur="loadIntent"
-            @keyup.enter="loadIntent"
-          />
-        </el-form-item>
-        <el-form-item label="原交易">
-          <div v-if="createDialog.loadingIntent" class="muted">查询中…</div>
-          <div v-else-if="createDialog.intent" class="muted">
-            {{ createDialog.intent.merchantName }} · 交易金额 {{ money(createDialog.intent.amountMinor, createDialog.intent.currency) }} · 可退
-            {{ money(refundable, createDialog.intent.currency) }}
-          </div>
-          <div v-else class="muted">输入交易单号后自动带出币种与可退余额</div>
-        </el-form-item>
-        <el-form-item label="退款金额">
-          <el-input-number
-            v-model="createDialog.amount"
-            :min="0"
-            :precision="decimals(createDialog.intent?.currency)"
-            :step="1"
-            style="width: 180px"
-          />
-          <span class="muted" style="margin-left: 10px">{{ createDialog.intent?.currency || '' }}</span>
-        </el-form-item>
-        <el-form-item label="退款原因">
-          <el-input v-model="createDialog.reason" placeholder="可选，如 商品未收到" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="createDialog.open = false">取消</el-button>
-        <el-button type="primary" :loading="createDialog.submitting" :disabled="!createDialog.intent" @click="submitRefund">
-          提交退款
-        </el-button>
-      </template>
-    </el-dialog>
   </div>
 </template>
 

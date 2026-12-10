@@ -8,6 +8,7 @@ import { amount, decimals, statusText, statusType, time } from '@/lib/format'
 
 const list = ref([])
 const loading = ref(false)
+const statusFilter = ref('')
 const current = ref(null)
 const busy = ref(false)
 const { page, size, total, rows } = usePager(list)
@@ -40,8 +41,8 @@ const refundable = computed(() => {
 async function load() {
   loading.value = true
   try {
-    list.value = await chaipayApi.trades(60)
-    if (!current.value && list.value.length) current.value = list.value[0]
+    const all = await chaipayApi.trades(60)
+    list.value = statusFilter.value ? all.filter(r => r.status === statusFilter.value) : all
   } finally {
     loading.value = false
   }
@@ -192,35 +193,21 @@ onMounted(load)
   <div class="page">
     <div class="page-head">
       <div>
-        <h2>财付宝支付</h2>
+        <h2>财付宝交易</h2>
       </div>
     </div>
 
     <el-card class="query-card mb-3" shadow="never">
       <div class="query-row">
-        <el-form :inline="true" @submit.prevent label-width="76px" size="small">
-          <el-form-item label="商户号">
-            <el-input v-model="form.merchantNo" style="width: 150px" />
-          </el-form-item>
-          <el-form-item label="订单号">
-            <el-input v-model="form.orderNo" placeholder="留空自动生成" style="width: 200px" />
-          </el-form-item>
-          <el-form-item label="金额">
-            <el-input v-model.number="form.amount" min="0.01" style="width: 130px" type="number" />
-          </el-form-item>
-          <el-form-item label="币种">
-            <el-select v-model="form.currency" style="width: 100px">
-              <el-option v-for="c in currencies" :key="c" :label="c" :value="c" />
+        <el-form :inline="true" @submit.prevent size="small">
+          <el-form-item label="状态">
+            <el-select v-model="statusFilter" clearable placeholder="全部" style="width: 140px" @change="load">
+              <el-option v-for="s in ['WAIT_BUYER_PAY', 'SUCCESS', 'CLOSED', 'REFUNDED']" :key="s" :label="statusText(s)" :value="s" />
             </el-select>
           </el-form-item>
-          <el-form-item label="国家">
-            <el-input v-model="form.country" style="width: 90px" />
-          </el-form-item>
-          <el-form-item label="标题">
-            <el-input v-model="form.subject" placeholder="可选" style="width: 180px" />
-          </el-form-item>
           <el-form-item>
-            <el-button v-perm="'chaipay:operate'" type="primary" :loading="busy" @click="precreate">下单出码</el-button>
+            <el-button type="primary" :loading="loading" @click="load">查询</el-button>
+            <el-button @click="statusFilter = ''; load()">重置</el-button>
           </el-form-item>
         </el-form>
         <div class="query-actions">
@@ -231,89 +218,7 @@ onMounted(load)
     </el-card>
 
     <el-row :gutter="12" style="margin-top: 12px">
-      <el-col :span="9">
-        <div class="panel">
-          <div class="panel-title">
-            <h3>当前交易</h3>
-            <el-tag v-if="current" size="small" :type="statusType(current.status)" effect="plain">
-              {{ statusText(current.status) }}
-            </el-tag>
-          </div>
-
-          <template v-if="current">
-            <div class="kv">
-              <div class="k">平台单号</div>
-              <div class="v mono">{{ current.intentNo }}</div>
-            </div>
-            <div class="kv">
-              <div class="k">网关交易号</div>
-              <div class="v mono">{{ current.tradeNo }}</div>
-            </div>
-            <div class="kv">
-              <div class="k">金额</div>
-              <div class="v">{{ amount(current.amountMinor, current.currency) }} {{ current.currency }}</div>
-            </div>
-            <div class="kv">
-              <div class="k">已退</div>
-              <div class="v">{{ amount(current.refundedAmountMinor, current.currency) }} {{ current.currency }}</div>
-            </div>
-            <div class="kv">
-              <div class="k">支付核心状态</div>
-              <div class="v">
-                <el-tag size="small" :type="statusType(current.intentStatus)" effect="plain">
-                  {{ statusText(current.intentStatus) }}
-                </el-tag>
-              </div>
-            </div>
-            <div class="kv">
-              <div class="k">买家</div>
-              <div class="v">{{ current.buyerId || '-' }}</div>
-            </div>
-            <div class="kv">
-              <div class="k">付款时间</div>
-              <div class="v">{{ time(current.paidAt) }}</div>
-            </div>
-            <div class="kv">
-              <div class="k">创建时间</div>
-              <div class="v">{{ time(current.createdAt) }}</div>
-            </div>
-
-            <div class="panel-title" style="margin-top: 14px">
-              <h3>码串</h3>
-            </div>
-            <div class="code-box">{{ current.qrCode || '-' }}</div>
-
-            <div class="toolbar" style="margin-top: 14px">
-              <el-button v-perm="'chaipay:operate'" size="small" :disabled="current.status !== 'WAIT_BUYER_PAY'" :loading="busy" @click="payAsBuyer">
-                买家付款
-              </el-button>
-              <el-button size="small" @click="openCashier">打开收银台</el-button>
-              <el-button size="small" :loading="busy" @click="queryTrade">主动查单</el-button>
-              <el-button v-perm="'chaipay:operate'" size="small" :disabled="current.status !== 'WAIT_BUYER_PAY'" @click="closeTrade">关单</el-button>
-            </div>
-
-            <div class="panel-title" style="margin-top: 14px">
-              <h3>退款</h3>
-            </div>
-            <el-form :inline="true" size="small">
-              <el-form-item label="金额">
-                <el-input v-model.number="refundForm.amount" type="number" style="width: 120px" />
-              </el-form-item>
-              <el-form-item label="原因">
-                <el-input v-model="refundForm.reason" placeholder="可选" style="width: 150px" />
-              </el-form-item>
-              <el-form-item>
-                <el-button type="warning" plain :loading="refundForm.working" @click="prepareRefund">带出可退额</el-button>
-                <el-button v-perm="'refund:create'" type="danger" plain :loading="refundForm.working" :disabled="!refundable" @click="doRefund">
-                  发起退款
-                </el-button>
-              </el-form-item>
-            </el-form>
-          </template>
-        </div>
-      </el-col>
-
-      <el-col :span="15">
+      <el-col :span="24">
         <el-card class="table-card" shadow="never">
           <div class="card-head">
             <h3>交易流水</h3>
@@ -341,11 +246,6 @@ onMounted(load)
             </el-table-column>
             <el-table-column label="创建时间" width="150">
               <template #default="{ row }">{{ time(row.createdAt) }}</template>
-            </el-table-column>
-            <el-table-column fixed="right" label="操作" width="70">
-              <template #default="{ row }">
-                <el-button link type="primary" size="small" @click="pick(row)">查看</el-button>
-              </template>
             </el-table-column>
           </el-table>
           <div class="list-footer">

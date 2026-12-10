@@ -4,6 +4,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import merchantApi from '@/api/merchant'
 import api from '@/api'
+import refundApi from '@/api/refund'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
 import {
@@ -16,6 +17,7 @@ const route = useRoute()
 const loading = ref(false)
 const list = ref([])
 const keyword = ref('')
+const tab = ref('payments')
 
 const filter = reactive({ merchantNo: '', country: '', status: '' })
 
@@ -166,15 +168,18 @@ async function openDetail(row) {
   drawer.loading = true
   drawer.merchant = null
   drawer.payments = []
+  drawer.refunds = []
   drawer.disputes = []
   try {
-    const [m, payments, disputes] = await Promise.all([
+    const [m, payments, refunds, disputes] = await Promise.all([
       merchantApi.detail(row.merchantNo),
       api.payments({ merchantNo: row.merchantNo, limit: 50 }),
+      refundApi.list({ merchantNo: row.merchantNo, limit: 50 }),
       api.disputes()
     ])
     drawer.merchant = m
-    drawer.payments = payments
+    drawer.payments = payments || []
+    drawer.refunds = refunds || []
     drawer.disputes = (disputes || []).filter(d => d.merchantNo === row.merchantNo)
   } finally {
     drawer.loading = false
@@ -327,33 +332,64 @@ onMounted(async () => {
           </div>
         </div>
 
-        <div class="toolbar" style="margin-top: 14px">
-          <el-button type="primary" size="small" @click="goPayments(drawer.merchant.merchantNo)">看该商户交易</el-button>
-          <el-button size="small" @click="goRefunds(drawer.merchant.merchantNo)">看该商户退款</el-button>
-          <el-button v-perm="'merchant:edit'" size="small" @click="openFee(drawer.merchant)">改费率</el-button>
-        </div>
+        <el-tabs v-model="tab" style="margin-top: 12px">
+          <el-tab-pane :label="`交易 ${drawer.payments.length}`" name="payments">
+            <el-table :data="drawer.payments" size="small" stripe max-height="340">
+              <el-table-column class-name="font-mono" prop="intentNo" label="交易单号" min-width="200" />
+              <el-table-column label="金额" width="130" align="right">
+                <template #default="{ row }"><span class="num">{{ money(row.amountMinor, row.currency) }}</span></template>
+              </el-table-column>
+              <el-table-column label="状态" width="110">
+                <template #default="{ row }">
+                  <el-tag size="small" :type="statusType(row.status)">{{ statusText(row.status) }}</el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column label="时间" width="150">
+                <template #default="{ row }"><span class="muted">{{ time(row.createdAt) }}</span></template>
+              </el-table-column>
+              <el-table-column fixed="right" label="操作" width="70">
+                <template #default="{ row }">
+                  <el-button link type="primary" size="small" @click="goPayment(row.intentNo)">详情</el-button>
+                </template>
+              </el-table-column>
+            </el-table>
+          </el-tab-pane>
+          <el-tab-pane :label="`退款 ${drawer.refunds.length}`" name="refunds">
+            <el-table :data="drawer.refunds" size="small" stripe max-height="340">
+              <el-table-column class-name="font-mono" prop="refundNo" label="退款单号" min-width="190" />
+              <el-table-column class-name="font-mono" prop="intentNo" label="原交易号" min-width="190" />
+              <el-table-column label="金额" width="130" align="right">
+                <template #default="{ row }"><span class="num">{{ money(row.amountMinor, row.currency) }}</span></template>
+              </el-table-column>
+              <el-table-column label="状态" width="110">
+                <template #default="{ row }">
+                  <el-tag size="small" :type="statusType(row.status)">{{ statusText(row.status) }}</el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column label="时间" width="150">
+                <template #default="{ row }"><span class="muted">{{ time(row.createdAt) }}</span></template>
+              </el-table-column>
+            </el-table>
+          </el-tab-pane>
+          <el-tab-pane :label="`拒付 ${drawer.disputes.length}`" name="disputes">
+            <el-table :data="drawer.disputes" size="small" stripe max-height="340">
+              <el-table-column class-name="font-mono" prop="disputeNo" label="争议号" min-width="190" />
+              <el-table-column class-name="font-mono" prop="intentNo" label="交易单号" min-width="190" />
+              <el-table-column prop="reasonCode" label="原因码" width="90" />
+              <el-table-column label="金额" width="130" align="right">
+                <template #default="{ row }"><span class="num">{{ money(row.amountMinor, row.currency) }}</span></template>
+              </el-table-column>
+              <el-table-column label="状态" width="110">
+                <template #default="{ row }">
+                  <el-tag size="small" :type="statusType(row.status)">{{ statusText(row.status) }}</el-tag>
+                </template>
+              </el-table-column>
+            </el-table>
+          </el-tab-pane>
+        </el-tabs>
 
-        <div class="panel flat" style="margin-top: 12px">
-          <div class="panel-title"><h3>最近交易</h3></div>
-          <el-table :data="drawer.payments.slice(0, 10)" size="small">
-            <el-table-column prop="intentNo" label="交易单号" min-width="190" />
-            <el-table-column label="金额" width="140" align="right">
-              <template #default="{ row }"><span class="num">{{ money(row.amountMinor, row.currency) }}</span></template>
-            </el-table-column>
-            <el-table-column label="状态" width="110">
-              <template #default="{ row }">
-                <el-tag size="small" :type="statusType(row.status)">{{ statusText(row.status) }}</el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column label="时间" width="160">
-              <template #default="{ row }"><span class="muted">{{ time(row.createdAt) }}</span></template>
-            </el-table-column>
-            <el-table-column label="操作" width="80">
-              <template #default="{ row }">
-                <el-button link type="primary" size="small" @click="goPayment(row.intentNo)">详情</el-button>
-              </template>
-            </el-table-column>
-          </el-table>
+        <div class="toolbar" style="margin-top: 12px">
+          <el-button v-perm="'merchant:edit'" size="small" @click="openFee(drawer.merchant)">改费率</el-button>
         </div>
       </div>
     </el-dialog>

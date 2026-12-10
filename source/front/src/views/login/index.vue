@@ -29,7 +29,8 @@ const rules = {
   captchaCode: [{ required: true, message: '请输入验证码', trigger: 'blur' }]
 }
 
-/* 一键登录弹窗里的凭据清单：登录名即姓名全拼，初始口令统一 admin123 */
+/* 一键登录弹窗里的凭据清单：与后端 AuthSeedData 的平台账号一一对应，顺序按角色编码排，
+   便于 spanMethod 合并角色列；登录名即姓名全拼，初始口令统一 admin123 */
 const demoAccounts = [
   { label: '超级管理员', realName: '陈默', username: 'admin', password: 'admin123' },
   { label: '运营专员', realName: '李想', username: 'lixiang', password: 'admin123' },
@@ -43,7 +44,23 @@ const demoAccounts = [
   { label: '财务专员', realName: '周航', username: 'zhouhang', password: 'admin123' },
   { label: '风控专员', realName: '韩铮', username: 'hanzheng', password: 'admin123' },
   { label: '风控专员', realName: '秦朗', username: 'qinlang', password: 'admin123' },
-  { label: '风控专员', realName: '顾清', username: 'guqing', password: 'admin123' }
+  { label: '风控专员', realName: '顾清', username: 'guqing', password: 'admin123' },
+  { label: '商户运营', realName: '林墨', username: 'linmo', password: 'admin123' },
+  { label: '商户运营', realName: '苏芮', username: 'surui', password: 'admin123' },
+  { label: '商户运营', realName: '郝然', username: 'haoran', password: 'admin123' },
+  { label: '商户运营', realName: '程曦', username: 'chengxi', password: 'admin123' },
+  { label: '资金复核', realName: '高铭', username: 'gaoming', password: 'admin123' },
+  { label: '资金复核', realName: '蒋川', username: 'jiangchuan', password: 'admin123' },
+  { label: '资金复核', realName: '卢珊', username: 'lushan', password: 'admin123' },
+  { label: '风控审批', realName: '卫宁', username: 'weining', password: 'admin123' },
+  { label: '风控审批', realName: '苗青', username: 'miaoqing', password: 'admin123' },
+  { label: '客服专员', realName: '许乐', username: 'xule', password: 'admin123' },
+  { label: '客服专员', realName: '范婧', username: 'fanjing', password: 'admin123' },
+  { label: '客服专员', realName: '左一', username: 'zuoyi', password: 'admin123' },
+  { label: '审计只读', realName: '纪然', username: 'jiran', password: 'admin123' },
+  { label: '审计只读', realName: '邵斌', username: 'shaobin', password: 'admin123' },
+  { label: '系统运维', realName: '祁斯', username: 'qisi', password: 'admin123' },
+  { label: '系统运维', realName: '黄旭', username: 'huangxu', password: 'admin123' }
 ]
 
 /* 同一角色的若干账号：角色列按组合并，避免十几行重复同样的字 */
@@ -236,7 +253,7 @@ onMounted(() => loadCaptcha(true))
 
       <el-dialog v-model="credVisible" class="cred-dialog" title="体验账号凭据" top="8vh" width="min(760px, 92vw)">
         <p class="cred-hint">
-          登录名即姓名全拼，初始口令统一为 <b>admin123</b>；演示阶段账号权限全通，点「一键登录」直接进入运营台
+          登录名即姓名全拼，初始口令统一为 <b>admin123</b>；账号权限按角色分配，点「一键登录」直接进入运营台
         </p>
         <el-table
           class="cred-table"
