@@ -31,18 +31,35 @@ import java.util.Map;
  * 网上支付跨行清算都由央行清算总中心在北京运营。图上如果都标上海，是拿跨境机构顶了境内系统。
  *
  * <p>查数方式：高频造数后当天流水可能上万笔，而地图一秒轮询两次，所以 KPI 用 SQL 聚合、
- * 逐笔飞线只取最近一页，绝不再 findAll 全表。国内图的买家城市按单号散列，SQL 侧分不了组，
- * 城市分布因此按最近一段流水采样，逐笔飞线本身仍是一笔一条，不影响观感。
+ * 逐笔飞线只取最近一页，绝不再 findAll 全表。国内图的出发城市在 Java 侧按商户名解析
+ * （商户名带城市前缀），SQL 分不了组，城市分布因此按最近一段流水采样，
+ * 逐笔飞线本身仍是一笔一条，不影响观感。
  */
 @Service
 public class MapFlowService {
 
-    /** 国内买家侧可归属的城市池，覆盖本省与主要省会/直辖市 */
+    /**
+     * 国内收单的出发城市池：覆盖省会、直辖市与主要收单城市。
+     *
+     * <p>城市优先从商户名取（进件时商户名按「城市 + 品牌 + 行业」拼），取不到才按单号散列兜底。
+     * 池里不含北京：北京是清算终点，本地商户的单画出来是零长度飞线，等于丢数据。
+     */
     private static final String[] DOMESTIC_CITIES = {
-            "长沙", "上海", "广州", "深圳", "杭州", "成都", "武汉", "南京", "重庆",
-            "西安", "郑州", "福州", "济南", "合肥", "南昌", "昆明", "贵阳", "沈阳", "哈尔滨",
-            "南宁", "兰州"
+            "乌鲁木齐", "呼和浩特", "哈尔滨", "石家庄", "长沙", "郑州", "太原", "沈阳",
+            "大连", "长春", "南京", "苏州", "杭州", "宁波", "合肥", "福州", "厦门",
+            "南昌", "济南", "青岛", "武汉", "广州", "深圳", "南宁", "海口", "成都",
+            "贵阳", "昆明", "拉萨", "西安", "兰州", "西宁", "银川", "天津", "重庆",
+            "上海", "义乌", "温州"
     };
+
+    /** 长名先匹配：否则「长春」会把「长春路」这类前缀抢走，「乌鲁木齐」也容易被短名截断 */
+    private static final String[] CITIES_BY_LENGTH;
+
+    static {
+        List<String> sorted = new ArrayList<>(List.of(DOMESTIC_CITIES));
+        sorted.sort(Comparator.comparingInt(String::length).reversed());
+        CITIES_BY_LENGTH = sorted.toArray(new String[0]);
+    }
 
     /** 跨境落地节点：CIPS 跨境清算，运营机构在上海 */
     private static final String CROSS_NODE = "CN-SH";
@@ -119,7 +136,7 @@ public class MapFlowService {
         List<FlowPoint> flows = new ArrayList<>();
 
         for (PaymentIntent intent : intents.recentDomestic(dayStart, SETTLED, PageRequest.of(0, SAMPLE_ROWS))) {
-            String city = pickCity(intent.getIntentNo());
+            String city = pickCity(intent);
             bucket(byCity, city, intent.getAmountMinor());
             latestByCity.merge(city, intent.getCapturedAt(), (a, b) -> a.isAfter(b) ? a : b);
             flows.add(new FlowPoint(intent.getIntentNo(), city, intent.getCurrency(),
@@ -162,10 +179,21 @@ public class MapFlowService {
     }
 
     /**
-     * 按单号散列到国内城市池，同一笔单归属稳定。
-     * 池子里不含北京：北京是清算终点，若买家也在北京，飞线长度为零，图上什么都看不见。
+     * 收单的城市归属：商户名以城市开头就取城市，取不到再按单号散列。
+     *
+     * <p>散列只是兜底：它在图上看着「全国都有」，但和商户实际在哪没关系，
+     * 一条广州商户的单可能被画到哈尔滨。能从商户名取到就别散列。
      */
-    private String pickCity(String seed) {
+    private String pickCity(PaymentIntent intent) {
+        String name = intent.getMerchantName();
+        if (name != null) {
+            for (String city : CITIES_BY_LENGTH) {
+                if (name.startsWith(city)) {
+                    return city;
+                }
+            }
+        }
+        String seed = intent.getIntentNo();
         int h = Math.abs(seed == null ? 0 : seed.hashCode());
         return DOMESTIC_CITIES[h % DOMESTIC_CITIES.length];
     }

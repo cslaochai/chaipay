@@ -178,7 +178,7 @@ onMounted(() => loadCaptcha(true))
 
     <section class="intro">
       <div class="brand">
-        <img alt="财付宝" src="/brand/mark.svg" />
+        <span class="brand-mark"><img alt="财付宝" src="/brand/mark.svg" /></span>
         <div>
           <h1>财付宝</h1>
           <p>跨境收单 · 资金清算 · 运营台</p>
@@ -319,9 +319,20 @@ onMounted(() => loadCaptcha(true))
   margin-bottom: 46px;
 }
 
-.brand img {
-  width: 52px;
-  height: 52px;
+.brand-mark {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 44px;
+}
+
+.brand-mark img {
+  width: 28px;
+  height: 28px;
 }
 
 .brand h1 {
