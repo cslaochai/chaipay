@@ -58,10 +58,6 @@
         <groupId>com.chaipay</groupId>
         <artifactId>chaipay-ms-platform</artifactId>
       </dependency>
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-actuator</artifactId>
-    </dependency>
     <!-- 运行库是 MySQL（chaipay 库），文件库已废弃 -->
     <dependency>
       <groupId>com.mysql</groupId>
