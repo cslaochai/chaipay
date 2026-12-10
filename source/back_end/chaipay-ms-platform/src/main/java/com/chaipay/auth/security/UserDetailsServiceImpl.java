@@ -1,6 +1,5 @@
 package com.chaipay.auth.security;
 
-import com.chaipay.auth.AuthSeedData;
 import com.chaipay.auth.entity.SysPermission;
 import com.chaipay.auth.entity.SysRolePermission;
 import com.chaipay.auth.entity.SysUser;
@@ -9,6 +8,7 @@ import com.chaipay.auth.repository.SysPermissionRepository;
 import com.chaipay.auth.repository.SysRolePermissionRepository;
 import com.chaipay.auth.repository.SysUserRepository;
 import com.chaipay.auth.repository.SysUserRoleRepository;
+import com.chaipay.auth.seed.AuthSeedData;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -16,6 +16,9 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+/**
+ * Spring Security 用户加载：按账号取用户与角色权限，装配成 LoginUser 交给框架做口令校验。
+ */
 
 @Service
 public class UserDetailsServiceImpl implements UserDetailsService {
@@ -38,6 +41,9 @@ public class UserDetailsServiceImpl implements UserDetailsService {
         this.permissions = permissions;
     }
 
+    /**
+     * 登录时按账号加载用户与权限，交给 Spring Security 校验口令。
+     */
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
         SysUser user = users.findByUsername(username)
@@ -45,6 +51,9 @@ public class UserDetailsServiceImpl implements UserDetailsService {
         return build(user);
     }
 
+    /**
+     * 把用户实体与角色权限装配成 LoginUser。
+     */
     public LoginUser build(SysUser user) {
         List<String> roleCodes = userRoles.findByUserId(user.getId()).stream()
                 .map(SysUserRole::getRoleCode)

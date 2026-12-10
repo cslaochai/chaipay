@@ -42,7 +42,6 @@ onMounted(load)
     <div class="page-head">
       <div>
         <h2>登录日志</h2>
-        <p class="page-sub">保留最近 200 条登录成功与失败记录，用于排查账号锁定与异常 IP</p>
       </div>
       <div class="toolbar">
         <el-button :loading="loading" @click="load">刷新</el-button>

@@ -5,6 +5,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
 import java.util.Optional;
+/**
+ * 角色仓储：按编码查角色，新增前校验编码唯一。
+ */
 
 public interface SysRoleRepository extends JpaRepository<SysRole, Long> {
 

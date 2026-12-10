@@ -8,11 +8,11 @@ import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
+import javax.crypto.SecretKey;
 
 /**
  * 无状态令牌：只放身份与角色编码，权限每次请求按角色重算。
@@ -37,6 +37,9 @@ public class JwtUtils {
         key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 
+    /**
+     * 签发 JWT，写入用户、角色与过期时间。
+     */
     public String generate(SysUser user, List<String> roles) {
         Instant now = Instant.now();
         return Jwts.builder()
@@ -51,6 +54,9 @@ public class JwtUtils {
                 .compact();
     }
 
+    /**
+     * 解析并验签 JWT，失败抛异常。
+     */
     public Claims parse(String token) {
         return Jwts.parser()
                 .verifyWith(key)
@@ -59,6 +65,9 @@ public class JwtUtils {
                 .getPayload();
     }
 
+    /**
+     * 令牌有效期（小时）。
+     */
     public long expireHours() {
         return expireHours;
     }

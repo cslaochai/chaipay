@@ -1,6 +1,7 @@
 package com.chaipay.open.entity;
 
-import com.chaipay.common.id.SnowflakeId;
+import com.chaipay.common.util.id.SnowflakeId;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -29,13 +30,16 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 public class PayWithdrawOrder {
 
+    /** 主键。 */
     @Id
     @SnowflakeId
     private Long id;
 
+    /** 出款单号。 */
     @Column(name = "withdraw_no", nullable = false, length = 40)
     private String withdrawNo;
 
+    /** 出款账户号。 */
     @Column(name = "account_no", nullable = false, length = 40)
     private String accountNo;
 
@@ -47,6 +51,7 @@ public class PayWithdrawOrder {
     @Column(name = "fee_minor", nullable = false)
     private long feeMinor;
 
+    /** 币种。 */
     @Column(nullable = false, length = 3)
     private String currency;
 
@@ -56,17 +61,23 @@ public class PayWithdrawOrder {
 
     /** 预计到账日：T+1 */
     @Column(name = "arrive_date", nullable = false)
+    @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate arriveDate;
 
+    /** 银行流水号，出款成功后回填。 */
     @Column(name = "channel_txn_no", length = 64)
     private String channelTxnNo;
 
+    /** 失败或退票原因。 */
     @Column(name = "fail_reason", length = 120)
     private String failReason;
 
     @Column(name = "created_at", nullable = false)
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createdAt = LocalDateTime.now();
 
+    /** 完成时间。 */
     @Column(name = "finished_at")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime finishedAt;
 }

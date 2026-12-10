@@ -21,6 +21,7 @@ spring:
           prefer_native_enum_types: false
   jackson:
     time-zone: Asia/Shanghai
+    # 只作用于 java.util.Date；java.time 的格式统一由 ChaipayJacksonConfig 指定为 yyyy-MM-dd HH:mm:ss
     date-format: yyyy-MM-dd HH:mm:ss
 
 server:

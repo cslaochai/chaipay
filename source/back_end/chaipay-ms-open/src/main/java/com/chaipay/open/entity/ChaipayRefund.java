@@ -1,6 +1,7 @@
 package com.chaipay.open.entity;
 
-import com.chaipay.common.id.SnowflakeId;
+import com.chaipay.common.util.id.SnowflakeId;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -61,5 +62,6 @@ public class ChaipayRefund {
     private String reason;
 
     @Column(name = "created_at", nullable = false)
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createdAt = LocalDateTime.now();
 }

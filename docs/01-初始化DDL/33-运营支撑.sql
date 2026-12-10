@@ -40,6 +40,8 @@ CREATE TABLE `sys_user` (
   `password_hash` varchar(100) DEFAULT NULL COMMENT '口令散列（BCrypt）',
   `mobile` varchar(20) DEFAULT NULL COMMENT '手机号',
   `dept` varchar(60) DEFAULT NULL COMMENT '所属部门',
+  `subject_type` varchar(16) NOT NULL DEFAULT 'PLATFORM' COMMENT '账号归属：PLATFORM 平台/MERCHANT 商户/AGENT 代理与服务商',
+  `subject_no` varchar(40) DEFAULT NULL COMMENT '归属主体号：商户号 merchant_no / 代理号 agent_no，平台账号为空',
   `status` varchar(16) NOT NULL COMMENT '状态：ACTIVE/LOCKED/DISABLED',
   `last_login_at` datetime(6) DEFAULT NULL COMMENT '最近登录',
   `last_login_ip` varchar(64) DEFAULT NULL COMMENT '最近登录 IP',

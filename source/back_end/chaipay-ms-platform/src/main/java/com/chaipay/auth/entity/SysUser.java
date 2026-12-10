@@ -1,6 +1,7 @@
 package com.chaipay.auth.entity;
 
-import com.chaipay.common.id.SnowflakeId;
+import com.chaipay.common.util.id.SnowflakeId;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -42,10 +43,19 @@ public class SysUser {
     @Column(length = 60)
     private String dept;
 
+    /** 账号归属：PLATFORM 平台 / MERCHANT 商户 / AGENT 代理与服务商 */
+    @Column(name = "subject_type", nullable = false, length = 16)
+    private String subjectType = "PLATFORM";
+
+    /** 归属主体号：商户号 merchant_no / 代理号 agent_no，平台账号为空 */
+    @Column(name = "subject_no", length = 40)
+    private String subjectNo;
+
     @Column(nullable = false, length = 16)
     private String status = "ACTIVE";
 
     @Column(name = "last_login_at")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime lastLoginAt;
 
     @Column(name = "last_login_ip", length = 64)
@@ -55,11 +65,14 @@ public class SysUser {
     private int loginCount;
 
     @Column(name = "password_updated_at")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime passwordUpdatedAt;
 
     @Column(name = "updated_at")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime updatedAt;
 
     @Column(name = "created_at", nullable = false)
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createdAt = LocalDateTime.now();
 }

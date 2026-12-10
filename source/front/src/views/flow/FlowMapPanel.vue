@@ -360,7 +360,6 @@ onUnmounted(() => {
     <div class="panel map-panel">
       <div class="panel-title">
         <h3>{{ subtitle }}</h3>
-        <span class="hint">只有页面打开后真实成交的支付，才会从来源地拉出一条连线飞到上海，落线后整条线淡出</span>
       </div>
 
       <div class="map-wrap">

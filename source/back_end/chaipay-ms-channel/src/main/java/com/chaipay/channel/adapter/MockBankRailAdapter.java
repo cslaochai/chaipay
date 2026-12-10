@@ -1,7 +1,7 @@
 package com.chaipay.channel.adapter;
 
-import com.chaipay.channel.Channel;
-import com.chaipay.common.Enums;
+import com.chaipay.channel.entity.Channel;
+import com.chaipay.common.enums.Enums;
 import org.springframework.stereotype.Component;
 
 /**
@@ -11,11 +11,16 @@ import org.springframework.stereotype.Component;
 @Component
 public class MockBankRailAdapter implements ChannelAdapter {
 
+    /** 只处理 BANK_RAIL 类型的通道。 */
     @Override
     public boolean supports(Channel channel) {
         return channel.getType() == Enums.ChannelType.BANK_RAIL;
     }
 
+    /**
+     * 模拟银行受理：3% 概率回执超时，其余按通道成功率判定成功或退汇。
+     * 成功时用 channelRef 承载银行回执号，后续对账靠它匹配。
+     */
     @Override
     public ChannelResponse authorize(Channel channel, ChannelRequest request) {
         double roll = MockCardAcquirerAdapter.noise(request.attemptNo(), 41);
@@ -30,6 +35,7 @@ public class MockBankRailAdapter implements ChannelAdapter {
         return ChannelResponse.declined("ACCOUNT_CLOSED", "beneficiary account unavailable");
     }
 
+    /** 适配器标识。 */
     @Override
     public ChannelAdapterMeta meta() {
         return new ChannelAdapterMeta("mock-bank-rail", "1.0", false);

@@ -1,11 +1,13 @@
 package com.chaipay.auth.controller;
 
-import com.chaipay.auth.dto.AuthDtos;
+import com.chaipay.auth.dto.ChangePasswordDTO;
+import com.chaipay.auth.dto.LoginDTO;
 import com.chaipay.auth.service.AuthService;
 import com.chaipay.auth.service.CaptchaService;
 import com.chaipay.auth.service.MenuService;
-import com.chaipay.auth.vo.AuthVo;
-import com.chaipay.common.ApiResult;
+import com.chaipay.auth.vo.LoginVO;
+import com.chaipay.auth.vo.MenuVO;
+import com.chaipay.common.base.ApiResult;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,6 +22,9 @@ import java.util.Set;
 
 @RestController
 @RequestMapping("/api/auth")
+/**
+ * 登录认证接口：验证码、登录、当前用户信息与菜单、登出、改密。
+ */
 public class AuthController {
 
     private final AuthService authService;
@@ -41,32 +46,61 @@ public class AuthController {
         return ApiResult.ok(captchaService.create(reveal));
     }
 
+    /**
+     * 账号密码登录，校验验证码后签发 JWT。
+     *
+     * @param request 账号、密码与验证码
+     * @param http    用于记录登录 IP
+     * @return 令牌与用户信息
+     */
     @PostMapping("/login")
-    public ApiResult<AuthVo.LoginVo> login(@Valid @RequestBody AuthDtos.LoginRequest request,
-                                           HttpServletRequest servletRequest) {
+    public ApiResult<LoginVO> login(@Valid @RequestBody LoginDTO request,
+                                    HttpServletRequest servletRequest) {
         return ApiResult.ok(authService.login(request, clientIp(servletRequest),
                 servletRequest.getHeader("User-Agent")));
     }
 
+    /**
+     * 当前登录用户信息，前端刷新页面时用来恢复会话。
+     *
+     * @return 用户信息与权限
+     */
     @GetMapping("/info")
-    public ApiResult<AuthVo.LoginVo> info() {
+    public ApiResult<LoginVO> info() {
         return ApiResult.ok(authService.current());
     }
 
+    /**
+     * 当前用户可见的菜单树，按角色权限过滤。
+     *
+     * @return 菜单树
+     */
     @GetMapping("/menus")
-    public ApiResult<List<AuthVo.MenuVo>> menus() {
+    public ApiResult<List<MenuVO>> menus() {
         Set<String> permissions = Set.copyOf(authService.currentPrincipal().getPermissions());
         return ApiResult.ok(menuService.treeFor(permissions));
     }
 
+    /**
+     * 登出：清理服务端会话缓存。
+     *
+     * @param servletRequest 用于取当前令牌
+     * @return 空
+     */
     @PostMapping("/logout")
     public ApiResult<Void> logout(HttpServletRequest servletRequest) {
         authService.logout(clientIp(servletRequest), servletRequest.getHeader("User-Agent"));
         return ApiResult.ok(null);
     }
 
+    /**
+     * 修改自己的密码，需校验原密码。
+     *
+     * @param request 原密码与新密码
+     * @return 空
+     */
     @PostMapping("/change-password")
-    public ApiResult<Void> changePassword(@Valid @RequestBody AuthDtos.ChangePasswordRequest request) {
+    public ApiResult<Void> changePassword(@Valid @RequestBody ChangePasswordDTO request) {
         authService.changePassword(request);
         return ApiResult.ok(null);
     }

@@ -2,7 +2,7 @@ package com.chaipay.auth.service;
 
 import com.chaipay.auth.entity.SysMenu;
 import com.chaipay.auth.repository.SysMenuRepository;
-import com.chaipay.auth.vo.AuthVo;
+import com.chaipay.auth.vo.MenuVO;
 import org.springframework.stereotype.Service;
 
 import java.util.Comparator;
@@ -25,7 +25,10 @@ public class MenuService {
         this.menus = menus;
     }
 
-    public List<AuthVo.MenuVo> treeFor(Set<String> permissions) {
+    /**
+     * 按权限过滤菜单并组装成树。
+     */
+    public List<MenuVO> treeFor(Set<String> permissions) {
         List<SysMenu> all = menus.findByVisibleTrueOrderBySortNoAsc();
         Map<String, List<SysMenu>> byParent = all.stream()
                 .filter(m -> m.getParentCode() != null)
@@ -35,17 +38,17 @@ public class MenuService {
                 .filter(m -> m.getParentCode() == null)
                 .sorted(Comparator.comparingInt(SysMenu::getSortNo))
                 .map(group -> {
-                    List<AuthVo.MenuVo> children = byParent.getOrDefault(group.getMenuCode(), List.of()).stream()
+                    List<MenuVO> children = byParent.getOrDefault(group.getMenuCode(), List.of()).stream()
                             .filter(item -> item.getPermCode() == null || item.getPermCode().isBlank()
                                     || permissions.contains(item.getPermCode()))
                             .sorted(Comparator.comparingInt(SysMenu::getSortNo))
-                            .map(item -> new AuthVo.MenuVo(item.getMenuCode(), item.getMenuName(), item.getPath(),
+                            .map(item -> new MenuVO(item.getMenuCode(), item.getMenuName(), item.getPath(),
                                     item.getIcon(), List.of()))
                             .toList();
                     if (children.isEmpty()) {
                         return null;
                     }
-                    return new AuthVo.MenuVo(group.getMenuCode(), group.getMenuName(), group.getPath(),
+                    return new MenuVO(group.getMenuCode(), group.getMenuName(), group.getPath(),
                             group.getIcon(), children);
                 })
                 .filter(Objects::nonNull)

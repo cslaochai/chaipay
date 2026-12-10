@@ -14,6 +14,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+/**
+ * JWT 认证过滤器：从请求头取令牌、验签解析出用户，再写入 Security 上下文。
+ *
+ * <p>令牌无效或过期时直接放过，由后续的鉴权规则决定是否拒绝，避免在过滤器里写响应体。
+ */
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {

@@ -11,6 +11,9 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+/**
+ * 充值单仓储：按充值单号查单，分页列出与按状态统计。
+ */
 
 public interface PayRechargeOrderRepository extends JpaRepository<PayRechargeOrder, Long> {
 

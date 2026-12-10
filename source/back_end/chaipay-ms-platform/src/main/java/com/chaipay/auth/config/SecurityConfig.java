@@ -1,7 +1,7 @@
 package com.chaipay.auth.config;
 
 import com.chaipay.auth.security.JwtAuthenticationFilter;
-import com.chaipay.common.ApiResult;
+import com.chaipay.common.base.ApiResult;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
@@ -58,6 +58,9 @@ public class SecurityConfig {
         this.objectMapper = objectMapper;
     }
 
+    /**
+     * 安全规则：放行登录与验证码，其余接口要求已认证。
+     */
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http.csrf(csrf -> csrf.disable())
@@ -108,11 +111,17 @@ public class SecurityConfig {
         response.getWriter().write(objectMapper.writeValueAsString(ApiResult.fail(status.value(), message)));
     }
 
+    /**
+     * 口令加密器，统一用 BCrypt。
+     */
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 
+    /**
+     * 暴露认证管理器给登录逻辑使用。
+     */
     @Bean
     public AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {
         return config.getAuthenticationManager();

@@ -1,6 +1,6 @@
 package com.chaipay.open.support;
 
-import com.chaipay.common.BizException;
+import com.chaipay.common.exception.BizException;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -29,6 +29,9 @@ public final class ChaipaySign {
     private ChaipaySign() {
     }
 
+    /**
+     * 拼接待签名字符串：按 key 升序、跳过空值与 sign 字段。
+     */
     public static String canonical(Map<String, String> params) {
         Map<String, String> sorted = new TreeMap<>(params);
         StringBuilder sb = new StringBuilder();
@@ -46,6 +49,9 @@ public final class ChaipaySign {
         return sb.toString();
     }
 
+    /**
+     * 用商户私钥对参数做国密 SM2 签名。
+     */
     public static String sign(Map<String, String> params, String privateKeyBase64) {
         try {
             Signature signer = Signature.getInstance(ALGORITHM);
@@ -57,6 +63,9 @@ public final class ChaipaySign {
         }
     }
 
+    /**
+     * 用商户公钥验签，失败返回 false。
+     */
     public static boolean verify(Map<String, String> params, String publicKeyBase64) {
         String sign = params.get("sign");
         if (sign == null || sign.isBlank()) {
@@ -94,6 +103,9 @@ public final class ChaipaySign {
         };
     }
 
+    /**
+     * 最小单位转主单位字符串，按币种精度补齐。
+     */
     public static String toMajor(long amountMinor, String currency) {
         return BigDecimal.valueOf(amountMinor)
                 .movePointLeft(decimals(currency))
@@ -101,6 +113,9 @@ public final class ChaipaySign {
                 .toPlainString();
     }
 
+    /**
+     * 主单位字符串转最小单位。
+     */
     public static long toMinor(String major, String currency) {
         return new BigDecimal(major)
                 .movePointRight(decimals(currency))

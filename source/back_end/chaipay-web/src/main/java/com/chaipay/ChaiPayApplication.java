@@ -1,6 +1,6 @@
 package com.chaipay;
 
-import com.chaipay.open.ChaipayProperties;
+import com.chaipay.open.config.ChaipayProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.domain.EntityScan;
@@ -24,6 +24,9 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableScheduling
 public class ChaiPayApplication {
 
+    /**
+     * 应用入口。
+     */
     public static void main(String[] args) {
         SpringApplication.run(ChaiPayApplication.class, args);
     }

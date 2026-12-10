@@ -5,6 +5,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Collection;
 import java.util.List;
+/**
+ * 用户-角色关联仓储：按用户查角色、按用户删除后重建。
+ */
 
 public interface SysUserRoleRepository extends JpaRepository<SysUserRole, Long> {
 

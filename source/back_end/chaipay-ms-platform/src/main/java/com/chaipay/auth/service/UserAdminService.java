@@ -1,14 +1,14 @@
 package com.chaipay.auth.service;
 
-import com.chaipay.auth.dto.AuthDtos;
+import com.chaipay.auth.dto.UserUpsertDTO;
 import com.chaipay.auth.entity.SysRole;
 import com.chaipay.auth.entity.SysUser;
 import com.chaipay.auth.entity.SysUserRole;
 import com.chaipay.auth.repository.SysRoleRepository;
 import com.chaipay.auth.repository.SysUserRepository;
 import com.chaipay.auth.repository.SysUserRoleRepository;
-import com.chaipay.auth.vo.AuthVo;
-import com.chaipay.common.BizException;
+import com.chaipay.auth.vo.UserVO;
+import com.chaipay.common.exception.BizException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +17,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+/**
+ * 用户管理服务：用户的增改、启停、重置密码，并在写用户时同步重建角色关联。
+ */
 
 @Service
 public class UserAdminService {
@@ -38,7 +41,10 @@ public class UserAdminService {
         this.authService = authService;
     }
 
-    public List<AuthVo.UserVo> list(String keyword) {
+    /**
+     * 用户列表，支持关键词模糊搜索。
+     */
+    public List<UserVO> list(String keyword) {
         String key = keyword == null ? "" : keyword.trim().toLowerCase();
         return users.findAllByOrderByCreatedAtDesc().stream()
                 .filter(u -> key.isEmpty()
@@ -48,8 +54,11 @@ public class UserAdminService {
                 .toList();
     }
 
+    /**
+     * 新增用户：加密口令并绑定角色。
+     */
     @Transactional
-    public AuthVo.UserVo create(AuthDtos.UserUpsertRequest request) {
+    public UserVO create(UserUpsertDTO request) {
         if (users.existsByUsername(request.username())) {
             throw new BizException("登录名已存在");
         }
@@ -73,8 +82,11 @@ public class UserAdminService {
         return authService.toUserVo(user, roleCodes);
     }
 
+    /**
+     * 修改用户资料与角色绑定。
+     */
     @Transactional
-    public AuthVo.UserVo update(Long id, AuthDtos.UserUpsertRequest request) {
+    public UserVO update(Long id, UserUpsertDTO request) {
         SysUser user = users.findById(id).orElseThrow(() -> new BizException("用户不存在"));
         boolean self = user.getUsername().equals(authService.currentPrincipal().getUsername());
         if (self && request.status() != null && !"ACTIVE".equals(request.status())) {
@@ -102,6 +114,9 @@ public class UserAdminService {
         return authService.toUserVo(user, roleCodes);
     }
 
+    /**
+     * 启用或停用用户。
+     */
     @Transactional
     public void updateStatus(Long id, String status) {
         validateStatus(status);
@@ -118,6 +133,9 @@ public class UserAdminService {
         users.save(user);
     }
 
+    /**
+     * 重置用户密码。
+     */
     @Transactional
     public void resetPassword(Long id, String password) {
         SysUser user = users.findById(id).orElseThrow(() -> new BizException("用户不存在"));

@@ -1,8 +1,8 @@
 package com.chaipay.channel.adapter;
 
-import com.chaipay.channel.Channel;
-import com.chaipay.common.BizException;
-import com.chaipay.common.Enums;
+import com.chaipay.channel.entity.Channel;
+import com.chaipay.common.enums.Enums;
+import com.chaipay.common.exception.BizException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -21,12 +21,17 @@ public class StripeAdapter implements ChannelAdapter {
         this.apiKey = apiKey;
     }
 
+    /** 只接管编码以 STRIPE 开头的卡收单通道。 */
     @Override
     public boolean supports(Channel channel) {
         return channel.getType() == Enums.ChannelType.CARD_ACQUIRER
                 && channel.getCode().startsWith("STRIPE");
     }
 
+    /**
+     * 授权入口：未配置密钥直接 503，避免把「没接通」误判成业务失败；
+     * 接入真实 SDK 时在此发起 payment_intents 请求，并把 attemptNo 作为 Idempotency-Key 透传。
+     */
     @Override
     public ChannelResponse authorize(Channel channel, ChannelRequest request) {
         if (apiKey == null || apiKey.isBlank()) {
@@ -38,6 +43,7 @@ public class StripeAdapter implements ChannelAdapter {
         throw new BizException(HttpStatus.NOT_IMPLEMENTED, "Stripe 适配器尚未启用");
     }
 
+    /** 适配器标识，版本取 Stripe API 版本。 */
     @Override
     public ChannelAdapterMeta meta() {
         return new ChannelAdapterMeta("stripe", "2024-06-01", false);

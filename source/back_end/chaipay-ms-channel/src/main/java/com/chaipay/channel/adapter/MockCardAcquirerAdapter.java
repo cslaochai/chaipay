@@ -1,7 +1,7 @@
 package com.chaipay.channel.adapter;
 
-import com.chaipay.channel.Channel;
-import com.chaipay.common.Enums;
+import com.chaipay.channel.entity.Channel;
+import com.chaipay.common.enums.Enums;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -14,15 +14,20 @@ import java.util.concurrent.ThreadLocalRandom;
 @Component
 public class MockCardAcquirerAdapter implements ChannelAdapter {
 
+    /** 常见的卡组织拒绝码：余额不足、需联系发卡行、卡号无效等。 */
     private static final List<String> DECLINE_CODES = List.of(
             "51", "05", "14", "54", "61", "91");
 
+    /** 卡收单通道，且排除已单独实现的 Stripe。 */
     @Override
     public boolean supports(Channel channel) {
         return channel.getType() == Enums.ChannelType.CARD_ACQUIRER
                 && !channel.getCode().startsWith("STRIPE");
     }
 
+    /**
+     * 模拟授权：2% 概率超时，3% 概率触发 3DS，其余按通道成功率返回成功或拒绝码。
+     */
     @Override
     public ChannelResponse authorize(Channel channel, ChannelRequest request) {
         double roll = noise(request.attemptNo(), 7);
@@ -40,15 +45,21 @@ public class MockCardAcquirerAdapter implements ChannelAdapter {
         return ChannelResponse.declined(code, "issuer declined, code " + code);
     }
 
+    /**
+     * 确定性伪随机：同一 attemptNo + salt 永远得到同一个 0~1 之间的值，
+     * 这样重放、补单、回归测试的渠道表现完全可复现。
+     */
     static double noise(String seed, int salt) {
         int h = (seed + "#" + salt).hashCode();
         return Math.floorMod(h, 10_000) / 10_000.0;
     }
 
+    /** 取尾部 10 位作为渠道流水后缀，避免上游流水号过长。 */
     static String suffix(String value) {
         return value.length() <= 10 ? value : value.substring(value.length() - 10);
     }
 
+    /** 适配器标识。 */
     @Override
     public ChannelAdapterMeta meta() {
         return new ChannelAdapterMeta("mock-card-acquirer", "1.0", false);

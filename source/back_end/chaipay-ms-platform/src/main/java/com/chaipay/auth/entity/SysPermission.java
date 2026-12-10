@@ -1,6 +1,7 @@
 package com.chaipay.auth.entity;
 
-import com.chaipay.common.id.SnowflakeId;
+import com.chaipay.common.util.id.SnowflakeId;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -11,6 +12,9 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
+/**
+ * 权限点：后端接口的授权标识（如 system:user:edit），角色通过它获得访问资格。
+ */
 
 @Entity
 @Table(name = "sys_permission", uniqueConstraints = @UniqueConstraint(name = "uk_sys_permission_code", columnNames = "perm_code"))
@@ -41,5 +45,6 @@ public class SysPermission {
     private int sortNo;
 
     @Column(name = "created_at", nullable = false)
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createdAt = LocalDateTime.now();
 }

@@ -1,6 +1,7 @@
 package com.chaipay.open.entity;
 
-import com.chaipay.common.id.SnowflakeId;
+import com.chaipay.common.util.id.SnowflakeId;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -31,6 +32,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 public class PayAccount {
 
+    /** 主键。 */
     @Id
     @SnowflakeId
     private Long id;
@@ -47,9 +49,11 @@ public class PayAccount {
     @Column(name = "owner_id", nullable = false, length = 64)
     private String ownerId;
 
+    /** 主体名称，展示用。 */
     @Column(name = "owner_name", nullable = false, length = 64)
     private String ownerName;
 
+    /** 币种，一个主体一种币种开一个账户。 */
     @Column(nullable = false, length = 3)
     private String currency;
 
@@ -74,11 +78,16 @@ public class PayAccount {
     private long dailyLimitMinor;
 
     @Column(name = "created_at", nullable = false)
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createdAt = LocalDateTime.now();
 
     @Column(name = "updated_at", nullable = false)
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime updatedAt = LocalDateTime.now();
 
+    /**
+     * 账户总额 = 可用余额 + 冻结余额。
+     */
     public long totalMinor() {
         return availableMinor + frozenMinor;
     }

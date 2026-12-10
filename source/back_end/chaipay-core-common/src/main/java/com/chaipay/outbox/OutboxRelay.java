@@ -24,6 +24,9 @@ public class OutboxRelay {
         this.repository = repository;
     }
 
+    /**
+     * 轮询未投递事件并逐条发送，失败留待下一轮重试。
+     */
     @Scheduled(fixedDelay = 5000)
     @Transactional
     public void relay() {

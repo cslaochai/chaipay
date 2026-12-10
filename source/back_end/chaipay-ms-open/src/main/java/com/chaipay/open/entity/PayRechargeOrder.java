@@ -1,6 +1,7 @@
 package com.chaipay.open.entity;
 
-import com.chaipay.common.id.SnowflakeId;
+import com.chaipay.common.util.id.SnowflakeId;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -29,19 +30,24 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 public class PayRechargeOrder {
 
+    /** 主键。 */
     @Id
     @SnowflakeId
     private Long id;
 
+    /** 充值单号。 */
     @Column(name = "recharge_no", nullable = false, length = 40)
     private String rechargeNo;
 
+    /** 入账账户号。 */
     @Column(name = "account_no", nullable = false, length = 40)
     private String accountNo;
 
+    /** 充值金额，最小货币单位。 */
     @Column(name = "amount_minor", nullable = false)
     private long amountMinor;
 
+    /** 币种。 */
     @Column(nullable = false, length = 3)
     private String currency;
 
@@ -57,15 +63,21 @@ public class PayRechargeOrder {
     @Column(name = "channel_txn_no", length = 64)
     private String channelTxnNo;
 
+    /** 支付截止时间，过期未付自动关闭。 */
     @Column(name = "expire_at", nullable = false)
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime expireAt;
 
+    /** 支付成功时间。 */
     @Column(name = "paid_at")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime paidAt;
 
+    /** 关闭原因。 */
     @Column(name = "close_reason", length = 120)
     private String closeReason;
 
     @Column(name = "created_at", nullable = false)
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createdAt = LocalDateTime.now();
 }

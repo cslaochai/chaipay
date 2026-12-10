@@ -371,7 +371,6 @@ function goDisputes() {
               查证未知结果
             </el-button>
             <el-divider direction="vertical" />
-            <span class="hint">退款属于交易售后动作，在「退款管理」按交易单号发起</span>
             <el-button size="small" @click="goRefunds">去退款管理</el-button>
           </div>
         </div>

@@ -1,7 +1,7 @@
 package com.chaipay.auth.service;
 
-import com.chaipay.auth.AuthSeedData;
-import com.chaipay.auth.dto.AuthDtos;
+import com.chaipay.auth.dto.ChangePasswordDTO;
+import com.chaipay.auth.dto.LoginDTO;
 import com.chaipay.auth.entity.SysLoginLog;
 import com.chaipay.auth.entity.SysRole;
 import com.chaipay.auth.entity.SysUser;
@@ -11,9 +11,11 @@ import com.chaipay.auth.repository.SysUserRepository;
 import com.chaipay.auth.repository.SysUserRoleRepository;
 import com.chaipay.auth.security.JwtUtils;
 import com.chaipay.auth.security.LoginUser;
-import com.chaipay.auth.vo.AuthVo;
-import com.chaipay.common.BizException;
-import com.chaipay.common.IdGen;
+import com.chaipay.auth.seed.AuthSeedData;
+import com.chaipay.auth.vo.LoginVO;
+import com.chaipay.auth.vo.UserVO;
+import com.chaipay.common.exception.BizException;
+import com.chaipay.common.util.IdGen;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -29,6 +31,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+/**
+ * 认证服务：校验账号密码与验证码、签发 JWT，并提供当前用户信息与改密。
+ */
 
 @Service
 public class AuthService {
@@ -61,8 +66,11 @@ public class AuthService {
         this.loginLogs = loginLogs;
     }
 
+    /**
+     * 登录：校验验证码与口令，签发令牌并记登录日志。
+     */
     @Transactional
-    public AuthVo.LoginVo login(AuthDtos.LoginRequest request, String ip, String userAgent) {
+    public LoginVO login(LoginDTO request, String ip, String userAgent) {
         if (Boolean.TRUE.equals(request.demo()) && demoLoginEnabled
                 && AuthSeedData.DEMO_USERNAMES.contains(request.username())) {
             // 体验账号一键登录：只跳过图形验证码，口令仍由 AuthenticationManager 校验
@@ -103,20 +111,26 @@ public class AuthService {
         record(user.getUsername(), ip, userAgent, true, "登录成功");
         log.info("login ok user={} ip={} roles={}", user.getUsername(), ip, principal.getRoles());
 
-        return new AuthVo.LoginVo(token, jwtUtils.expireHours() * 3600, toUserVo(user, principal.getRoles()),
+        return new LoginVO(token, jwtUtils.expireHours() * 3600, toUserVo(user, principal.getRoles()),
                 principal.getRoles(), principal.getPermissions());
     }
 
-    public AuthVo.LoginVo current() {
+    /**
+     * 当前登录用户信息与权限集合。
+     */
+    public LoginVO current() {
         LoginUser principal = currentPrincipal();
         SysUser user = users.findByUsername(principal.getUsername())
                 .orElseThrow(() -> new BizException(HttpStatus.UNAUTHORIZED, "登录已失效"));
-        return new AuthVo.LoginVo(null, 0, toUserVo(user, principal.getRoles()),
+        return new LoginVO(null, 0, toUserVo(user, principal.getRoles()),
                 principal.getRoles(), principal.getPermissions());
     }
 
+    /**
+     * 修改密码，需校验原密码。
+     */
     @Transactional
-    public void changePassword(AuthDtos.ChangePasswordRequest request) {
+    public void changePassword(ChangePasswordDTO request) {
         LoginUser principal = currentPrincipal();
         SysUser user = users.findByUsername(principal.getUsername())
                 .orElseThrow(() -> new BizException(HttpStatus.UNAUTHORIZED, "登录已失效"));
@@ -133,11 +147,17 @@ public class AuthService {
         record(user.getUsername(), "-", "-", true, "修改密码");
     }
 
+    /**
+     * 登出：记一条登出日志。
+     */
     public void logout(String ip, String userAgent) {
         LoginUser principal = currentPrincipal();
         record(principal.getUsername(), ip, userAgent, true, "退出登录");
     }
 
+    /**
+     * 取当前登录主体，未登录抛 401。
+     */
     public LoginUser currentPrincipal() {
         Object principal = SecurityContextHolder.getContext().getAuthentication() == null
                 ? null : SecurityContextHolder.getContext().getAuthentication().getPrincipal();
@@ -147,14 +167,18 @@ public class AuthService {
         throw new BizException(HttpStatus.UNAUTHORIZED, "未登录");
     }
 
-    public AuthVo.UserVo toUserVo(SysUser user, List<String> roleCodes) {
+    /**
+     * 用户实体转 VO，附带角色编码。
+     */
+    public UserVO toUserVo(SysUser user, List<String> roleCodes) {
         Map<String, String> names = roles.findAllByOrderByRoleCodeAsc().stream()
                 .collect(Collectors.toMap(SysRole::getRoleCode, SysRole::getRoleName, (a, b) -> a));
         List<String> roleNames = roleCodes.stream()
                 .map(code -> names.getOrDefault(code, code))
                 .toList();
-        return new AuthVo.UserVo(user.getId(), user.getUsername(), user.getRealName(), user.getMobile(),
-                user.getDept(), user.getStatus(), roleCodes, roleNames, user.getLastLoginAt(),
+        return new UserVO(user.getId(), user.getUsername(), user.getRealName(), user.getMobile(),
+                user.getDept(), user.getSubjectType(), user.getSubjectNo(),
+                user.getStatus(), roleCodes, roleNames, user.getLastLoginAt(),
                 user.getLastLoginIp(), user.getLoginCount(), user.getCreatedAt());
     }
 

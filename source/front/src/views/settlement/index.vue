@@ -494,7 +494,6 @@ onMounted(async () => {
 
         <el-tab-pane :label="`结算政策（${scheduleRows.length}）`" name="schedules">
           <div class="pane-toolbar">
-            <span class="hint">T+N 决定哪些流水今天可结；起打金额不足则顺延；停用后按 T+0 兜底</span>
             <el-button v-perm="'settlement:run'" size="small" type="primary" @click="openSchedule(null)">新增政策</el-button>
           </div>
           <el-table v-loading="loading" :data="scheduleRows" size="small" stripe>

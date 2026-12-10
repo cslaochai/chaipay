@@ -155,7 +155,6 @@ onMounted(async () => {
     <div class="page-head">
       <div>
         <h2>角色权限</h2>
-        <p class="page-sub">角色决定菜单可见性与接口权限；超级管理员固定拥有全部权限</p>
       </div>
       <div class="toolbar">
         <el-button :loading="loading" @click="load">刷新</el-button>
@@ -230,7 +229,6 @@ onMounted(async () => {
     </el-dialog>
 
     <el-dialog v-model="permDialog.open" :title="`分配权限 · ${permDialog.roleName}`" width="620px" destroy-on-close>
-      <div class="perm-tip">勾选模块会连同模块下所有操作一起授予；保存后无需重新登录。</div>
       <el-tree
         ref="treeRef"
         :data="treeData"
@@ -249,12 +247,6 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.perm-tip {
-  margin-bottom: 10px;
-  color: var(--his-muted);
-  font-size: 12px;
-}
-
 .perm-tree {
   max-height: 460px;
   overflow: auto;

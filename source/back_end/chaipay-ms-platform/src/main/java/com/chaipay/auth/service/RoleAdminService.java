@@ -1,6 +1,6 @@
 package com.chaipay.auth.service;
 
-import com.chaipay.auth.dto.AuthDtos;
+import com.chaipay.auth.dto.RoleUpsertDTO;
 import com.chaipay.auth.entity.SysPermission;
 import com.chaipay.auth.entity.SysRole;
 import com.chaipay.auth.entity.SysRolePermission;
@@ -8,14 +8,18 @@ import com.chaipay.auth.repository.SysPermissionRepository;
 import com.chaipay.auth.repository.SysRolePermissionRepository;
 import com.chaipay.auth.repository.SysRoleRepository;
 import com.chaipay.auth.repository.SysUserRoleRepository;
-import com.chaipay.auth.vo.AuthVo;
-import com.chaipay.common.BizException;
+import com.chaipay.auth.vo.PermissionVO;
+import com.chaipay.auth.vo.RoleVO;
+import com.chaipay.common.exception.BizException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+/**
+ * 角色管理服务：角色的增改、权限点查询与按角色重建授权关系。
+ */
 
 @Service
 public class RoleAdminService {
@@ -36,23 +40,32 @@ public class RoleAdminService {
         this.userRoles = userRoles;
     }
 
-    public List<AuthVo.RoleVo> list() {
+    /**
+     * 角色列表，附带已分配的权限码。
+     */
+    public List<RoleVO> list() {
         return roles.findAllByOrderByRoleCodeAsc().stream()
-                .map(role -> new AuthVo.RoleVo(role.getRoleCode(), role.getRoleName(), role.getRoleType(),
+                .map(role -> new RoleVO(role.getRoleCode(), role.getRoleName(), role.getRoleType(),
                         role.getStatus(), role.getRemark(), permCodes(role.getRoleCode()),
                         userRoles.countByRoleCode(role.getRoleCode())))
                 .toList();
     }
 
-    public List<AuthVo.PermissionVo> permissions() {
+    /**
+     * 全部权限点。
+     */
+    public List<PermissionVO> permissions() {
         return permissions.findAllByOrderBySortNoAsc().stream()
-                .map(p -> new AuthVo.PermissionVo(p.getPermCode(), p.getPermName(), p.getPermType(),
+                .map(p -> new PermissionVO(p.getPermCode(), p.getPermName(), p.getPermType(),
                         p.getParentCode(), p.getSortNo()))
                 .toList();
     }
 
+    /**
+     * 新建角色，编码不可重复。
+     */
     @Transactional
-    public AuthVo.RoleVo create(AuthDtos.RoleUpsertRequest request) {
+    public RoleVO create(RoleUpsertDTO request) {
         if (roles.existsByRoleCode(request.roleCode())) {
             throw new BizException("角色编码已存在");
         }
@@ -66,8 +79,11 @@ public class RoleAdminService {
         return toVo(role);
     }
 
+    /**
+     * 修改角色名称与描述。
+     */
     @Transactional
-    public AuthVo.RoleVo update(String roleCode, AuthDtos.RoleUpsertRequest request) {
+    public RoleVO update(String roleCode, RoleUpsertDTO request) {
         SysRole role = roles.findByRoleCode(roleCode).orElseThrow(() -> new BizException("角色不存在"));
         if (SUPER_ADMIN.equals(roleCode) && "DISABLED".equals(request.status())) {
             throw new BizException("超级管理员角色不能停用");
@@ -81,6 +97,9 @@ public class RoleAdminService {
         return toVo(role);
     }
 
+    /**
+     * 全量覆盖角色的权限码。
+     */
     @Transactional
     public void savePermissions(String roleCode, List<String> permCodes) {
         if (SUPER_ADMIN.equals(roleCode)) {
@@ -108,8 +127,8 @@ public class RoleAdminService {
         }
     }
 
-    private AuthVo.RoleVo toVo(SysRole role) {
-        return new AuthVo.RoleVo(role.getRoleCode(), role.getRoleName(), role.getRoleType(),
+    private RoleVO toVo(SysRole role) {
+        return new RoleVO(role.getRoleCode(), role.getRoleName(), role.getRoleType(),
                 role.getStatus(), role.getRemark(), permCodes(role.getRoleCode()),
                 userRoles.countByRoleCode(role.getRoleCode()));
     }

@@ -482,12 +482,6 @@ body {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
-.page-sub {
-  margin: 6px 0 0;
-  color: var(--his-muted);
-  font-size: 12px;
-}
-
 /* 带 tab 的卡片：tab 头留白、内容区不做二次内边距 */
 .tabs-card .el-tabs__header {
   margin: 0;

@@ -38,7 +38,7 @@ public interface PaymentProductPort {
     IntentView view(String intentNo);
 
     record CreatePendingCommand(String merchantNo,
-                                 String orderNo,
+                                String orderNo,
                                  long amountMinor,
                                  String currency,
                                  String country,

@@ -1,12 +1,15 @@
 package com.chaipay.open.controller;
 
-import com.chaipay.open.dto.ChaipayPrecreateRequest;
-import com.chaipay.open.dto.ChaipayRefundRequest;
+import com.chaipay.common.base.ApiResult;
+import com.chaipay.open.dto.ChaipayPrecreateDTO;
+import com.chaipay.open.dto.ChaipayRefundDTO;
 import com.chaipay.open.service.ChaipayService;
 import com.chaipay.open.vo.ChaipayTradeVO;
-import com.chaipay.common.ApiResult;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.http.MediaType;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,6 +26,7 @@ import java.util.Map;
  * chaipay 产品入口（商户/收银台调用）。/notify 是开放平台回调进来的口子，
  * 应答是协议要求的裸文本，所以单独一个方法、不包 ApiResult。
  */
+@Validated
 @RestController
 @RequestMapping("/api/chaipay")
 public class ChaipayController {
@@ -33,16 +37,35 @@ public class ChaipayController {
         this.chaipay = chaipay;
     }
 
+    /**
+     * 预下单：生成待支付交易并返回收银台地址。
+     *
+     * @param request 下单参数
+     * @return 交易信息
+     */
     @PostMapping("/precreate")
-    public ApiResult<ChaipayTradeVO> precreate(@Valid @RequestBody ChaipayPrecreateRequest request) {
+    public ApiResult<ChaipayTradeVO> precreate(@Valid @RequestBody ChaipayPrecreateDTO request) {
         return ApiResult.ok(chaipay.precreate(request));
     }
 
+    /**
+     * 交易列表，按创建时间倒序。
+     *
+     * @param limit 返回条数
+     * @return 交易列表
+     */
     @GetMapping("/trades")
-    public ApiResult<List<ChaipayTradeVO>> trades(@RequestParam(defaultValue = "50") int limit) {
+    public ApiResult<List<ChaipayTradeVO>> trades(@RequestParam(defaultValue = "50") @Min(value = 1, message = "查询条数至少为 1")
+           @Max(value = 500, message = "查询条数最多 500") int limit) {
         return ApiResult.ok(chaipay.list(limit));
     }
 
+    /**
+     * 交易详情。
+     *
+     * @param intentNo 交易号
+     * @return 交易信息
+     */
     @GetMapping("/{intentNo}")
     public ApiResult<ChaipayTradeVO> detail(@PathVariable String intentNo) {
         return ApiResult.ok(chaipay.detail(intentNo));
@@ -54,14 +77,27 @@ public class ChaipayController {
         return ApiResult.ok(chaipay.query(intentNo));
     }
 
+    /**
+     * 关闭未支付交易，关闭后不能再付款。
+     *
+     * @param intentNo 交易号
+     * @return 交易信息
+     */
     @PostMapping("/{intentNo}/close")
     public ApiResult<ChaipayTradeVO> close(@PathVariable String intentNo) {
         return ApiResult.ok(chaipay.close(intentNo));
     }
 
+    /**
+     * 交易退款：向网关发起退款并回滚商户入账。
+     *
+     * @param intentNo 交易号
+     * @param request  退款金额与原因
+     * @return 交易信息
+     */
     @PostMapping("/{intentNo}/refund")
     public ApiResult<ChaipayTradeVO> refund(@PathVariable String intentNo,
-                                            @Valid @RequestBody ChaipayRefundRequest request) {
+                                            @Valid @RequestBody ChaipayRefundDTO request) {
         return ApiResult.ok(chaipay.refund(intentNo, request.amountMinor(), request.reason()));
     }
 

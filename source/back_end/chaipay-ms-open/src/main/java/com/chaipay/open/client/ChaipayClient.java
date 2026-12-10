@@ -1,8 +1,8 @@
 package com.chaipay.open.client;
 
-import com.chaipay.open.ChaipayProperties;
+import com.chaipay.common.exception.BizException;
+import com.chaipay.open.config.ChaipayProperties;
 import com.chaipay.open.support.ChaipaySign;
-import com.chaipay.common.BizException;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -38,6 +38,9 @@ public class ChaipayClient {
         this.props = props;
     }
 
+    /**
+     * 调用网关统一下单，返回渠道侧表单参数。
+     */
     public Map<String, String> precreate(String outTradeNo, String totalAmount, String currency,
                                          String subject, String merchantNo, String notifyUrl) {
         Map<String, String> params = base("chaipay.trade.precreate");
@@ -50,18 +53,27 @@ public class ChaipayClient {
         return post("/trade/precreate", params);
     }
 
+    /**
+     * 调用网关查单。
+     */
     public Map<String, String> query(String outTradeNo) {
         Map<String, String> params = base("chaipay.trade.query");
         params.put("out_trade_no", outTradeNo);
         return post("/trade/query", params);
     }
 
+    /**
+     * 调用网关关单。
+     */
     public Map<String, String> close(String outTradeNo) {
         Map<String, String> params = base("chaipay.trade.close");
         params.put("out_trade_no", outTradeNo);
         return post("/trade/close", params);
     }
 
+    /**
+     * 调用网关退款，退款单号用于幂等。
+     */
     public Map<String, String> refund(String outTradeNo, String refundAmount, String outRequestNo) {
         Map<String, String> params = base("chaipay.trade.refund");
         params.put("out_trade_no", outTradeNo);
@@ -70,6 +82,9 @@ public class ChaipayClient {
         return post("/trade/refund", params);
     }
 
+    /**
+     * 下载指定日期的对账单原文。
+     */
     public String bill(LocalDate billDate) {
         // 签名必须只覆盖「真正发出去的参数」：这里没有 charset/version，
         // 签了却不发，网关按收到的参数重拼串必然对不上

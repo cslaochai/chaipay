@@ -65,7 +65,17 @@ const pwdRules = {
   ]
 }
 
-const roleOptions = computed(() => roles.value.filter(r => r.status === 'ENABLED'))
+const roleOptions = computed(() => roles.value.filter(r => r.status === 'ENABLED' && r.roleType === 'PLATFORM'))
+
+const SUBJECT_TYPES = { PLATFORM: '平台', MERCHANT: '商户', AGENT: '代理' }
+
+function subjectLabel(v) {
+  return SUBJECT_TYPES[v] || '平台'
+}
+
+function subjectTag(v) {
+  return { PLATFORM: 'primary', MERCHANT: 'success', AGENT: 'warning' }[v] || 'primary'
+}
 
 function statusType(status) {
   return { ACTIVE: 'success', LOCKED: 'warning', DISABLED: 'info' }[status] || 'info'
@@ -185,7 +195,6 @@ onMounted(async () => {
     <div class="page-head">
       <div>
         <h2>用户管理</h2>
-        <p class="page-sub">运营台账号、所属角色与登录状态；停用后令牌立即失效</p>
       </div>
       <div class="toolbar">
         <el-button :loading="loading" @click="load">刷新</el-button>
@@ -212,6 +221,12 @@ onMounted(async () => {
         <el-table-column class-name="font-mono" prop="username" label="登录名" width="140" />
         <el-table-column prop="realName" label="姓名" width="120" />
         <el-table-column prop="dept" label="部门" width="130" />
+        <el-table-column label="归属" width="180">
+          <template #default="{ row }">
+            <el-tag :type="subjectTag(row.subjectType)" size="small" effect="plain">{{ subjectLabel(row.subjectType) }}</el-tag>
+            <span v-if="row.subjectNo" class="subject-no">{{ row.subjectNo }}</span>
+          </template>
+        </el-table-column>
         <el-table-column label="角色" min-width="220">
           <template #default="{ row }">
             <el-tag v-for="(name, idx) in row.roleNames" :key="idx" class="role-tag" effect="plain" size="small">
@@ -316,5 +331,11 @@ onMounted(async () => {
 <style scoped>
 .role-tag {
   margin: 0 6px 4px 0;
+}
+
+.subject-no {
+  margin-left: 6px;
+  font-size: 12px;
+  color: #6b7280;
 }
 </style>

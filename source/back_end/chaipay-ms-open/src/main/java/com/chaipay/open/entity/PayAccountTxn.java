@@ -1,6 +1,7 @@
 package com.chaipay.open.entity;
 
-import com.chaipay.common.id.SnowflakeId;
+import com.chaipay.common.util.id.SnowflakeId;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -29,13 +30,16 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 public class PayAccountTxn {
 
+    /** 主键。 */
     @Id
     @SnowflakeId
     private Long id;
 
+    /** 流水号。 */
     @Column(name = "txn_no", nullable = false, length = 40)
     private String txnNo;
 
+    /** 账户号。 */
     @Column(name = "account_no", nullable = false, length = 40)
     private String accountNo;
 
@@ -47,6 +51,7 @@ public class PayAccountTxn {
     @Column(nullable = false, length = 8)
     private String direction;
 
+    /** 变动金额，最小货币单位，正为入账、负为出账。 */
     @Column(name = "amount_minor", nullable = false)
     private long amountMinor;
 
@@ -54,6 +59,7 @@ public class PayAccountTxn {
     @Column(name = "available_after_minor", nullable = false)
     private long availableAfterMinor;
 
+    /** 记账后的冻结余额。 */
     @Column(name = "frozen_after_minor", nullable = false)
     private long frozenAfterMinor;
 
@@ -61,9 +67,11 @@ public class PayAccountTxn {
     @Column(name = "biz_no", nullable = false, length = 64)
     private String bizNo;
 
+    /** 备注。 */
     @Column(length = 120)
     private String remark;
 
     @Column(name = "created_at", nullable = false)
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createdAt = LocalDateTime.now();
 }

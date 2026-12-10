@@ -1,6 +1,6 @@
 package com.chaipay.auth.service;
 
-import com.chaipay.common.BizException;
+import com.chaipay.common.exception.BizException;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
@@ -28,6 +28,9 @@ public class CaptchaService {
     private final SecureRandom random = new SecureRandom();
     private final Map<String, Entry> store = new ConcurrentHashMap<>();
 
+    /**
+     * 生成图形验证码，答案缓存一段时间。
+     */
     public CaptchaView create() {
         return create(false);
     }
@@ -53,6 +56,9 @@ public class CaptchaService {
         return new CaptchaView(id, dataUri, TTL_MILLIS / 1000, reveal && revealEnabled ? text : null);
     }
 
+    /**
+     * 校验验证码，一次性使用，校验后立即失效。
+     */
     public void verify(String captchaId, String input) {
         if (captchaId == null || input == null || input.isBlank()) {
             throw new BizException("请输入验证码");

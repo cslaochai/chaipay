@@ -1,17 +1,17 @@
 package com.chaipay.open.service;
 
-import com.chaipay.open.ChaipayProperties;
+import com.chaipay.common.exception.BizException;
+import com.chaipay.common.util.IdGen;
 import com.chaipay.open.client.ChaipayClient;
-import com.chaipay.open.dto.ChaipayPrecreateRequest;
+import com.chaipay.open.config.ChaipayProperties;
+import com.chaipay.open.dto.ChaipayPrecreateDTO;
 import com.chaipay.open.entity.ChaipayTrade;
 import com.chaipay.open.repository.ChaipayTradeRepository;
 import com.chaipay.open.support.ChaipaySign;
 import com.chaipay.open.vo.ChaipayTradeVO;
-import com.chaipay.common.BizException;
-import com.chaipay.common.IdGen;
-import com.chaipay.spi.PaymentProductPort;
 import com.chaipay.spi.PaymentProductPort.CreatePendingCommand;
 import com.chaipay.spi.PaymentProductPort.IntentView;
+import com.chaipay.spi.PaymentProductPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -57,7 +57,7 @@ public class ChaipayService {
      * <p>顺序不能反：如果先要码再建单，网关侧已经有一笔待付交易，本地却因为建单失败什么都没有，
      * 患者付了钱就变成无主款。同一订单重复预下单直接复用原码，不再打网关。
      */
-    public ChaipayTradeVO precreate(ChaipayPrecreateRequest req) {
+    public ChaipayTradeVO precreate(ChaipayPrecreateDTO req) {
         IntentView intent = payments.createPending(new CreatePendingCommand(
                 req.merchantNo(), req.orderNo(), req.amountMinor(), req.currency().toUpperCase(),
                 req.country(), CHANNEL_CODE, "CHAIPAY"));
@@ -81,7 +81,7 @@ public class ChaipayService {
                 .orElseThrow(() -> new BizException("chaipay 网关未返回交易单：" + intent.intentNo()));
 
         log.info("chaipay precreate intentNo={} tradeNo={} amount={} {}",
-                intent.intentNo(), trade.getTradeNo(), totalAmount, intent.currency());
+                 intent.intentNo(), trade.getTradeNo(), totalAmount, intent.currency());
         return view(trade, intent.status());
     }
 
@@ -100,6 +100,9 @@ public class ChaipayService {
         return view(trade, payments.view(intentNo).status());
     }
 
+    /**
+     * 关闭未支付交易。
+     */
     public ChaipayTradeVO close(String intentNo) {
         ChaipayTrade trade = requireTrade(intentNo);
         if (trade.paid()) {
@@ -132,12 +135,12 @@ public class ChaipayService {
             trade.setUpdatedAt(LocalDateTime.now());
             trades.save(trade);
             log.info("chaipay refund intentNo={} amount={} {} refund_no={}",
-                    intentNo, refundAmount, trade.getCurrency(), response.get("trade_no"));
+                     intentNo, refundAmount, trade.getCurrency(), response.get("trade_no"));
             return view(trade, intent.status());
         } catch (RuntimeException e) {
             // 渠道已退、本地失败：必须人工介入，不能静默吞掉
             log.error("chaipay 渠道退款成功但本地冲账失败，需人工核对 intentNo={} amount={} err={}",
-                    intentNo, amountMinor, e.getMessage(), e);
+                      intentNo, amountMinor, e.getMessage(), e);
             throw new BizException(HttpStatus.INTERNAL_SERVER_ERROR,
                     "渠道已退款，但本地冲账失败，已记录待人工核对：" + e.getMessage());
         }
@@ -178,6 +181,9 @@ public class ChaipayService {
         }
     }
 
+    /**
+     * 最近若干笔网关交易。
+     */
     public List<ChaipayTradeVO> list(int limit) {
         return trades.findAllByOrderByIdDesc().stream()
                 .limit(Math.max(1, Math.min(200, limit)))
@@ -185,10 +191,16 @@ public class ChaipayService {
                 .toList();
     }
 
+    /**
+     * 交易详情。
+     */
     public ChaipayTradeVO detail(String intentNo) {
         return view(requireTrade(intentNo), safeIntentStatus(intentNo));
     }
 
+    /**
+     * 生成指定日期的对账单，按交易逐行汇总。
+     */
     public String bill(LocalDate date) {
         return client.bill(date);
     }
@@ -225,7 +237,7 @@ public class ChaipayService {
         }
     }
 
-    private String subject(ChaipayPrecreateRequest req) {
+    private String subject(ChaipayPrecreateDTO req) {
         return req.subject() == null || req.subject().isBlank() ? "chaipay order " + req.orderNo() : req.subject();
     }
 

@@ -31,6 +31,9 @@ public class LedgerSchemaPatch {
         this.jdbc = jdbc;
     }
 
+    /**
+     * 启动时清掉 H2 旧版本遗留的 check 约束，避免新增业务类型被拦。
+     */
     @EventListener(ApplicationReadyEvent.class)
     public void dropBizTypeCheckConstraints() {
         try {

@@ -32,15 +32,15 @@ const rules = {
 /* 一键登录弹窗里的凭据清单：登录名即姓名全拼，初始口令统一 admin123 */
 const demoAccounts = [
   { label: '超级管理员', realName: '陈默', username: 'admin', password: 'admin123' },
-  { label: '超级管理员', realName: '高远', username: 'gaoyuan', password: 'admin123' },
-  { label: '超级管理员', realName: '周航', username: 'zhouhang', password: 'admin123' },
   { label: '运营专员', realName: '李想', username: 'lixiang', password: 'admin123' },
   { label: '运营专员', realName: '苏醒', username: 'suxing', password: 'admin123' },
   { label: '运营专员', realName: '何川', username: 'hechuan', password: 'admin123' },
   { label: '运营专员', realName: '唐棠', username: 'tangtang', password: 'admin123' },
+  { label: '运营专员', realName: '高远', username: 'gaoyuan', password: 'admin123' },
   { label: '财务专员', realName: '王楷', username: 'wangkai', password: 'admin123' },
   { label: '财务专员', realName: '赵岑', username: 'zhaocen', password: 'admin123' },
   { label: '财务专员', realName: '沈青', username: 'shenqing', password: 'admin123' },
+  { label: '财务专员', realName: '周航', username: 'zhouhang', password: 'admin123' },
   { label: '风控专员', realName: '韩铮', username: 'hanzheng', password: 'admin123' },
   { label: '风控专员', realName: '秦朗', username: 'qinlang', password: 'admin123' },
   { label: '风控专员', realName: '顾清', username: 'guqing', password: 'admin123' }
@@ -186,7 +186,6 @@ onMounted(() => loadCaptcha(true))
     <section class="panel">
       <div class="panel-head">
         <h3>运营台登录</h3>
-        <p>请使用平台账号登录，账号由系统管理员分配</p>
       </div>
 
       <el-form ref="formRef" :model="form" :rules="rules" label-position="top" size="large" @keyup.enter="submit">
@@ -230,7 +229,7 @@ onMounted(() => loadCaptcha(true))
 
       <div class="demo">
         <el-button class="demo-btn" plain size="large" @click="credVisible = true">
-          一键登录
+          登录凭据
         </el-button>
         <p class="demo-tip">打开凭据清单，选个角色直接进运营台，账号、密码、验证码一并填好</p>
       </div>
@@ -385,15 +384,9 @@ onMounted(() => loadCaptcha(true))
 }
 
 .panel-head h3 {
-  margin: 0;
+  margin: 0 0 26px;
   font-size: 22px;
   color: var(--his-text);
-}
-
-.panel-head p {
-  margin: 8px 0 26px;
-  color: var(--his-muted);
-  font-size: 13px;
 }
 
 .captcha-row {

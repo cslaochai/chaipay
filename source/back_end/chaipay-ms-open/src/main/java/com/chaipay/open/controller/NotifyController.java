@@ -1,7 +1,7 @@
 package com.chaipay.open.controller;
 
-import com.chaipay.common.ApiResult;
-import com.chaipay.common.BizException;
+import com.chaipay.common.base.ApiResult;
+import com.chaipay.common.exception.BizException;
 import com.chaipay.open.entity.ChaipayNotifyTask;
 import com.chaipay.open.repository.ChaipayNotifyTaskRepository;
 import com.chaipay.outbox.OutboxEvent;
@@ -34,6 +34,13 @@ public class NotifyController {
         this.outbox = outbox;
     }
 
+    /**
+     * 商户异步通知任务列表。
+     *
+     * @param state 任务状态，可空
+     * @param limit 返回条数
+     * @return 通知任务列表
+     */
     @GetMapping("/tasks")
     public ApiResult<List<ChaipayNotifyTask>> tasks(@RequestParam(required = false) String state,
                                                     @RequestParam(defaultValue = "100") int limit) {
@@ -55,6 +62,13 @@ public class NotifyController {
         return ApiResult.ok(tasks.save(task));
     }
 
+    /**
+     * 外盒事件列表，用于确认事件是否已成功投递。
+     *
+     * @param status 事件状态，可空
+     * @param limit  返回条数
+     * @return 事件列表
+     */
     @GetMapping("/outbox")
     public ApiResult<List<OutboxEvent>> outbox(@RequestParam(required = false) String status,
                                                @RequestParam(defaultValue = "100") int limit) {

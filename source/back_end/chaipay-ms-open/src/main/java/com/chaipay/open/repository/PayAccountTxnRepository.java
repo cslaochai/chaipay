@@ -8,6 +8,9 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+/**
+ * 账户流水仓储：分页查某个账户的收支明细，并汇总余额与冻结额。
+ */
 
 public interface PayAccountTxnRepository extends JpaRepository<PayAccountTxn, Long> {
 

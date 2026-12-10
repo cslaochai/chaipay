@@ -1,7 +1,7 @@
 package com.chaipay.channel.adapter;
 
-import com.chaipay.channel.Channel;
-import com.chaipay.common.Enums;
+import com.chaipay.channel.entity.Channel;
+import com.chaipay.common.enums.Enums;
 import org.springframework.stereotype.Component;
 
 /**
@@ -11,11 +11,13 @@ import org.springframework.stereotype.Component;
 @Component
 public class MockLocalWalletAdapter implements ChannelAdapter {
 
+    /** 只处理本地钱包类型的通道。 */
     @Override
     public boolean supports(Channel channel) {
         return channel.getType() == Enums.ChannelType.LOCAL_WALLET;
     }
 
+    /** 模拟钱包扣款：1% 概率超时，其余按通道成功率返回成功或余额不足。 */
     @Override
     public ChannelResponse authorize(Channel channel, ChannelRequest request) {
         double roll = MockCardAcquirerAdapter.noise(request.attemptNo(), 21);
@@ -29,6 +31,7 @@ public class MockLocalWalletAdapter implements ChannelAdapter {
         return ChannelResponse.declined("WALLET_DECLINED", "wallet balance insufficient or account limited");
     }
 
+    /** 适配器标识。 */
     @Override
     public ChannelAdapterMeta meta() {
         return new ChannelAdapterMeta("mock-local-wallet", "1.0", false);

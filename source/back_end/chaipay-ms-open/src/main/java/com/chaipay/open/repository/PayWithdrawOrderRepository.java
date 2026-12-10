@@ -11,6 +11,9 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+/**
+ * 出款单仓储：按出款单号查单，分页列出与按状态统计。
+ */
 
 public interface PayWithdrawOrderRepository extends JpaRepository<PayWithdrawOrder, Long> {
 
