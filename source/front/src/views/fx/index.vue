@@ -49,7 +49,7 @@ onMounted(async () => {
         <div class="panel-title"><h3>申请锁汇报价</h3></div>
         <el-form label-width="100px">
           <el-form-item label="商户">
-            <el-select v-model="form.merchantNo" style="width: 100%">
+            <el-select v-model="form.merchantNo" filterable style="width: 100%">
               <el-option v-for="m in merchants" :key="m.merchantNo" :label="`${m.name} (${m.merchantNo})`" :value="m.merchantNo" />
             </el-select>
           </el-form-item>
@@ -62,7 +62,7 @@ onMounted(async () => {
               <el-select v-model="form.quoteCurrency" style="width: 110px">
                 <el-option v-for="c in ['CNY', 'USD', 'EUR', 'GBP', 'SGD', 'HKD', 'JPY']" :key="c" :label="c" :value="c" />
               </el-select>
-              <el-button type="primary" :loading="quoting" @click="askQuote">报价</el-button>
+              <el-button v-perm="'fx:quote'" type="primary" :loading="quoting" @click="askQuote">报价</el-button>
             </div>
           </el-form-item>
         </el-form>

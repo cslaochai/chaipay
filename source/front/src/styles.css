@@ -296,20 +296,82 @@ body {
   box-shadow: 0 0 0 1px var(--his-primary) inset;
 }
 
+/* ---------- 弹窗：与 HIS 运营台同一套皮 ----------
+   标题条浅底 + 左侧蓝绿竖线，正文/底部各留白，底部浅底分隔；
+   圆角与投影跟卡片一致，避免 Element 默认的白底平头弹窗。 */
 .el-dialog {
-  border-radius: 12px;
-  box-shadow: 0 12px 40px rgba(6, 45, 84, 0.18);
+  border-radius: 14px;
+  box-shadow: 0 18px 50px rgba(9, 47, 84, 0.22);
+  overflow: hidden;
+  padding: 0;
 }
 
 .el-dialog__header {
-  padding-bottom: 12px;
+  background: #f6fafe;
   border-bottom: 1px solid var(--his-card-border);
+  border-radius: 14px 14px 0 0;
+  padding: 13px 52px 13px 22px;
   margin-right: 0;
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  box-sizing: border-box;
+}
+
+.el-dialog__header::before {
+  content: '';
+  width: 4px;
+  height: 15px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--his-primary), var(--his-teal));
+  flex: none;
+  margin-right: 9px;
+}
+
+.el-dialog__header > *:not(.el-dialog__headerbtn) {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .el-dialog__title {
   font-weight: 600;
   color: #134b77;
+  font-size: 15px;
+  letter-spacing: 0.3px;
+  line-height: 1.4;
+}
+
+.el-dialog__headerbtn {
+  top: 10px;
+  right: 12px;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  transition: background-color 0.15s ease;
+}
+
+.el-dialog__headerbtn .el-dialog__close {
+  color: #93a9bc;
+  font-size: 17px;
+}
+
+.el-dialog__headerbtn:hover {
+  background: #e5eff9;
+}
+
+.el-dialog__headerbtn:hover .el-dialog__close {
+  color: var(--his-primary);
+}
+
+.el-dialog__body {
+  padding: 20px 24px;
+  color: #33546e;
+}
+
+.el-dialog__footer {
+  border-top: 1px solid var(--his-card-border);
+  padding: 14px 24px;
+  background: #fafcfe;
 }
 
 .el-drawer__header {
@@ -414,6 +476,16 @@ body {
 
 .font-mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.page-sub {
+  margin: 6px 0 0;
+  color: var(--his-muted);
+  font-size: 12px;
 }
 
 /* 带 tab 的卡片：tab 头留白、内容区不做二次内边距 */

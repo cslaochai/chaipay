@@ -41,6 +41,14 @@ logging:
 # chaipay 开放平台（模拟网关与商户应用在同一进程，两侧密钥分开）
 chaipay:
   enabled: true
+  # 运营台登录：生产用环境变量覆盖密钥，至少 32 字节
+  auth:
+    jwt-secret: ${CHAIPAY_JWT_SECRET:chaipay-console-jwt-secret-change-me-before-prod-2026}
+    expire-hours: 8
+    # 体验账号一键登录（免图形验证码，口令照常校验）；上线前置 false
+    demo-login: ${CHAIPAY_DEMO_LOGIN:true}
+    # 登录页验证码自动填充：为 true 时 /api/auth/captcha?reveal=true 连明文一起返回；上线前置 false
+    captcha-reveal: ${CHAIPAY_CAPTCHA_REVEAL:true}
   app-id: "2021000000000001"
   gateway-url: http://localhost:8099/openapi/chaipay
   notify-url: http://localhost:8099/api/chaipay/notify

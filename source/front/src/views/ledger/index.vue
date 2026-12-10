@@ -1,6 +1,7 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import api from '@/api'
+import DetailDialog from '@/components/DetailDialog.vue'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
 import { amount, time, accountLabel } from '@/lib/format'
@@ -14,6 +15,56 @@ const querying = ref(false)
 
 const { page: accPage, size: accSize, total: accTotal, rows: accRows } = usePager(accounts)
 const { page: entPage, size: entSize, total: entTotal, rows: entRows } = usePager(entries)
+
+const detail = reactive({ open: false, title: '详情', subject: '', subtitle: '', status: null, fields: [] })
+
+function showTrial(row) {
+  detail.title = '试算平衡详情'
+  detail.subject = row.currency
+  detail.subtitle = row.balanced ? '借贷平衡' : '存在差额'
+  detail.status = { text: row.balanced ? '平衡' : '不平', type: row.balanced ? 'success' : 'danger' }
+  detail.fields = [
+    { label: '币种', value: row.currency },
+    { label: '借方合计', value: amount(row.debitTotalMinor, row.currency), mono: true },
+    { label: '贷方合计', value: amount(row.creditTotalMinor, row.currency), mono: true },
+    { label: '差额', value: amount(row.diffMinor, row.currency), mono: true, strong: true },
+    { label: '结论', value: row.balanced ? '平衡' : '不平' }
+  ]
+  detail.open = true
+}
+
+function showAccount(row) {
+  detail.title = '账户余额详情'
+  detail.subject = row.accountNo
+  detail.subtitle = accountLabel(row.name)
+  detail.status = { text: row.type === 'ASSET' ? '资产' : row.type === 'LIABILITY' ? '负债' : '收入', type: 'info' }
+  detail.fields = [
+    { label: '账户号', value: row.accountNo, mono: true },
+    { label: '账户名', value: accountLabel(row.name) },
+    { label: '类型', value: row.type },
+    { label: '币种', value: row.currency },
+    { label: '余额', value: amount(row.balanceMinor, row.currency), mono: true, strong: true },
+    { label: '方向', value: row.type === 'ASSET' ? '资产（借余）' : row.type === 'LIABILITY' ? '负债（贷余）' : '收入（贷余）' }
+  ]
+  detail.open = true
+}
+
+function showEntry(row) {
+  detail.title = '分录详情'
+  detail.subject = row.txnId
+  detail.subtitle = `${row.direction === 'DEBIT' ? '借方' : '贷方'} · ${row.currency}`
+  detail.status = { text: row.direction === 'DEBIT' ? '借' : '贷', type: row.direction === 'DEBIT' ? 'warning' : 'success' }
+  detail.fields = [
+    { label: '凭证号', value: row.txnId, mono: true },
+    { label: '账户', value: accountLabel(row.accountName) },
+    { label: '方向', value: row.direction === 'DEBIT' ? '借' : '贷' },
+    { label: '金额', value: amount(row.amountMinor, row.currency), mono: true, strong: true },
+    { label: '币种', value: row.currency },
+    { label: '摘要', value: row.remark },
+    { label: '时间', value: time(row.createdAt) }
+  ]
+  detail.open = true
+}
 
 async function load() {
   loading.value = true
@@ -84,6 +135,11 @@ onMounted(load)
             <span :class="row.balanced ? 'balance-ok' : 'balance-bad'">{{ row.balanced ? '平衡' : '不平' }}</span>
           </template>
         </el-table-column>
+        <el-table-column fixed="right" label="操作" width="80">
+          <template #default="{ row }">
+            <el-button link type="primary" size="small" @click="showTrial(row)">详情</el-button>
+          </template>
+        </el-table-column>
       </el-table>
     </el-card>
 
@@ -105,6 +161,11 @@ onMounted(load)
         <el-table-column label="方向" width="110">
           <template #default="{ row }">
             <span class="muted">{{ row.type === 'ASSET' ? '资产（借余）' : row.type === 'LIABILITY' ? '负债（贷余）' : '收入（贷余）' }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column fixed="right" label="操作" width="80">
+          <template #default="{ row }">
+            <el-button link type="primary" size="small" @click="showAccount(row)">详情</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -162,6 +223,11 @@ onMounted(load)
         <el-table-column label="时间" width="160">
           <template #default="{ row }"><span class="muted">{{ time(row.createdAt) }}</span></template>
         </el-table-column>
+        <el-table-column fixed="right" label="操作" width="80">
+          <template #default="{ row }">
+            <el-button link type="primary" size="small" @click="showEntry(row)">详情</el-button>
+          </template>
+        </el-table-column>
       </el-table>
       <div class="list-footer">
         <el-pagination
@@ -174,6 +240,16 @@ onMounted(load)
         />
       </div>
     </el-card>
+
+    <DetailDialog
+      v-model="detail.open"
+      :title="detail.title"
+      :subject="detail.subject"
+      :subtitle="detail.subtitle"
+      :status="detail.status"
+      :fields="detail.fields"
+      width="580px"
+    />
   </div>
 </template>
 

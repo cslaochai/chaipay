@@ -249,7 +249,7 @@ onMounted(async () => {
             </el-dropdown-menu>
           </template>
         </el-dropdown>
-        <el-button size="small" @click="accountDialog.open = true">开户</el-button>
+        <el-button v-perm="'account:operate'" size="small" @click="accountDialog.open = true">开户</el-button>
         <el-button size="small" :loading="loading.accounts" @click="loadAccounts">刷新</el-button>
       </div>
     </div>
@@ -261,8 +261,8 @@ onMounted(async () => {
             <h3>账户</h3>
             <span class="hint">共 {{ accounts.length }} 户，余额合计 {{ amount(totalBalance, 'CNY') }} 元</span>
           </div>
-          <el-table :data="accounts" size="small" height="520" highlight-current-row @row-click="pick">
-            <el-table-column label="账户号" width="180">
+          <el-table :data="accounts" size="small" height="520" highlight-current-row>
+            <el-table-column label="账户号" width="172">
               <template #default="{ row }"><span class="mono">{{ row.accountNo }}</span></template>
             </el-table-column>
             <el-table-column label="主体" min-width="130">
@@ -282,6 +282,11 @@ onMounted(async () => {
                 <el-tag size="small" :type="statusType(row.status)" effect="plain">{{ statusText(row.status) }}</el-tag>
               </template>
             </el-table-column>
+            <el-table-column fixed="right" label="操作" width="66">
+              <template #default="{ row }">
+                <el-button link type="primary" size="small" @click="pick(row)">查看</el-button>
+              </template>
+            </el-table-column>
           </el-table>
         </div>
       </el-col>
@@ -291,8 +296,8 @@ onMounted(async () => {
           <div class="panel-title">
             <h3>{{ selected ? selected.ownerName + ' · ' + selected.accountNo : '账户详情' }}</h3>
             <div class="toolbar" v-if="selected">
-              <el-button size="small" @click="rechargeDialog.open = true">充值</el-button>
-              <el-button size="small" @click="withdrawDialog.open = true">提现</el-button>
+              <el-button v-perm="'account:operate'" size="small" @click="rechargeDialog.open = true">充值</el-button>
+              <el-button v-perm="'account:operate'" size="small" @click="withdrawDialog.open = true">提现</el-button>
             </div>
           </div>
 
@@ -374,9 +379,9 @@ onMounted(async () => {
                   </el-table-column>
                   <el-table-column label="操作" width="160" fixed="right">
                     <template #default="{ row }">
-                      <el-button size="small" link type="primary" :disabled="row.status !== 'PENDING'"
+                      <el-button v-perm="'account:operate'" size="small" link type="primary" :disabled="row.status !== 'PENDING'"
                         @click="confirmRecharge(row)">确认到账</el-button>
-                      <el-button size="small" link :disabled="row.status !== 'PENDING'"
+                      <el-button v-perm="'account:operate'" size="small" link :disabled="row.status !== 'PENDING'"
                         @click="closeRecharge(row)">关单</el-button>
                     </template>
                   </el-table-column>
@@ -404,9 +409,9 @@ onMounted(async () => {
                   </el-table-column>
                   <el-table-column label="操作" width="170" fixed="right">
                     <template #default="{ row }">
-                      <el-button size="small" link type="primary" :disabled="row.status !== 'APPLIED'"
+                      <el-button v-perm="'account:operate'" size="small" link type="primary" :disabled="row.status !== 'APPLIED'"
                         @click="settleWithdraw(row)">出款成功</el-button>
-                      <el-button size="small" link type="danger" :disabled="row.status !== 'APPLIED'"
+                      <el-button v-perm="'account:operate'" size="small" link type="danger" :disabled="row.status !== 'APPLIED'"
                         @click="failWithdraw(row)">出款失败</el-button>
                     </template>
                   </el-table-column>

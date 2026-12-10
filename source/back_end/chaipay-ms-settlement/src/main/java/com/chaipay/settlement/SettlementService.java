@@ -42,10 +42,12 @@ public class SettlementService {
     private final LedgerService ledgerService;
     private final LedgerEntryRepository entries;
     private final OutboxService outbox;
+    private final PayoutScheduleRepository schedules;
 
     public SettlementService(PaymentAttemptRepository attempts, PaymentIntentRepository intents,
                              SettlementBatchRepository batches, SettlementItemRepository items,
-                             LedgerService ledgerService, LedgerEntryRepository entries, OutboxService outbox) {
+                             LedgerService ledgerService, LedgerEntryRepository entries, OutboxService outbox,
+                             PayoutScheduleRepository schedules) {
         this.attempts = attempts;
         this.intents = intents;
         this.batches = batches;
@@ -53,6 +55,7 @@ public class SettlementService {
         this.ledgerService = ledgerService;
         this.entries = entries;
         this.outbox = outbox;
+        this.schedules = schedules;
     }
 
     @Transactional
@@ -62,11 +65,16 @@ public class SettlementService {
             throw new BizException(HttpStatus.BAD_REQUEST, "没有待清算的成功交易");
         }
 
+        // 结算政策决定「哪些流水今天可结」：T+1 的通道，今天的交易要等到明天
+        int delayDays = schedules.findByScopeAndStatusOrderByIdDesc("GLOBAL", "ENABLED").stream()
+                .findFirst().map(PayoutSchedule::settleDelayDays).orElse(0);
+        LocalDate cutoff = settleDate.minusDays(delayDays);
+
         // 按 渠道 + 结算币种 分组，这是真实清算的最小粒度
         Map<String, List<PaymentAttempt>> groups = new LinkedHashMap<>();
         Map<String, PaymentIntent> intentCache = new LinkedHashMap<>();
         for (PaymentAttempt attempt : candidates) {
-            if (attempt.getCreatedAt().toLocalDate().isAfter(settleDate)) {
+            if (attempt.getCreatedAt().toLocalDate().isAfter(cutoff)) {
                 continue;
             }
             PaymentIntent intent = intentCache.computeIfAbsent(attempt.getIntentNo(),
@@ -76,6 +84,11 @@ public class SettlementService {
             }
             String key = attempt.getChannelCode() + "|" + intent.getSettleCurrency();
             groups.computeIfAbsent(key, k -> new ArrayList<>()).add(attempt);
+        }
+
+        if (groups.isEmpty()) {
+            throw new BizException(HttpStatus.BAD_REQUEST,
+                    "按当前结算政策（T+" + delayDays + "）没有可结流水，全部顺延至下个周期");
         }
 
         List<SettlementBatch> created = new ArrayList<>();

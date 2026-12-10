@@ -1,79 +1,25 @@
 <script setup>
-import { computed, markRaw, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import {
-  Aim, ArrowDown, ArrowLeft, ArrowRight, Bell, Calendar, ChatDotSquare, Coin, Connection,
-  DocumentChecked, Expand, Fold, HomeFilled, MapLocation, Message, Money, Notebook, Odometer,
-  RefreshLeft, Search, Shop, Tickets, User, Wallet, WarningFilled
+  ArrowDown, ArrowLeft, ArrowRight, Bell, Calendar, Expand, Fold, HomeFilled, Lock, Search, Setting, SwitchButton, UserFilled
 } from '@element-plus/icons-vue'
 import request from '@/api/request'
+import authApi from '@/api/auth'
+import { auth, clearAuth, logout } from '@/lib/auth'
+import { time } from '@/lib/format'
+import { toGroups } from '@/lib/menuIcons'
 
 const route = useRoute()
 const router = useRouter()
 
-/* 分组口径与 HIS 一致：分组可折叠，条目带图标，激活项左侧白条 */
-const groups = [
-  {
-    title: '总览',
-    icon: markRaw(Odometer),
-    items: [
-      { path: '/dashboard', label: '运行总览', icon: markRaw(Odometer) },
-      { path: '/flow/global', label: '全球跨境结算流向', icon: markRaw(Connection) },
-      { path: '/flow/domestic', label: '国内支付流转', icon: markRaw(MapLocation) }
-    ]
-  },
-  {
-    title: '交易',
-    icon: markRaw(Tickets),
-    items: [
-      { path: '/payments', label: '交易', icon: markRaw(Tickets) },
-      { path: '/refunds', label: '退款管理', icon: markRaw(RefreshLeft) },
-      { path: '/anomalies', label: '异常交易', icon: markRaw(WarningFilled) },
-      { path: '/chaipay', label: '财付宝支付', icon: markRaw(Wallet) }
-    ]
-  },
-  {
-    title: '商户',
-    icon: markRaw(Shop),
-    items: [{ path: '/merchants', label: '商户管理', icon: markRaw(Shop) }]
-  },
-  {
-    title: '资金',
-    icon: markRaw(Money),
-    items: [
-      { path: '/settlement', label: '清算与结算', icon: markRaw(Money) },
-      { path: '/accounts', label: '支付账户', icon: markRaw(Wallet) },
-      { path: '/fx', label: '汇率与锁汇', icon: markRaw(Coin) }
-    ]
-  },
-  {
-    title: '核对',
-    icon: markRaw(DocumentChecked),
-    items: [
-      { path: '/recon', label: '对账', icon: markRaw(DocumentChecked) },
-      { path: '/ledger', label: '账本', icon: markRaw(Notebook) }
-    ]
-  },
-  {
-    title: '风险与争议',
-    icon: markRaw(Aim),
-    items: [
-      { path: '/risk', label: '风控事件', icon: markRaw(Aim) },
-      { path: '/disputes', label: '拒付与争议', icon: markRaw(ChatDotSquare) }
-    ]
-  },
-  {
-    title: '接入与配置',
-    icon: markRaw(Message),
-    items: [
-      { path: '/notify', label: '通知与日志', icon: markRaw(Message) },
-      { path: '/channels', label: '通道与路由', icon: markRaw(Connection) }
-    ]
-  }
-]
-
+const isPublic = computed(() => route.meta?.public === true)
+const groups = computed(() => toGroups(auth.menus))
 const title = computed(() => route.meta?.title || '财付宝')
+const displayName = computed(() => auth.user?.realName || auth.user?.username || '未登录')
+const displayDept = computed(() => auth.user?.dept || '运营中心')
+
 
 /* ---------- 侧栏折叠：顶栏与侧栏底部共用同一状态，记忆到本地 ---------- */
 const collapsed = ref(localStorage.getItem('chaipay.sidebar.collapsed') === '1')
@@ -86,7 +32,7 @@ function toggleCollapse() {
 /* ---------- 分组折叠：默认只展开当前路由所在分组 ---------- */
 const collapsedGroups = ref(new Set())
 
-const flatItems = computed(() => groups.flatMap(g => g.items))
+const flatItems = computed(() => groups.value.flatMap(g => g.items))
 
 function isPathMatch(path, href) {
   return path === href || path.startsWith(href + '/')
@@ -111,7 +57,7 @@ watch(
   () => route.path,
   () => {
     const next = new Set()
-    for (const group of groups) {
+    for (const group of groups.value) {
       if (!groupActive(group)) next.add(group.title)
     }
     collapsedGroups.value = next
@@ -140,6 +86,7 @@ function tick() {
 const anomalyCount = ref(0)
 
 async function loadTodo() {
+  if (!auth.token) return
   try {
     const rows = await request.get('/payments/anomalies', { params: { hours: 168 }, silent: true })
     anomalyCount.value = (rows || []).length
@@ -172,6 +119,85 @@ function doSearch() {
   }
 }
 
+/* ---------- 账号菜单：改密 / 退出 ---------- */
+const pwdVisible = ref(false)
+const profileVisible = ref(false)
+const pwdLoading = ref(false)
+const pwdRef = ref()
+const pwdForm = reactive({ oldPassword: '', newPassword: '', confirmPassword: '' })
+
+const pwdRules = {
+  oldPassword: [{ required: true, message: '请输入原密码', trigger: 'blur' }],
+  newPassword: [
+    { required: true, message: '请输入新密码', trigger: 'blur' },
+    { min: 8, max: 64, message: '新密码长度需在 8-64 位', trigger: 'blur' }
+  ],
+  confirmPassword: [
+    { required: true, message: '请再次输入新密码', trigger: 'blur' },
+    {
+      validator: (rule, value, callback) => {
+        if (value !== pwdForm.newPassword) callback(new Error('两次输入的新密码不一致'))
+        else callback()
+      },
+      trigger: 'blur'
+    }
+  ]
+}
+
+function openChangePassword() {
+  pwdForm.oldPassword = ''
+  pwdForm.newPassword = ''
+  pwdForm.confirmPassword = ''
+  pwdVisible.value = true
+}
+
+async function submitPassword() {
+  const valid = await pwdRef.value?.validate().catch(() => false)
+  if (!valid) return
+  pwdLoading.value = true
+  try {
+    await authApi.changePassword({
+      oldPassword: pwdForm.oldPassword,
+      newPassword: pwdForm.newPassword
+    })
+    pwdVisible.value = false
+    ElMessage.success({ message: '密码已修改，请重新登录', duration: 5000 })
+    clearAuth()
+    router.replace('/login')
+  } finally {
+    pwdLoading.value = false
+  }
+}
+
+function onUserCommand(command) {
+  if (command === 'profile') {
+    profileVisible.value = true
+    return
+  }
+  if (command === 'password') {
+    openChangePassword()
+    return
+  }
+  if (command === 'logout') {
+    confirmLogout()
+  }
+}
+
+async function confirmLogout() {
+  try {
+    await ElMessageBox.confirm('退出后需要重新登录，确认退出？', '退出登录', {
+      confirmButtonText: '退出',
+      cancelButtonText: '取消',
+      type: 'warning'
+    })
+  } catch {
+    return
+  }
+  await logout()
+  router.replace('/login')
+  ElMessage.success({ message: '已退出登录', duration: 5000 })
+}
+
 onMounted(() => {
   tick()
   clockTimer = setInterval(tick, 1000)
@@ -186,7 +212,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="shell">
+  <router-view v-if="isPublic" />
+  <div v-else class="shell">
     <!-- 顶栏：与 HIS 同一套结构 —— 左 logo/收起/面包屑，中全局检索，右待办/身份/时钟/设置 -->
     <header class="his-header">
       <div class="h-left">
@@ -230,11 +257,11 @@ onBeforeUnmount(() => {
 
         <span class="h-divider"></span>
 
-        <!-- 只做身份展示，不挂账号中心：这个项目没有登录体系 -->
+        <!-- 姓名 + 岗位：与 HIS 一致，纯文本展示，不做成按钮 -->
         <div class="h-identity">
-          <el-icon><User /></el-icon>
-          <span class="h-name">运营管理员</span>
-          <span class="h-post">运营中心 · 清算专员</span>
+          <el-icon><UserFilled /></el-icon>
+          <span class="h-name">{{ displayName }}</span>
+          <span class="h-post">{{ displayDept }}</span>
         </div>
 
         <span class="h-divider"></span>
@@ -245,6 +272,22 @@ onBeforeUnmount(() => {
           <span class="h-week">{{ weekday }}</span>
           <span class="mono">{{ clock }}</span>
         </div>
+
+        <span class="h-divider"></span>
+
+        <!-- 设置：一个齿轮按钮，点开才是用户信息 / 修改密码 / 退出登录 -->
+        <el-dropdown trigger="click" @command="onUserCommand">
+          <button class="h-setting" title="设置">
+            <el-icon><Setting /></el-icon>
+          </button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item :icon="UserFilled" command="profile">用户信息</el-dropdown-item>
+              <el-dropdown-item :icon="Lock" command="password">修改密码</el-dropdown-item>
+              <el-dropdown-item :icon="SwitchButton" command="logout" divided>退出登录</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
       </div>
     </header>
 
@@ -302,6 +345,58 @@ onBeforeUnmount(() => {
       </main>
     </div>
   </div>
+
+  <!-- 用户信息：账号档案，点设置菜单里的「用户信息」才打开 -->
+  <el-dialog v-model="profileVisible" title="用户信息" width="720px" append-to-body destroy-on-close>
+    <div class="profile">
+      <div class="pf-head">
+        <div class="pf-avatar">{{ (displayName || '?').slice(0, 1) }}</div>
+        <div class="pf-id">
+          <div class="pf-name">
+            {{ displayName }}
+            <span v-for="role in (auth.user?.roleNames || [])" :key="role" class="pf-chip">{{ role }}</span>
+          </div>
+          <div class="pf-sub">
+            账号 {{ auth.user?.username || '-' }} · {{ auth.user?.dept || '运营中心' }}
+          </div>
+        </div>
+      </div>
+
+      <div class="pf-grid">
+        <div class="pf-cell"><span>登录账号</span><b>{{ auth.user?.username || '-' }}</b></div>
+        <div class="pf-cell"><span>真实姓名</span><b>{{ auth.user?.realName || '-' }}</b></div>
+        <div class="pf-cell"><span>所属部门</span><b>{{ auth.user?.dept || '-' }}</b></div>
+        <div class="pf-cell"><span>手机号</span><b>{{ auth.user?.mobile || '-' }}</b></div>
+        <div class="pf-cell"><span>账号状态</span><b>{{ auth.user?.status === 'ACTIVE' ? '正常' : (auth.user?.status || '-') }}</b></div>
+        <div class="pf-cell"><span>账号创建</span><b>{{ time(auth.user?.createdAt) }}</b></div>
+        <div class="pf-cell"><span>最后登录</span><b>{{ time(auth.user?.lastLoginAt) }}</b></div>
+        <div class="pf-cell"><span>登录 IP</span><b class="mono">{{ auth.user?.lastLoginIp || '-' }}</b></div>
+        <div class="pf-cell"><span>登录次数</span><b>{{ auth.user?.loginCount ?? 0 }} 次</b></div>
+        <div class="pf-cell"><span>当前角色</span><b>{{ (auth.user?.roleCodes || []).join(' / ') || '-' }}</b></div>
+      </div>
+    </div>
+    <template #footer>
+      <el-button type="primary" @click="profileVisible = false">关闭</el-button>
+    </template>
+  </el-dialog>
+
+  <el-dialog v-model="pwdVisible" title="修改密码" width="420px" append-to-body>
+    <el-form ref="pwdRef" :model="pwdForm" :rules="pwdRules" label-position="top">
+      <el-form-item label="原密码" prop="oldPassword">
+        <el-input v-model="pwdForm.oldPassword" autocomplete="current-password" show-password type="password" />
+      </el-form-item>
+      <el-form-item label="新密码" prop="newPassword">
+        <el-input v-model="pwdForm.newPassword" autocomplete="new-password" placeholder="至少 8 位" show-password type="password" />
+      </el-form-item>
+      <el-form-item label="确认新密码" prop="confirmPassword">
+        <el-input v-model="pwdForm.confirmPassword" autocomplete="new-password" show-password type="password" />
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="pwdVisible = false">取消</el-button>
+      <el-button :loading="pwdLoading" type="primary" @click="submitPassword">确认修改</el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <style scoped>
@@ -488,6 +583,33 @@ a.bc-link:hover {
   white-space: nowrap;
 }
 
+/* 齿轮设置按钮：顶栏最右侧唯一的操作入口 */
+.h-setting {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+  transition: background-color 0.18s ease;
+}
+
+.h-setting:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.h-setting .el-icon {
+  font-size: 18px;
+}
+
+.h-caret {
+  font-size: 12px;
+}
+
 .h-identity .el-icon {
   color: rgba(255, 255, 255, 0.7);
 }
@@ -501,6 +623,91 @@ a.bc-link:hover {
   color: rgba(255, 255, 255, 0.72);
 }
 
+/* ---------- 用户信息弹窗 ---------- */
+.profile {
+  font-size: 13px;
+}
+
+.pf-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 4px 16px;
+  border-bottom: 1px solid var(--his-line);
+}
+
+.pf-avatar {
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #0b4f8a, #2a8fd0);
+  color: #fff;
+  font-size: 22px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pf-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--his-text);
+}
+
+.pf-chip {
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: #eef5fd;
+  border: 1px solid #cfe3f5;
+  color: #0b4f8a;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.pf-sub {
+  margin-top: 5px;
+  color: var(--his-muted);
+  font-size: 12.5px;
+}
+
+.pf-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  margin-top: 14px;
+  border: 1px solid var(--his-line);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--his-line);
+}
+
+.pf-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  background: #fff;
+}
+
+.pf-cell span {
+  color: var(--his-muted);
+  flex-shrink: 0;
+}
+
+.pf-cell b {
+  font-weight: 500;
+  color: var(--his-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .h-clock {
   display: flex;
   align-items: center;

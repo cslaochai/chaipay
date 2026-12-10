@@ -3,6 +3,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import notifyApi from '@/api/notify'
+import DetailDialog from '@/components/DetailDialog.vue'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
 import { statusText, statusType, time } from '@/lib/format'
@@ -24,6 +25,59 @@ const idemPager = usePager(idemList)
 const { page: taskPage, size: taskSize, total: taskTotal, rows: taskRows } = taskPager
 const { page: eventPage, size: eventSize, total: eventTotal, rows: eventRows } = eventPager
 const { page: idemPage, size: idemSize, total: idemTotal, rows: idemRows } = idemPager
+
+const detail = reactive({ open: false, title: '详情', subject: '', subtitle: '', status: null, fields: [] })
+
+function showTask(row) {
+  detail.title = '通知任务详情'
+  detail.subject = row.tradeNo
+  detail.subtitle = `任务 #${row.id}`
+  detail.status = { text: statusText(row.state), type: statusType(row.state) }
+  detail.fields = [
+    { label: '任务ID', value: row.id, mono: true },
+    { label: '网关交易号', value: row.tradeNo, mono: true },
+    { label: '状态', value: statusText(row.state) },
+    { label: '已尝试', value: `${row.attempt} 次` },
+    { label: '下次重试', value: time(row.nextRetryAt) },
+    { label: '最后响应', value: row.lastResponse },
+    { label: '创建时间', value: time(row.createdAt) }
+  ]
+  detail.open = true
+}
+
+function showEvent(row) {
+  detail.title = '事件投递详情'
+  detail.subject = row.eventId
+  detail.subtitle = row.eventType
+  detail.status = { text: statusText(row.status), type: statusType(row.status) }
+  detail.fields = [
+    { label: '事件ID', value: row.eventId, mono: true },
+    { label: '事件类型', value: row.eventType },
+    { label: '关联单号', value: row.refNo, mono: true },
+    { label: '状态', value: statusText(row.status) },
+    { label: '重试次数', value: row.retryCount },
+    { label: '投递时间', value: time(row.sentAt) },
+    { label: '创建时间', value: time(row.createdAt) }
+  ]
+  detail.open = true
+}
+
+function showIdem(row) {
+  detail.title = '幂等记录详情'
+  detail.subject = row.idemKey
+  detail.subtitle = row.merchantNo
+  detail.status = { text: statusText(row.status), type: statusType(row.status) }
+  detail.fields = [
+    { label: '商户号', value: row.merchantNo },
+    { label: '幂等键', value: row.idemKey, mono: true },
+    { label: '状态', value: statusText(row.status) },
+    { label: '请求指纹', value: row.requestHash, mono: true },
+    { label: '业务单号', value: row.responseRef },
+    { label: '创建时间', value: time(row.createdAt) },
+    { label: '有效期至', value: time(row.expiresAt) }
+  ]
+  detail.open = true
+}
 
 async function loadTasks() {
   loading.value = true
@@ -155,9 +209,10 @@ onMounted(load)
             <el-table-column label="创建时间" width="160">
               <template #default="{ row }"><span class="muted">{{ time(row.createdAt) }}</span></template>
             </el-table-column>
-            <el-table-column fixed="right" label="操作" width="90">
+            <el-table-column fixed="right" label="操作" width="120">
               <template #default="{ row }">
-                <el-button link type="primary" size="small" @click="retryTask(row)">重发</el-button>
+                <el-button link type="primary" size="small" @click="showTask(row)">详情</el-button>
+                <el-button v-perm="'notify:retry'" link type="primary" size="small" @click="retryTask(row)">重发</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -197,9 +252,10 @@ onMounted(load)
             <el-table-column label="创建时间" width="160">
               <template #default="{ row }"><span class="muted">{{ time(row.createdAt) }}</span></template>
             </el-table-column>
-            <el-table-column fixed="right" label="操作" width="90">
+            <el-table-column fixed="right" label="操作" width="120">
               <template #default="{ row }">
-                <el-button link type="primary" size="small" @click="retryEvent(row)">重发</el-button>
+                <el-button link type="primary" size="small" @click="showEvent(row)">详情</el-button>
+                <el-button v-perm="'notify:retry'" link type="primary" size="small" @click="retryEvent(row)">重发</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -239,6 +295,11 @@ onMounted(load)
             <el-table-column label="有效期至" width="160">
               <template #default="{ row }"><span class="muted">{{ time(row.expiresAt) }}</span></template>
             </el-table-column>
+            <el-table-column fixed="right" label="操作" width="80">
+              <template #default="{ row }">
+                <el-button link type="primary" size="small" @click="showIdem(row)">详情</el-button>
+              </template>
+            </el-table-column>
           </el-table>
           <div class="list-footer">
             <el-pagination
@@ -253,5 +314,15 @@ onMounted(load)
         </el-tab-pane>
       </el-tabs>
     </el-card>
+
+    <DetailDialog
+      v-model="detail.open"
+      :title="detail.title"
+      :subject="detail.subject"
+      :subtitle="detail.subtitle"
+      :status="detail.status"
+      :fields="detail.fields"
+      width="620px"
+    />
   </div>
 </template>

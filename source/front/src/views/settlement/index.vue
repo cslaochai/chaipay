@@ -3,6 +3,7 @@ import { ref, reactive, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '@/api'
+import DetailDialog from '@/components/DetailDialog.vue'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
 import { amount, money, statusText, statusType, time } from '@/lib/format'
@@ -18,9 +19,50 @@ const batches = ref([])
 const payables = ref([])
 const statements = ref([])
 const payouts = ref([])
+const payoutOrders = ref([])
+const scheduleRows = ref([])
 const stmtMerchant = ref('')
 
 const drawer = reactive({ open: false, loading: false, batch: null, items: [] })
+const orderDrawer = reactive({ open: false, loading: false, order: null, items: [] })
+
+const scheduleDialog = reactive({
+  open: false,
+  submitting: false,
+  form: { scheduleNo: '', scope: 'GLOBAL', scopeRef: '', cycleType: 'T0', cutoffTime: '23:59:59', minAmount: 0, currency: '*', holidayRule: 'NEXT' }
+})
+
+const detail = reactive({ open: false, title: '详情', subject: '', subtitle: '', status: null, fields: [] })
+
+function showPayable(row) {
+  detail.title = '待打款详情'
+  detail.subject = row.merchantName || row.merchantNo
+  detail.subtitle = `${row.merchantNo} · ${row.currency}`
+  detail.status = null
+  detail.fields = [
+    { label: '商户号', value: row.merchantNo },
+    { label: '商户名称', value: row.merchantName },
+    { label: '币种', value: row.currency },
+    { label: '可结算金额', value: money(row.payableMinor, row.currency), mono: true, strong: true },
+    { label: '结算账户', value: row.accountNo }
+  ]
+  detail.open = true
+}
+
+function showPayout(row) {
+  detail.title = '打款详情'
+  detail.subject = row.payoutNo
+  detail.subtitle = `${row.merchantNo} · ${row.currency}`
+  detail.status = { text: '已打款', type: 'success' }
+  detail.fields = [
+    { label: '打款单号', value: row.payoutNo, mono: true },
+    { label: '商户号', value: row.merchantNo },
+    { label: '币种', value: row.currency },
+    { label: '打款金额', value: money(row.amountMinor, row.currency), mono: true, strong: true },
+    { label: '打款时间', value: time(row.createdAt) }
+  ]
+  detail.open = true
+}
 
 const statementView = computed(() => {
   const kw = stmtMerchant.value.trim()
@@ -59,10 +101,19 @@ async function loadPayouts() {
   payoutPage.value = 1
 }
 
+async function loadPayoutOrders() {
+  payoutOrders.value = await api.payoutOrders()
+}
+
+async function loadSchedules() {
+  scheduleRows.value = await api.settlementSchedules()
+}
+
 async function load() {
   loading.value = true
   try {
-    await Promise.all([loadBatches(), loadPayables(), loadStatements(), loadPayouts()])
+    await Promise.all([loadBatches(), loadPayables(), loadStatements(), loadPayouts(),
+      loadPayoutOrders(), loadSchedules()])
   } finally {
     loading.value = false
   }
@@ -93,13 +144,126 @@ async function openBatch(batch) {
 
 async function doPayout(row) {
   await ElMessageBox.confirm(
-    `确认向「${row.merchantName || row.merchantNo}」打款 ${money(row.payableMinor, row.currency)}？`,
-    '商户出款',
-    { type: 'warning', confirmButtonText: '确认打款' }
+    `确认为「${row.merchantName || row.merchantNo}」生成出款单？金额 ${money(row.payableMinor, row.currency)}，生成后需提交银行才真正出款。`,
+    '生成出款单',
+    { type: 'warning', confirmButtonText: '生成出款单' }
   )
-  const result = await api.payout(row.merchantNo, row.currency)
-  ElMessage.success(`打款完成 ${result.payoutNo}，金额 ${money(result.amountMinor, result.currency)}`)
+  const order = await api.createPayoutOrder(row.merchantNo, row.currency)
+  ElMessage.success(`出款单 ${order.payoutNo} 已生成，净额 ${money(order.netMinor, order.currency)}，待提交银行`)
+  tab.value = 'payout-orders'
   await load()
+  await openOrder(order)
+}
+
+async function openOrder(order) {
+  orderDrawer.open = true
+  orderDrawer.order = order
+  orderDrawer.items = []
+  orderDrawer.loading = true
+  try {
+    orderDrawer.items = await api.payoutOrderItems(order.payoutNo)
+  } finally {
+    orderDrawer.loading = false
+  }
+}
+
+async function submitOrder(row) {
+  await ElMessageBox.confirm(
+    `提交银行后，平台备付金立即减少 ${money(row.netMinor, row.currency)}，确认提交？`,
+    '提交银行',
+    { type: 'warning', confirmButtonText: '提交' }
+  )
+  await api.submitPayoutOrder(row.payoutNo)
+  ElMessage.success('已提交银行，等待回执')
+  await load()
+}
+
+async function completeOrder(row) {
+  await api.completePayoutOrder(row.payoutNo)
+  ElMessage.success('已登记到账回执')
+  await load()
+}
+
+async function failOrder(row) {
+  const { value } = await ElMessageBox.prompt('填写失败原因（银行退票码或说明）', '出款失败', {
+    confirmButtonText: '确认失败',
+    inputPlaceholder: '如 R01 账户不存在'
+  })
+  await api.failPayoutOrder(row.payoutNo, value || '')
+  ElMessage.success('已置为失败，金额退回商户待结算')
+  await load()
+}
+
+async function returnOrder(row) {
+  const { value } = await ElMessageBox.prompt('填写退票原因', '银行退票', {
+    confirmButtonText: '确认退票',
+    inputPlaceholder: '如 R03 账号与户名不符'
+  })
+  await api.returnPayoutOrder(row.payoutNo, value || '')
+  ElMessage.success('已登记退票，金额退回商户待结算')
+  await load()
+}
+
+async function exportOrder(row) {
+  const token = localStorage.getItem('chaipay.token') || ''
+  const resp = await fetch(api.payoutFileUrl(row.payoutNo), {
+    headers: token ? { Authorization: `Bearer ${token}` } : {}
+  })
+  if (!resp.ok) {
+    ElMessage.error('结算文件下载失败')
+    return
+  }
+  const blob = await resp.blob()
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `${row.payoutNo}.csv`
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+function openSchedule(row) {
+  scheduleDialog.form = row
+    ? {
+        scheduleNo: row.scheduleNo,
+        scope: row.scope,
+        scopeRef: row.scopeRef || '',
+        cycleType: row.cycleType,
+        cutoffTime: row.cutoffTime,
+        minAmount: (row.minAmountMinor || 0) / 100,
+        currency: row.currency,
+        holidayRule: row.holidayRule
+      }
+    : { scheduleNo: '', scope: 'GLOBAL', scopeRef: '', cycleType: 'T0', cutoffTime: '23:59:59', minAmount: 0, currency: '*', holidayRule: 'NEXT' }
+  scheduleDialog.open = true
+}
+
+async function submitSchedule() {
+  scheduleDialog.submitting = true
+  try {
+    const f = scheduleDialog.form
+    await api.saveSettlementSchedule({
+      scheduleNo: f.scheduleNo || undefined,
+      scope: f.scope,
+      scopeRef: f.scopeRef || undefined,
+      cycleType: f.cycleType,
+      cutoffTime: f.cutoffTime,
+      minAmountMinor: Math.round(Number(f.minAmount || 0) * 100),
+      currency: f.currency || '*',
+      holidayRule: f.holidayRule
+    })
+    scheduleDialog.open = false
+    ElMessage.success('结算政策已保存，下一次跑批生效')
+    await loadSchedules()
+  } finally {
+    scheduleDialog.submitting = false
+  }
+}
+
+async function toggleSchedule(row) {
+  await api.toggleSettlementSchedule(row.scheduleNo)
+  ElMessage.success(row.status === 'ENABLED' ? '政策已停用' : '政策已启用')
+  await loadSchedules()
 }
 
 function goMerchant(merchantNo) {
@@ -115,6 +279,8 @@ async function onTabChange() {
   if (tab.value === 'payables') await loadPayables()
   else if (tab.value === 'statements') await loadStatements()
   else if (tab.value === 'payouts') await loadPayouts()
+  else if (tab.value === 'payout-orders') await loadPayoutOrders()
+  else if (tab.value === 'schedules') await loadSchedules()
 }
 
 onMounted(async () => {
@@ -136,14 +302,14 @@ onMounted(async () => {
       </div>
       <div class="toolbar">
         <el-button :loading="loading" @click="load">刷新</el-button>
-        <el-button type="primary" :loading="running" @click="run">跑一次清算</el-button>
+        <el-button v-perm="'settlement:run'" type="primary" :loading="running" @click="run">跑一次清算</el-button>
       </div>
     </div>
 
     <el-card class="table-card tabs-card" shadow="never">
       <el-tabs v-model="tab" @tab-change="onTabChange">
         <el-tab-pane :label="`清算批次（${batchTotal}）`" name="batches">
-          <el-table v-loading="loading" :data="batchRows" size="small" stripe @row-click="openBatch">
+          <el-table v-loading="loading" :data="batchRows" size="small" stripe>
             <el-table-column class-name="font-mono" prop="batchNo" label="批次号" min-width="230" />
             <el-table-column prop="channelName" label="渠道" min-width="150" />
             <el-table-column prop="settleDate" label="结算日" width="110" />
@@ -167,6 +333,11 @@ onMounted(async () => {
             </el-table-column>
             <el-table-column label="生成时间" width="160">
               <template #default="{ row }"><span class="muted">{{ time(row.createdAt) }}</span></template>
+            </el-table-column>
+            <el-table-column fixed="right" label="操作" width="80">
+              <template #default="{ row }">
+                <el-button link type="primary" size="small" @click="openBatch(row)">详情</el-button>
+              </template>
             </el-table-column>
           </el-table>
           <div class="list-footer">
@@ -196,9 +367,10 @@ onMounted(async () => {
             <el-table-column label="账户" min-width="230">
               <template #default="{ row }"><span class="muted">{{ row.accountNo }}</span></template>
             </el-table-column>
-            <el-table-column fixed="right" label="操作" width="110">
+            <el-table-column fixed="right" label="操作" width="150">
               <template #default="{ row }">
-                <el-button type="primary" link size="small" @click="doPayout(row)">打款</el-button>
+                <el-button link type="primary" size="small" @click="showPayable(row)">详情</el-button>
+                <el-button v-perm="'settlement:payout'" type="primary" link size="small" @click="doPayout(row)">打款</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -238,9 +410,9 @@ onMounted(async () => {
               <template #default="{ row }"><span class="num strong">{{ amount(row.netMinor, row.currency) }}</span></template>
             </el-table-column>
             <el-table-column align="center" prop="itemCount" label="笔数" width="80" />
-            <el-table-column label="操作" width="90">
+            <el-table-column fixed="right" label="操作" width="80">
               <template #default="{ row }">
-                <el-button link type="primary" size="small" @click="openBatchByNo(row.batchNo)">明细</el-button>
+                <el-button link type="primary" size="small" @click="openBatchByNo(row.batchNo)">详情</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -254,6 +426,107 @@ onMounted(async () => {
               layout="total, sizes, prev, pager, next, jumper"
             />
           </div>
+        </el-tab-pane>
+
+        <el-tab-pane :label="`出款单（${payoutOrders.length}）`" name="payout-orders">
+          <el-table v-loading="loading" :data="payoutOrders" size="small" stripe>
+            <el-table-column class-name="font-mono" prop="payoutNo" label="出款单号" min-width="190" />
+            <el-table-column label="商户" min-width="160">
+              <template #default="{ row }">
+                <el-button link type="primary" @click="goMerchant(row.merchantNo)">{{ row.merchantNo }}</el-button>
+              </template>
+            </el-table-column>
+            <el-table-column label="结算周期" width="200">
+              <template #default="{ row }"><span class="muted">{{ row.periodStart }} ~ {{ row.periodEnd }}</span></template>
+            </el-table-column>
+            <el-table-column label="净额" width="150" align="right">
+              <template #default="{ row }"><span class="num strong">{{ money(row.netMinor, row.currency) }}</span></template>
+            </el-table-column>
+            <el-table-column label="笔数" width="70" align="center" prop="itemCount" />
+            <el-table-column label="状态" width="100">
+              <template #default="{ row }">
+                <el-tag :type="statusType(row.status)" effect="plain" size="small">{{ statusText(row.status) }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="银行回执" width="180">
+              <template #default="{ row }"><span class="mono muted">{{ row.bankReceiptNo || '-' }}</span></template>
+            </el-table-column>
+            <el-table-column fixed="right" label="操作" width="260">
+              <template #default="{ row }">
+                <el-button link type="primary" size="small" @click="openOrder(row)">明细</el-button>
+                <el-button
+                  v-if="row.status === 'CALCULATED'"
+                  v-perm="'settlement:payout'"
+                  link
+                  type="primary"
+                  size="small"
+                  @click="submitOrder(row)"
+                >提交银行</el-button>
+                <el-button
+                  v-if="row.status === 'SUBMITTED'"
+                  v-perm="'settlement:payout'"
+                  link
+                  type="success"
+                  size="small"
+                  @click="completeOrder(row)"
+                >确认到账</el-button>
+                <el-button
+                  v-if="row.status === 'SUBMITTED'"
+                  v-perm="'settlement:payout'"
+                  link
+                  type="danger"
+                  size="small"
+                  @click="failOrder(row)"
+                >失败</el-button>
+                <el-button
+                  v-if="row.status === 'SUBMITTED' || row.status === 'SUCCESS'"
+                  v-perm="'settlement:payout'"
+                  link
+                  type="warning"
+                  size="small"
+                  @click="returnOrder(row)"
+                >退票</el-button>
+                <el-button link size="small" @click="exportOrder(row)">结算文件</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
+
+        <el-tab-pane :label="`结算政策（${scheduleRows.length}）`" name="schedules">
+          <div class="pane-toolbar">
+            <span class="hint">T+N 决定哪些流水今天可结；起打金额不足则顺延；停用后按 T+0 兜底</span>
+            <el-button v-perm="'settlement:run'" size="small" type="primary" @click="openSchedule(null)">新增政策</el-button>
+          </div>
+          <el-table v-loading="loading" :data="scheduleRows" size="small" stripe>
+            <el-table-column label="范围" width="150">
+              <template #default="{ row }">{{ row.scope }}<span v-if="row.scopeRef" class="muted"> · {{ row.scopeRef }}</span></template>
+            </el-table-column>
+            <el-table-column prop="cycleType" label="周期" width="100" />
+            <el-table-column prop="cutoffTime" label="日切时点" width="120" />
+            <el-table-column label="起打金额" width="140" align="right">
+              <template #default="{ row }">{{ money(row.minAmountMinor, row.currency === '*' ? 'CNY' : row.currency) }}</template>
+            </el-table-column>
+            <el-table-column prop="currency" label="币种" width="80" />
+            <el-table-column prop="holidayRule" label="节假日" width="100" />
+            <el-table-column label="状态" width="100">
+              <template #default="{ row }">
+                <el-tag :type="row.status === 'ENABLED' ? 'success' : 'info'" effect="plain" size="small">
+                  {{ row.status === 'ENABLED' ? '生效中' : '已停用' }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="生效时间" width="170">
+              <template #default="{ row }"><span class="muted">{{ time(row.effectiveFrom) }}</span></template>
+            </el-table-column>
+            <el-table-column fixed="right" label="操作" width="160">
+              <template #default="{ row }">
+                <el-button v-perm="'settlement:run'" link type="primary" size="small" @click="openSchedule(row)">编辑</el-button>
+                <el-button v-perm="'settlement:run'" link type="danger" size="small" @click="toggleSchedule(row)">
+                  {{ row.status === 'ENABLED' ? '停用' : '启用' }}
+                </el-button>
+              </template>
+            </el-table-column>
+          </el-table>
         </el-tab-pane>
 
         <el-tab-pane :label="`打款记录（${payoutTotal}）`" name="payouts">
@@ -270,6 +543,11 @@ onMounted(async () => {
             </el-table-column>
             <el-table-column label="打款时间" width="160">
               <template #default="{ row }"><span class="muted">{{ time(row.createdAt) }}</span></template>
+            </el-table-column>
+            <el-table-column fixed="right" label="操作" width="80">
+              <template #default="{ row }">
+                <el-button link type="primary" size="small" @click="showPayout(row)">详情</el-button>
+              </template>
             </el-table-column>
           </el-table>
           <div class="list-footer">
@@ -333,12 +611,125 @@ onMounted(async () => {
         </el-table>
       </div>
     </el-dialog>
+
+    <el-dialog v-model="orderDrawer.open" title="出款单明细" width="900px" top="8vh" destroy-on-close>
+      <div v-if="orderDrawer.order" class="drawer-body">
+        <div class="drawer-head">
+          <div>
+            <div class="drawer-title">{{ orderDrawer.order.payoutNo }}</div>
+            <div class="muted">
+              {{ orderDrawer.order.merchantNo }} · {{ orderDrawer.order.currency }} ·
+              {{ orderDrawer.order.periodStart }} ~ {{ orderDrawer.order.periodEnd }}
+            </div>
+          </div>
+          <el-tag :type="statusType(orderDrawer.order.status)" effect="dark">
+            {{ statusText(orderDrawer.order.status) }}
+          </el-tag>
+        </div>
+
+        <div class="summary">
+          <div>
+            <div class="lbl">交易总额</div>
+            <div class="val">{{ amount(orderDrawer.order.grossMinor, orderDrawer.order.currency) }}</div>
+          </div>
+          <div>
+            <div class="lbl">渠道费</div>
+            <div class="val">{{ amount(-orderDrawer.order.feeMinor, orderDrawer.order.currency) }}</div>
+          </div>
+          <div>
+            <div class="lbl">调账</div>
+            <div class="val">{{ amount(orderDrawer.order.adjustMinor, orderDrawer.order.currency) }}</div>
+          </div>
+          <div>
+            <div class="lbl">出款净额</div>
+            <div class="val accent">{{ amount(orderDrawer.order.netMinor, orderDrawer.order.currency) }}</div>
+          </div>
+        </div>
+
+        <div v-if="orderDrawer.order.failReason" class="fail-box">
+          失败原因：{{ orderDrawer.order.failReason }}
+        </div>
+
+        <el-skeleton v-if="orderDrawer.loading" :rows="5" animated />
+        <el-table v-else :data="orderDrawer.items" size="small" max-height="360">
+          <el-table-column prop="sourceType" label="类型" width="110" />
+          <el-table-column class-name="font-mono" prop="sourceNo" label="来源单号" min-width="210" />
+          <el-table-column prop="bizDate" label="业务日期" width="110" />
+          <el-table-column label="金额" width="140" align="right">
+            <template #default="{ row }">
+              <span class="num" :class="{ muted: row.amountMinor < 0 }">
+                {{ amount(row.amountMinor, row.currency) }}
+              </span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="currency" label="币种" width="80" />
+        </el-table>
+      </div>
+    </el-dialog>
+
+    <el-dialog v-model="scheduleDialog.open" title="结算政策" width="480px" append-to-body>
+      <el-form :model="scheduleDialog.form" label-width="96px">
+        <el-form-item label="作用范围">
+          <el-select v-model="scheduleDialog.form.scope" style="width: 100%">
+            <el-option label="全局 GLOBAL" value="GLOBAL" />
+            <el-option label="按商户" value="MERCHANT" />
+            <el-option label="按通道" value="CHANNEL" />
+            <el-option label="按币种" value="CURRENCY" />
+          </el-select>
+        </el-form-item>
+        <el-form-item v-if="scheduleDialog.form.scope !== 'GLOBAL'" label="范围取值">
+          <el-input v-model="scheduleDialog.form.scopeRef" placeholder="商户号 / 通道码 / 币种" />
+        </el-form-item>
+        <el-form-item label="结算周期">
+          <el-select v-model="scheduleDialog.form.cycleType" style="width: 100%">
+            <el-option label="T+0 实时" value="T0" />
+            <el-option label="T+1" value="T1" />
+            <el-option label="T+3" value="T3" />
+            <el-option label="周结 WEEKLY" value="WEEKLY" />
+            <el-option label="月结 MONTHLY" value="MONTHLY" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="日切时点">
+          <el-input v-model="scheduleDialog.form.cutoffTime" placeholder="23:59:59" />
+        </el-form-item>
+        <el-form-item label="起打金额">
+          <el-input v-model="scheduleDialog.form.minAmount" type="number" placeholder="不足则顺延，0 表示不限">
+            <template #append>{{ scheduleDialog.form.currency === '*' ? 'CNY' : scheduleDialog.form.currency }}</template>
+          </el-input>
+        </el-form-item>
+        <el-form-item label="适用币种">
+          <el-input v-model="scheduleDialog.form.currency" placeholder="* 表示全部" />
+        </el-form-item>
+        <el-form-item label="节假日">
+          <el-select v-model="scheduleDialog.form.holidayRule" style="width: 100%">
+            <el-option label="顺延到下一工作日" value="NEXT" />
+            <el-option label="提前到最近工作日" value="WORKDAY" />
+            <el-option label="不顺延" value="NONE" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="scheduleDialog.open = false">取消</el-button>
+        <el-button type="primary" :loading="scheduleDialog.submitting" @click="submitSchedule">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <DetailDialog
+      v-model="detail.open"
+      :title="detail.title"
+      :subject="detail.subject"
+      :subtitle="detail.subtitle"
+      :status="detail.status"
+      :fields="detail.fields"
+      width="560px"
+    />
   </div>
 </template>
 
 <style scoped>
+/* 弹窗正文留白由全局 .el-dialog__body 统一给，这里只补底部收边 */
 .drawer-body {
-  padding: 4px 24px 32px;
+  padding: 0 0 12px;
 }
 
 .drawer-head {
@@ -382,5 +773,20 @@ onMounted(async () => {
 
 .strong {
   font-weight: 700;
+}
+
+/* 出款单 4 列汇总：金额、费用、调账、净额要在一行里对齐比较 */
+.summary:has(> div:nth-child(4)) {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.fail-box {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid #f5c2c7;
+  border-radius: 6px;
+  background: #fff6f6;
+  color: #b42318;
+  font-size: 13px;
 }
 </style>

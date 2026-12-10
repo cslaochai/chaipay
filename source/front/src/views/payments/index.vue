@@ -4,7 +4,11 @@ import { useRoute, useRouter } from 'vue-router'
 import api from '@/api'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
-import { amount, money, decimals, statusText, statusType, time, channelName, currencyText, accountName, accountHint, bizTypeText, reasonText, orderText, intentTail, refText } from '@/lib/format'
+import { amount, decimals, statusText, statusType, time, channelName, currencyText, currencyFull, accountName, accountHint, bizTypeText, reasonText, orderText, intentTail, refText } from '@/lib/format'
+
+/** 结算币种：与商户库、汇率源支持的币种一致，避免选了算不出汇率 */
+const SETTLE_CURRENCIES = ['USD', 'CNY', 'EUR', 'GBP', 'HKD', 'SGD', 'JPY', 'KRW', 'THB', 'MYR', 'IDR', 'PHP',
+  'VND', 'AED', 'AUD', 'CAD', 'BRL', 'INR', 'MXN', 'ZAR', 'TRY', 'SEK', 'PLN', 'DKK', 'NOK', 'CHF', 'SAR', 'TWD']
 
 const route = useRoute()
 const router = useRouter()
@@ -68,28 +72,6 @@ async function openDetail(row) {
     drawer.entries = await api.entries({ refNo: row.intentNo })
   } finally {
     drawer.loading = false
-  }
-}
-
-const refundForm = reactive({ amount: 0, reason: '', working: false })
-
-function prepareRefund() {
-  const d = drawer.detail?.intent
-  if (!d) return
-  refundForm.amount = Number(amount(d.amountMinor - d.refundedAmountMinor, d.currency).replace(/,/g, ''))
-  refundForm.reason = ''
-}
-
-async function doRefund() {
-  const it = drawer.detail.intent
-  refundForm.working = true
-  try {
-    const minor = Math.round(Number(refundForm.amount) * Math.pow(10, decimals(it.currency)))
-    await api.refund(it.intentNo, { amountMinor: minor, reason: refundForm.reason || 'operator refund' })
-    await openDetail({ intentNo: it.intentNo })
-    await load()
-  } finally {
-    refundForm.working = false
   }
 }
 
@@ -178,6 +160,12 @@ function goRecon() {
   router.push({ path: '/recon', query: { intentNo: it.intentNo } })
 }
 
+function goRefunds() {
+  const it = drawer.detail?.intent
+  if (!it) return
+  router.push({ path: '/refunds', query: { merchantNo: it.merchantNo, intentNo: it.intentNo } })
+}
+
 function goDisputes() {
   const it = drawer.detail?.intent
   if (!it) return
@@ -193,7 +181,7 @@ function goDisputes() {
       </div>
       <div class="toolbar">
         <el-button @click="load">刷新</el-button>
-        <el-button type="primary" @click="openCreate">新建支付</el-button>
+        <el-button v-perm="'payment:operate'" type="primary" @click="openCreate">新建支付</el-button>
       </div>
     </div>
 
@@ -201,7 +189,7 @@ function goDisputes() {
       <div class="query-row">
         <el-form :inline="true" @submit.prevent>
           <el-form-item label="商户">
-            <el-select v-model="filter.merchantNo" clearable placeholder="全部商户" style="width: 210px" @change="search">
+            <el-select v-model="filter.merchantNo" filterable clearable placeholder="全部商户" style="width: 210px" @change="search">
               <el-option v-for="m in merchants" :key="m.merchantNo" :label="`${m.name} (${m.merchantNo})`" :value="m.merchantNo" />
             </el-select>
           </el-form-item>
@@ -223,7 +211,7 @@ function goDisputes() {
         <h3>交易流水</h3>
         <span class="hint">共 {{ total }} 笔</span>
       </div>
-      <el-table v-loading="loading" :data="rows" size="small" stripe @row-click="openDetail">
+      <el-table v-loading="loading" :data="rows" size="small" stripe>
         <el-table-column label="交易单号" min-width="240">
           <template #default="{ row }">
             <div class="no">{{ orderText(row.orderNo) }}</div>
@@ -263,6 +251,11 @@ function goDisputes() {
         <el-table-column label="创建时间" width="160">
           <template #default="{ row }"><span class="muted">{{ time(row.createdAt) }}</span></template>
         </el-table-column>
+        <el-table-column fixed="right" label="操作" width="80">
+          <template #default="{ row }">
+            <el-button link type="primary" size="small" @click="openDetail(row)">详情</el-button>
+          </template>
+        </el-table-column>
       </el-table>
       <div class="list-footer">
         <el-pagination
@@ -282,7 +275,10 @@ function goDisputes() {
         <div class="drawer-head">
           <div>
             <div class="drawer-title">订单 {{ orderText(drawer.detail.intent.orderNo) }}</div>
-            <div class="muted">{{ drawer.detail.intent.merchantName }} · 平台单号 {{ intentTail(drawer.detail.intent.intentNo) }}</div>
+            <div class="drawer-sub">
+              <el-button link type="primary" size="small" @click="goMerchant">{{ drawer.detail.intent.merchantName }}</el-button>
+              <span class="muted">· 平台单号 {{ intentTail(drawer.detail.intent.intentNo) }}</span>
+            </div>
           </div>
           <el-tag :type="statusType(drawer.detail.intent.status)" effect="dark">
             {{ statusText(drawer.detail.intent.status) }}
@@ -301,7 +297,10 @@ function goDisputes() {
               {{ amount(drawer.detail.intent.settleAmountMinor - drawer.detail.intent.feeMinor, drawer.detail.intent.settleCurrency) }}<span class="unit">{{ currencyText(drawer.detail.intent.settleCurrency) }}</span>
             </dd>
             <dt>风控</dt><dd>{{ statusText(drawer.detail.intent.riskDecision) }} · {{ drawer.detail.intent.riskReason || '无拦截' }}</dd>
-            <dt>已退款</dt><dd class="num">{{ amount(drawer.detail.intent.refundedAmountMinor, drawer.detail.intent.currency) }}<span class="unit">{{ currencyText(drawer.detail.intent.currency) }}</span></dd>
+            <template v-if="drawer.detail.intent.refundedAmountMinor > 0">
+              <dt>退款金额</dt>
+              <dd class="num">{{ amount(drawer.detail.intent.refundedAmountMinor, drawer.detail.intent.currency) }}<span class="unit">{{ currencyText(drawer.detail.intent.currency) }}</span></dd>
+            </template>
           </div>
         </div>
 
@@ -353,30 +352,27 @@ function goDisputes() {
         <div class="panel flat" style="margin-top: 12px">
           <div class="panel-title"><h3>关联单据</h3></div>
           <div class="toolbar">
-            <el-button size="small" @click="goMerchant">商户资料</el-button>
             <el-button size="small" :disabled="!settledBatchNo" @click="goBatch">
               清算批次{{ settledBatchNo ? ' ' + settledBatchNo : '' }}
             </el-button>
             <el-button size="small" @click="goRecon">对账记录</el-button>
             <el-button size="small" @click="goDisputes">拒付与争议</el-button>
+            <el-button size="small" @click="goRefunds">退款记录</el-button>
           </div>
         </div>
 
         <div class="panel flat" style="margin-top: 12px">
           <div class="panel-title"><h3>操作</h3></div>
           <div class="toolbar">
-            <el-button v-if="drawer.detail.intent.status === 'AUTHORIZED'" type="primary" size="small" @click="act('capture')">确认收款</el-button>
+            <el-button v-if="drawer.detail.intent.status === 'AUTHORIZED'" v-perm="'payment:operate'" type="primary" size="small" @click="act('capture')">确认收款</el-button>
             <el-button v-if="drawer.detail.intent.status === 'CREATED' || drawer.detail.intent.status === 'AUTHORIZING'"
-              size="small" @click="act('cancel')">撤销</el-button>
-            <el-button v-if="drawer.detail.intent.status === 'FAILED'" size="small" @click="act('retry')">换通道重试</el-button>
-            <el-button v-if="drawer.detail.intent.status === 'AUTHORIZING'" type="warning" size="small" @click="act('resolve')">
+              v-perm="'payment:operate'" size="small" @click="act('cancel')">撤销</el-button>
+            <el-button v-if="drawer.detail.intent.status === 'AUTHORIZING'" v-perm="'payment:operate'" type="warning" size="small" @click="act('resolve')">
               查证未知结果
             </el-button>
             <el-divider direction="vertical" />
-            <el-input-number v-model="refundForm.amount" :min="0.01" :step="0.01" size="small" style="width: 130px" />
-            <el-input v-model="refundForm.reason" size="small" placeholder="退款原因" style="width: 180px" />
-            <el-button size="small" :loading="refundForm.working" @click="prepareRefund">带出可退金额</el-button>
-            <el-button type="danger" size="small" :loading="refundForm.working" @click="doRefund">退款</el-button>
+            <span class="hint">退款属于交易售后动作，在「退款管理」按交易单号发起</span>
+            <el-button size="small" @click="goRefunds">去退款管理</el-button>
           </div>
         </div>
       </div>
@@ -385,7 +381,7 @@ function goDisputes() {
     <el-dialog v-model="createDialog.open" title="新建支付" width="560px">
       <el-form label-width="110px">
         <el-form-item label="商户">
-          <el-select v-model="form.merchantNo" style="width: 100%">
+          <el-select v-model="form.merchantNo" filterable style="width: 100%">
             <el-option v-for="m in merchants" :key="m.merchantNo" :label="`${m.name} (${m.merchantNo})`" :value="m.merchantNo" />
           </el-select>
         </el-form-item>
@@ -397,8 +393,8 @@ function goDisputes() {
               <el-option v-for="c in ['USD', 'EUR', 'GBP', 'HKD', 'SGD', 'CNY', 'THB', 'JPY', 'IDR', 'MYR']" :key="c" :label="c" :value="c" />
             </el-select>
             <span class="muted">结算币种</span>
-            <el-select v-model="form.settleCurrency" style="width: 100px">
-              <el-option v-for="c in ['USD', 'EUR', 'GBP', 'SGD', 'CNY', 'HKD']" :key="c" :label="c" :value="c" />
+            <el-select v-model="form.settleCurrency" filterable style="width: 150px">
+              <el-option v-for="c in SETTLE_CURRENCIES" :key="c" :label="currencyFull(c)" :value="c" />
             </el-select>
           </div>
         </el-form-item>
@@ -428,8 +424,9 @@ function goDisputes() {
 </template>
 
 <style scoped>
+/* 弹窗正文留白由全局 .el-dialog__body 统一给，这里只补底部收边 */
 .drawer-body {
-  padding: 4px 24px 32px;
+  padding: 0 0 12px;
 }
 
 .drawer-head {
@@ -443,6 +440,14 @@ function goDisputes() {
   font-size: 18px;
   font-weight: 700;
   font-family: 'SF Mono', Consolas, monospace;
+}
+
+.drawer-sub {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 2px;
+  font-size: 12px;
 }
 
 .panel.flat {

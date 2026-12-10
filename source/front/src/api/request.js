@@ -22,14 +22,43 @@ function notifyError(message) {
   if (text === lastErrorMessage && now - lastErrorAt < ERROR_DEDUP_MS) return
   lastErrorMessage = text
   lastErrorAt = now
-  ElMessage.error(text)
+  ElMessage.error({ message: text, duration: 5000 })
 }
+
+function clearSession() {
+  localStorage.removeItem('chaipay.token')
+  localStorage.removeItem('chaipay.user')
+}
+
+function redirectToLogin() {
+  if (window.location.hash.startsWith('#/login')) return
+  const current = window.location.hash.replace(/^#/, '') || '/dashboard'
+  clearSession()
+  window.location.hash = `#/login?redirect=${encodeURIComponent(current)}`
+  // 刷新一次清掉内存里的登录态，避免旧 token 把守卫又弹回业务页
+  window.location.reload()
+}
+
+request.interceptors.request.use((config) => {
+  const token = localStorage.getItem('chaipay.token')
+  if (token) {
+    config.headers = config.headers || {}
+    config.headers.Authorization = `Bearer ${token}`
+  }
+  return config
+})
 
 request.interceptors.response.use(
   (response) => {
     const body = response.data
     if (body && typeof body === 'object' && 'code' in body) {
       if (body.code === 200) return body.data
+      if (body.code === 401) {
+        redirectToLogin()
+        const err = new Error(body.message || '登录已过期')
+        err.code = 401
+        return Promise.reject(err)
+      }
       if (!response.config?.silent) notifyError(body.message)
       const err = new Error(body.message || '请求失败')
       err.code = body.code
@@ -39,9 +68,16 @@ request.interceptors.response.use(
   },
   (error) => {
     if (error.code === 'ERR_CANCELED' || axios.isCancel?.(error)) return Promise.reject(error)
+    const status = error.response?.status
+    if (status === 401) {
+      redirectToLogin()
+      return Promise.reject(error)
+    }
     if (!error.config?.silent) {
       const message = error.response?.data?.message
-      notifyError(message || (error.code === 'ECONNABORTED' ? '请求超时，请稍后重试' : '网络异常，请检查连接'))
+      notifyError(status === 403
+        ? (message || '没有权限执行该操作')
+        : (message || (error.code === 'ECONNABORTED' ? '请求超时，请稍后重试' : '网络异常，请检查连接')))
     }
     return Promise.reject(error)
   }

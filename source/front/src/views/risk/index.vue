@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import riskApi from '@/api/risk'
+import DetailDialog from '@/components/DetailDialog.vue'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
 import { statusText, statusType, time } from '@/lib/format'
@@ -12,6 +13,23 @@ const list = ref([])
 const summary = reactive({ total: 0, stepUp: 0, reject: 0 })
 const filter = reactive({ merchantNo: '', decision: '', limit: 200 })
 const { page, size, total, rows } = usePager(list)
+
+const detail = reactive({ open: false, subject: '', subtitle: '', status: null, fields: [] })
+
+function showDetail(row) {
+  detail.subject = row.intentNo || `风控事件 #${row.id ?? ''}`
+  detail.subtitle = `${row.merchantNo} · ${time(row.createdAt)}`
+  detail.status = { text: statusText(row.decision), type: statusType(row.decision) }
+  detail.fields = [
+    { label: '触发时间', value: time(row.createdAt) },
+    { label: '商户号', value: row.merchantNo },
+    { label: '交易单号', value: row.intentNo, mono: true },
+    { label: '决策', value: statusText(row.decision) },
+    { label: '评分', value: row.score, mono: true },
+    { label: '命中原因', value: row.reason }
+  ]
+  detail.open = true
+}
 
 async function load() {
   loading.value = true
@@ -114,6 +132,11 @@ onMounted(load)
         </el-table-column>
         <el-table-column align="right" prop="score" label="评分" width="80" />
         <el-table-column prop="reason" label="命中原因" min-width="320" show-overflow-tooltip />
+        <el-table-column fixed="right" label="操作" width="80">
+          <template #default="{ row }">
+            <el-button link type="primary" size="small" @click="showDetail(row)">详情</el-button>
+          </template>
+        </el-table-column>
       </el-table>
       <div class="list-footer">
         <el-pagination
@@ -126,6 +149,16 @@ onMounted(load)
         />
       </div>
     </el-card>
+
+    <DetailDialog
+      v-model="detail.open"
+      title="风控事件详情"
+      :subject="detail.subject"
+      :subtitle="detail.subtitle"
+      :status="detail.status"
+      :fields="detail.fields"
+      width="600px"
+    />
   </div>
 </template>
 

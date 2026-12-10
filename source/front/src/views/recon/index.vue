@@ -3,9 +3,10 @@ import { ref, reactive, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import api from '@/api'
+import DetailDialog from '@/components/DetailDialog.vue'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
-import { amount, statusText, statusType, time } from '@/lib/format'
+import { amount, statusText, statusType, time, channelName } from '@/lib/format'
 
 const route = useRoute()
 const records = ref([])
@@ -18,6 +19,45 @@ const intentFilter = ref('')
 
 const { page: excPage, size: excSize, total: excTotal, rows: excRows } = usePager(exceptions)
 const { page: recPage, size: recSize, total: recTotal, rows: recRows } = usePager(records)
+
+const detail = reactive({ open: false, title: '详情', subject: '', subtitle: '', status: null, fields: [] })
+
+function showException(row) {
+  detail.title = '对账差异详情'
+  detail.subject = row.intentNo || row.reconId
+  detail.subtitle = `${channelName(row.channelCode)} · ${row.currency}`
+  detail.status = { text: statusText(row.status), type: statusType(row.status) }
+  detail.fields = [
+    { label: '差异类型', value: statusText(row.status) },
+    { label: '渠道', value: channelName(row.channelCode) },
+    { label: '币种', value: row.currency },
+    { label: '交易单号', value: row.intentNo, mono: true },
+    { label: '内部金额', value: amount(row.internalAmountMinor, row.currency), mono: true },
+    { label: '渠道金额', value: amount(row.channelAmountMinor, row.currency), mono: true },
+    { label: '差额', value: amount(row.diffMinor, row.currency), mono: true, strong: true },
+    { label: '备注', value: row.remark }
+  ]
+  detail.open = true
+}
+
+function showRecord(row) {
+  detail.title = '对账记录详情'
+  detail.subject = row.reconId
+  detail.subtitle = `${row.reconDate} · ${channelName(row.channelCode)}`
+  detail.status = { text: statusText(row.status), type: statusType(row.status) }
+  detail.fields = [
+    { label: '对账ID', value: row.reconId, mono: true },
+    { label: '对账日', value: row.reconDate },
+    { label: '渠道', value: channelName(row.channelCode) },
+    { label: '渠道流水号', value: row.channelRef, mono: true },
+    { label: '内部金额', value: amount(row.internalAmountMinor, row.currency), mono: true },
+    { label: '渠道金额', value: amount(row.channelAmountMinor, row.currency), mono: true },
+    { label: '币种', value: row.currency },
+    { label: '状态', value: statusText(row.status) },
+    { label: '生成时间', value: time(row.createdAt) }
+  ]
+  detail.open = true
+}
 
 async function load() {
   loading.value = true
@@ -88,7 +128,7 @@ onMounted(() => {
         </el-form>
         <div class="query-actions">
           <el-button :loading="loading" @click="load">刷新</el-button>
-          <el-button type="primary" :loading="running" @click="run">跑一次对账</el-button>
+          <el-button v-perm="'recon:run'" type="primary" :loading="running" @click="run">跑一次对账</el-button>
         </div>
       </div>
     </el-card>
@@ -125,9 +165,10 @@ onMounted(() => {
               </template>
             </el-table-column>
             <el-table-column prop="remark" label="备注" min-width="180" show-overflow-tooltip />
-            <el-table-column label="操作" width="100">
+            <el-table-column label="操作" width="140">
               <template #default="{ row }">
-                <el-button link type="primary" size="small" @click="resolve(row)">核实</el-button>
+                <el-button link type="primary" size="small" @click="showException(row)">详情</el-button>
+                <el-button v-perm="'recon:resolve'" link type="primary" size="small" @click="resolve(row)">核实</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -162,6 +203,11 @@ onMounted(() => {
             <el-table-column label="生成时间" width="160">
               <template #default="{ row }"><span class="muted">{{ time(row.createdAt) }}</span></template>
             </el-table-column>
+            <el-table-column fixed="right" label="操作" width="80">
+              <template #default="{ row }">
+                <el-button link type="primary" size="small" @click="showRecord(row)">详情</el-button>
+              </template>
+            </el-table-column>
           </el-table>
           <div class="list-footer">
             <el-pagination
@@ -176,6 +222,16 @@ onMounted(() => {
         </el-tab-pane>
       </el-tabs>
     </el-card>
+
+    <DetailDialog
+      v-model="detail.open"
+      :title="detail.title"
+      :subject="detail.subject"
+      :subtitle="detail.subtitle"
+      :status="detail.status"
+      :fields="detail.fields"
+      width="600px"
+    />
   </div>
 </template>
 

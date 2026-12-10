@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '@/api'
+import DetailDialog from '@/components/DetailDialog.vue'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
 import { amount, statusText, statusType, time, channelName, countryText, currencyText, intentTail } from '@/lib/format'
@@ -20,6 +21,27 @@ const TYPES = {
 
 const list = computed(() => (filter.type ? data.value.filter(r => r.type === filter.type) : data.value))
 const { page, size, total, rows } = usePager(list)
+
+const detail = reactive({ open: false, subject: '', subtitle: '', status: null, fields: [] })
+
+function showDetail(row) {
+  detail.subject = row.intentNo ? intentTail(row.intentNo) : '未知交易'
+  detail.subtitle = `${row.merchantName || '未知商户'} · ${countryText(row.country)}`
+  detail.status = { text: typeText(row.type), type: typeTag(row.type) }
+  detail.fields = [
+    { label: '异常类型', value: typeText(row.type) },
+    { label: '交易单号', value: row.intentNo, mono: true },
+    { label: '商户', value: row.merchantName },
+    { label: '国家/地区', value: countryText(row.country) },
+    { label: '金额', value: `${amount(row.amountMinor, row.currency)} ${currencyText(row.currency)}`, mono: true },
+    { label: '通道', value: row.channelCode ? channelName(row.channelCode) : '-' },
+    { label: '当前状态', value: statusText(row.status) },
+    { label: '持续时长', value: `${row.ageHours} 小时` },
+    { label: '起点', value: time(row.since) },
+    { label: '处理建议', value: row.hint }
+  ]
+  detail.open = true
+}
 
 function typeText(t) {
   return TYPES[t]?.text || t
@@ -149,8 +171,9 @@ onMounted(load)
           <template #default="{ row }"><span class="muted">{{ time(row.since) }}</span></template>
         </el-table-column>
         <el-table-column prop="hint" label="处理建议" min-width="280" show-overflow-tooltip />
-        <el-table-column fixed="right" label="操作" width="90">
+        <el-table-column fixed="right" label="操作" width="140">
           <template #default="{ row }">
+            <el-button link type="primary" size="small" @click="showDetail(row)">详情</el-button>
             <el-button link type="primary" size="small" @click="goPayment(row)">去处理</el-button>
           </template>
         </el-table-column>
@@ -166,6 +189,16 @@ onMounted(load)
         />
       </div>
     </el-card>
+
+    <DetailDialog
+      v-model="detail.open"
+      title="异常交易详情"
+      :subject="detail.subject"
+      :subtitle="detail.subtitle"
+      :status="detail.status"
+      :fields="detail.fields"
+      width="620px"
+    />
   </div>
 </template>
 

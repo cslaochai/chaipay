@@ -6,12 +6,10 @@ import { SETTLE_CENTER } from '@/lib/geo'
 
 /** 轮询节奏：两秒问一次后端有没有新流水 */
 const POLL_MS = 2000
-/** 一笔成交的光点从起点飞到清算中心要多久，飞完就沉成一根静止线 */
-const FLY_MS = 4200
-/** 线在图上挂多久，之后淡出，避免开一整天整张图糊掉 */
-const HOLD_MS = 90000
-/** 同时最多挂多少根线 */
-const MAX_ACTIVE = 24
+/** 一笔成交从起点到清算中心飞多久，飞完这条线再淡出 */
+const FLY_MS = 3800
+/** 到站后中心点扩散一圈涟漪的时间 */
+const RIPPLE_MS = 700
 
 const props = defineProps({
   title: String,
@@ -47,6 +45,7 @@ const flows = []
 const known = new Set()
 const aggCount = new Map()
 let primed = false
+let lastSig = ''
 
 /** 同一个 key 固定同一条弧度，线不会因为刷新而跳位置 */
 function curveOf(key) {
@@ -83,6 +82,18 @@ function quad(p0, c, p1, t) {
   ]
 }
 
+/** 沿飞行弧线从起点描到 t 处，得到光点已经走过的那一段轨迹 */
+function tracePath(p0, c, p1, t) {
+  const path = new Path2D()
+  const steps = Math.max(2, Math.ceil(t * 56))
+  path.moveTo(p0[0], p0[1])
+  for (let i = 1; i <= steps; i++) {
+    const q = quad(p0, c, p1, (t * i) / steps)
+    path.lineTo(q[0], q[1])
+  }
+  return path
+}
+
 function resizeLayer() {
   const el = layerRef.value
   if (!el || !chart) return
@@ -109,101 +120,118 @@ function frame(ts) {
   if (!center) return
 
   for (let i = flows.length - 1; i >= 0; i--) {
-    if (now - flows[i].addedAt > HOLD_MS) flows.splice(i, 1)
+    if (now - flows[i].addedAt > FLY_MS + RIPPLE_MS) flows.splice(i, 1)
   }
   flowCount.value = flows.length
 
   const color = props.lineColor
 
-  // 先画静止线，压在新飞过来的光点下面
+  // 先把起点和控制点算好，两遍绘制共用
+  const items = []
   flows.forEach(f => {
     const p0 = project(f.from)
     if (!p0) return
-    const age = now - f.addedAt
-    let alpha = age < FLY_MS ? 0.2 : 0.32
-    if (age > HOLD_MS - 14000) alpha *= Math.max(0, (HOLD_MS - age) / 14000)
-    const c = control(p0, center, f.curve)
-    ctx.beginPath()
-    ctx.moveTo(p0[0], p0[1])
-    ctx.quadraticCurveTo(c[0], c[1], center[0], center[1])
-    ctx.strokeStyle = hexA(color, alpha)
-    ctx.lineWidth = 1.15
-    ctx.stroke()
+    items.push({ f, p0, c: control(p0, center, f.curve), age: now - f.addedAt })
   })
 
-  // 只有刚发生的那一笔才有光点在飞
-  flows.forEach(f => {
-    const age = now - f.addedAt
-    if (age > FLY_MS) return
-    const p0 = project(f.from)
-    if (!p0) return
-    const c = control(p0, center, f.curve)
-    const t = Math.min(1, age / FLY_MS)
-    const steps = 14
-    const span = 0.26
-    ctx.lineWidth = 1.8
-    ctx.lineCap = 'round'
-    for (let i = 0; i < steps; i++) {
-      const t0 = Math.max(0, t - span + (i / steps) * span)
-      const t1 = Math.max(0, t - span + ((i + 1) / steps) * span)
-      if (t1 <= t0) continue
-      const a = quad(p0, c, center, t0)
-      const b = quad(p0, c, center, t1)
-      ctx.beginPath()
-      ctx.moveTo(a[0], a[1])
-      ctx.lineTo(b[0], b[1])
-      ctx.strokeStyle = hexA(color, 0.12 + 0.72 * (i / steps) * (t > 0 ? 1 : 0))
-      ctx.stroke()
-    }
+  // 第一遍只画轨迹：起点连到光点当前位置，尾部虚、头部实，
+  // 光点飞到哪这段线就长到哪，落地后整条线跟着涟漪一起淡掉
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  items.forEach(({ p0, c, age }) => {
+    const landed = age > FLY_MS
+    const t = landed ? 1 : age / FLY_MS
+    const lineFade = landed ? 1 - (age - FLY_MS) / RIPPLE_MS : 1
+    if (t <= 0 || lineFade <= 0) return
     const head = quad(p0, c, center, t)
-    ctx.beginPath()
-    ctx.arc(head[0], head[1], 2.8, 0, Math.PI * 2)
-    ctx.fillStyle = color
-    ctx.shadowColor = hexA(color, 0.7)
-    ctx.shadowBlur = 9
-    ctx.fill()
-    ctx.shadowBlur = 0
+    const path = tracePath(p0, c, center, t)
+    // 刚起飞那几帧两点几乎重合，渐变会退化，先按纯色画
+    const grad = Math.hypot(head[0] - p0[0], head[1] - p0[1]) < 6
+      ? null
+      : ctx.createLinearGradient(p0[0], p0[1], head[0], head[1])
+    if (grad) {
+      grad.addColorStop(0, hexA(color, 0.05 * lineFade))
+      grad.addColorStop(0.6, hexA(color, 0.3 * lineFade))
+      grad.addColorStop(1, hexA(color, 0.92 * lineFade))
+    }
+    ctx.strokeStyle = hexA(color, 0.09 * lineFade)
+    ctx.lineWidth = 5
+    ctx.stroke(path)
+    ctx.strokeStyle = grad || hexA(color, 0.5 * lineFade)
+    ctx.lineWidth = 1.7
+    ctx.stroke(path)
   })
 
-  // 起点节点 + 国家/城市名：欧洲国家挤在一起，标签自动找空位，不叠成一坨
+  // 第二遍画起点、国家名、光点和落地涟漪，压在线上面
   ctx.font = '11px "PingFang SC", "Microsoft YaHei", sans-serif'
   ctx.textAlign = 'left'
   ctx.textBaseline = 'middle'
   const placed = []
-  const fits = (x, y, w, h) => !placed.some(r => x < r.x + r.w && x + w > r.x && y < r.y + r.h && y + h > r.y)
-  const seen = new Set()
-  flows.forEach(f => {
-    if (seen.has(f.name)) return
-    seen.add(f.name)
-    const p = project(f.from)
-    if (!p) return
+  const fits = (x, y, bw, bh) => !placed.some(r => x < r.x + r.w && x + bw > r.x && y < r.y + r.h && y + bh > r.y)
+
+  items.forEach(({ f, p0, c, age }) => {
+    if (age > FLY_MS) {
+      // 落地：中心点扩一圈，扩完就结束
+      const p = Math.min(1, (age - FLY_MS) / RIPPLE_MS)
+      ctx.beginPath()
+      ctx.arc(center[0], center[1], 7 + 22 * p, 0, Math.PI * 2)
+      ctx.strokeStyle = hexA(color, 0.4 * (1 - p))
+      ctx.lineWidth = 1.6
+      ctx.stroke()
+      return
+    }
+
+    const t = age / FLY_MS
+    const fade = 1 - t * 0.8
+
+    // 起点：一个点 + 国家名，随光点出发逐渐淡掉
     ctx.beginPath()
-    ctx.arc(p[0], p[1], 2.8, 0, Math.PI * 2)
-    ctx.fillStyle = color
+    ctx.arc(p0[0], p0[1], 2.6, 0, Math.PI * 2)
+    ctx.fillStyle = hexA(color, 0.3 + 0.5 * fade)
     ctx.fill()
-    ctx.lineWidth = 1.5
+    ctx.lineWidth = 1.2
     ctx.strokeStyle = '#fff'
     ctx.stroke()
 
     const tw = ctx.measureText(f.name).width
     const th = 13
     const cands = [
-      [p[0] + 7, p[1]],
-      [p[0] + 7, p[1] - 14],
-      [p[0] + 7, p[1] + 14],
-      [p[0] - tw - 7, p[1]],
-      [p[0] - tw - 7, p[1] - 14]
+      [p0[0] + 7, p0[1]],
+      [p0[0] + 7, p0[1] - 14],
+      [p0[0] + 7, p0[1] + 14],
+      [p0[0] - tw - 7, p0[1]],
+      [p0[0] - tw - 7, p0[1] - 14]
     ]
     let pos = cands[cands.length - 1]
     for (const [cx, cy] of cands) {
       if (fits(cx - 1, cy - th / 2, tw + 2, th)) { pos = [cx, cy]; break }
     }
     placed.push({ x: pos[0] - 1, y: pos[1] - th / 2, w: tw + 2, h: th })
+    ctx.globalAlpha = fade
     ctx.lineWidth = 3
     ctx.strokeStyle = '#fff'
     ctx.strokeText(f.name, pos[0], pos[1])
     ctx.fillStyle = '#33526b'
     ctx.fillText(f.name, pos[0], pos[1])
+    ctx.globalAlpha = 1
+
+    // 光点：一团柔光带个亮点，压在轨迹头部
+    const head = quad(p0, c, center, t)
+    const g = ctx.createRadialGradient(head[0], head[1], 0, head[0], head[1], 13)
+    g.addColorStop(0, hexA(color, 0.5))
+    g.addColorStop(1, hexA(color, 0))
+    ctx.beginPath()
+    ctx.arc(head[0], head[1], 13, 0, Math.PI * 2)
+    ctx.fillStyle = g
+    ctx.fill()
+    ctx.beginPath()
+    ctx.arc(head[0], head[1], 3, 0, Math.PI * 2)
+    ctx.fillStyle = color
+    ctx.fill()
+    ctx.beginPath()
+    ctx.arc(head[0], head[1], 1.1, 0, Math.PI * 2)
+    ctx.fillStyle = '#ffffff'
+    ctx.fill()
   })
 
   // 清算中心：标签放到右下角，不压在汇聚点上
@@ -227,9 +255,14 @@ async function load() {
   loading.value = true
   try {
     const resp = await props.loader()
-    summary.value = resp
+    // 总量没变就不动界面：KPI 和时间戳都不重刷，页面在没新单时是完全静止的
+    const sig = `${resp?.totalCount}|${resp?.links?.length}|${resp?.currencies?.length}`
+    if (sig !== lastSig) {
+      lastSig = sig
+      summary.value = resp
+      updatedAt.value = new Date().toLocaleTimeString('zh-CN', { hour12: false })
+    }
     const { lines } = props.builder(resp)
-    updatedAt.value = new Date().toLocaleTimeString('zh-CN', { hour12: false })
     failed.value = ''
 
     if (!primed) {
@@ -272,7 +305,6 @@ async function load() {
         curve: curveOf(k)
       })
     })
-    if (flows.length > MAX_ACTIVE) flows.splice(0, flows.length - MAX_ACTIVE)
     flowCount.value = flows.length
   } catch (e) {
     failed.value = e?.message || '接口异常'
@@ -328,7 +360,7 @@ onUnmounted(() => {
     <div class="panel map-panel">
       <div class="panel-title">
         <h3>{{ subtitle }}</h3>
-        <span class="hint">只有页面打开后真实发起的支付才会连线，历史流水不补画</span>
+        <span class="hint">只有页面打开后真实成交的支付，才会从来源地拉出一条连线飞到上海，落线后整条线淡出</span>
       </div>
 
       <div class="map-wrap">
@@ -416,7 +448,7 @@ onUnmounted(() => {
 
 .map-canvas {
   width: 100%;
-  height: clamp(640px, calc(100vh - 292px), 1400px);
+  height: clamp(640px, calc(100vh - 306px), 1400px);
   background: #fff;
 }
 

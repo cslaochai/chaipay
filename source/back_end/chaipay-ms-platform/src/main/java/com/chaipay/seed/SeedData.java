@@ -8,14 +8,30 @@ import com.chaipay.merchant.MerchantRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
+/**
+ * 铺底数据：商户与通道。
+ * 商户清单在 resources/seed/merchants.csv（1500 家，覆盖 38 个国家/地区），
+ * CSV 与 docs/02-铺底基础数据/02-商户铺底.sql 同源，改数据只改 CSV 一处。
+ */
 @Component
 public class SeedData implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(SeedData.class);
+    private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private static final String MERCHANT_CSV = "seed/merchants.csv";
 
     private final MerchantRepository merchants;
     private final ChannelRepository channels;
@@ -27,12 +43,58 @@ public class SeedData implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        if (merchants.count() == 0) {
-            merchants.save(merchant("Aurora Global Store", "US", "USD", "5999", 250, 0, "NORMAL"));
-            merchants.save(merchant("Straits Digital", "SG", "SGD", "5732", 280, 200, "NORMAL"));
-            merchants.save(merchant("Yangtze Export", "CN", "CNY", "5045", 220, 0, "NORMAL"));
-            log.info("seeded 3 merchants");
+        seedMerchants();
+        seedChannels();
+    }
+
+    /** 按商户号补齐：空库铺满，老库只补缺的，已在库里的不动（改过的名称、费率不会被覆盖） */
+    private void seedMerchants() {
+        List<SeedMerchant> seeds = loadMerchants();
+        Set<String> existing = new HashSet<>();
+        merchants.findAll().forEach(m -> existing.add(m.getMerchantNo()));
+        if (existing.size() >= seeds.size()) {
+            return;
         }
+        int added = 0;
+        for (SeedMerchant s : seeds) {
+            if (existing.contains(s.merchantNo())) continue;
+            merchants.save(merchant(s));
+            added++;
+        }
+        log.info("seeded {} merchants (库内共 {} 家)", added, existing.size() + added);
+    }
+
+    private List<SeedMerchant> loadMerchants() {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                new ClassPathResource(MERCHANT_CSV).getInputStream(), StandardCharsets.UTF_8))) {
+            return reader.lines()
+                    .filter(line -> !line.isBlank() && !line.startsWith("#"))
+                    .skip(1L) // 表头
+                    .map(line -> line.split(",", -1))
+                    .map(c -> new SeedMerchant(c[0], c[1], c[2], c[3], c[4],
+                            Integer.parseInt(c[5]), Long.parseLong(c[6]), c[7], c[8], c[9]))
+                    .toList();
+        } catch (IOException e) {
+            throw new IllegalStateException("读取商户铺底数据失败：" + MERCHANT_CSV, e);
+        }
+    }
+
+    private Merchant merchant(SeedMerchant s) {
+        Merchant m = new Merchant();
+        m.setMerchantNo(s.merchantNo());
+        m.setName(s.name());
+        m.setCountry(s.country());
+        m.setSettlementCurrency(s.currency());
+        m.setMcc(s.mcc());
+        m.setFeeRateBps(s.feeRateBps());
+        m.setFixedFeeMinor(s.fixedFeeMinor());
+        m.setRiskLevel(s.riskLevel());
+        m.setStatus(s.status());
+        m.setCreatedAt(LocalDateTime.parse(s.createdAt(), TS));
+        return m;
+    }
+
+    private void seedChannels() {
         if (channels.count() == 0) {
             channels.save(channel("CH_US_CARD", "US Card Acquiring", Enums.ChannelType.CARD_ACQUIRER,
                     "USD,EUR,GBP,HKD", "US,GB,DE,FR,HK", 180, 0.94, 9, "ACTIVE"));
@@ -57,22 +119,6 @@ public class SeedData implements CommandLineRunner {
         }
     }
 
-    private Merchant merchant(String name, String country, String settleCurrency, String mcc,
-                              int feeRateBps, long fixedFeeMinor, String riskLevel) {
-        Merchant m = new Merchant();
-        m.setMerchantNo("MER" + country + "0001");
-        m.setName(name);
-        m.setCountry(country);
-        m.setSettlementCurrency(settleCurrency);
-        m.setMcc(mcc);
-        m.setFeeRateBps(feeRateBps);
-        m.setFixedFeeMinor(fixedFeeMinor);
-        m.setRiskLevel(riskLevel);
-        m.setStatus("ACTIVE");
-        m.setCreatedAt(LocalDateTime.now());
-        return m;
-    }
-
     private Channel channel(String code, String name, Enums.ChannelType type, String currencies,
                             String countries, int costBps, double authRate, int priority, String status) {
         Channel c = new Channel();
@@ -88,5 +134,10 @@ public class SeedData implements CommandLineRunner {
         c.setCircuitOpen(false);
         c.setCreatedAt(LocalDateTime.now());
         return c;
+    }
+
+    private record SeedMerchant(String merchantNo, String name, String country, String currency, String mcc,
+                                int feeRateBps, long fixedFeeMinor, String riskLevel, String status,
+                                String createdAt) {
     }
 }

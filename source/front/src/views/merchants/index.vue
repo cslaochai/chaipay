@@ -6,7 +6,10 @@ import merchantApi from '@/api/merchant'
 import api from '@/api'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
-import { bps, money, statusText, statusType, time, decimals, riskText } from '@/lib/format'
+import {
+  money, statusText, statusType, time, decimals, riskText, riskType, mccText,
+  countryText, currencyFull, percent
+} from '@/lib/format'
 
 const router = useRouter()
 const route = useRoute()
@@ -14,12 +17,35 @@ const loading = ref(false)
 const list = ref([])
 const keyword = ref('')
 
-const filter = reactive({ merchantNo: '' })
+const filter = reactive({ merchantNo: '', country: '', status: '' })
+
+/** 注册地下拉：只列出库里实际有的国家，避免选了查不到 */
+const countryOptions = computed(() => {
+  const set = new Set(list.value.map(m => m.country).filter(Boolean))
+  return [...set].sort().map(c => ({ value: c, label: `${countryText(c)} ${c}` }))
+})
+
+const statusOptions = computed(() => {
+  const count = s => list.value.filter(m => m.status === s).length
+  return [
+    { value: 'ACTIVE', label: `启用（${count('ACTIVE')}）` },
+    { value: 'SUSPENDED', label: `已停用（${count('SUSPENDED')}）` },
+    { value: 'CLOSED', label: `已关闭（${count('CLOSED')}）` }
+  ]
+})
 
 const listView = computed(() => {
-  const kw = keyword.value.trim()
-  if (!kw) return list.value
-  return list.value.filter(m => m.merchantNo.includes(kw) || (m.name || '').includes(kw))
+  const kw = keyword.value.trim().toLowerCase()
+  return list.value.filter(m => {
+    if (filter.merchantNo && m.merchantNo !== filter.merchantNo) return false
+    if (filter.country && m.country !== filter.country) return false
+    if (filter.status && m.status !== filter.status) return false
+    if (!kw) return true
+    return m.merchantNo.toLowerCase().includes(kw)
+      || (m.name || '').toLowerCase().includes(kw)
+      || String(m.mcc || '').includes(kw)
+      || mccText(m.mcc).includes(kw)
+  })
 })
 
 const { page, size, total, rows } = usePager(listView)
@@ -32,6 +58,8 @@ function search() {
 function reset() {
   keyword.value = ''
   filter.merchantNo = ''
+  filter.country = ''
+  filter.status = ''
   search()
 }
 
@@ -157,6 +185,10 @@ function goPayments(merchantNo) {
   router.push({ path: '/payments', query: { merchantNo } })
 }
 
+function goPayment(intentNo) {
+  router.push({ path: '/payments', query: { intentNo } })
+}
+
 function goRefunds(merchantNo) {
   router.push({ path: '/refunds', query: { merchantNo } })
 }
@@ -176,47 +208,65 @@ onMounted(async () => {
       <div>
         <h2>商户管理</h2>
       </div>
+      <div class="toolbar">
+        <el-button :loading="loading" @click="load">刷新</el-button>
+        <el-button v-perm="'merchant:create'" type="primary" @click="openCreate">新增商户</el-button>
+      </div>
     </div>
 
     <el-card class="query-card mb-3" shadow="never">
       <div class="query-row">
         <el-form :inline="true" @submit.prevent>
           <el-form-item label="关键字">
-            <el-input v-model="keyword" clearable placeholder="商户号或名称" style="width: 240px" @keyup.enter="search" />
+            <el-input v-model="keyword" clearable placeholder="商户号 / 名称 / 行业" style="width: 220px" @keyup.enter="search" />
+          </el-form-item>
+          <el-form-item label="注册地">
+            <el-select v-model="filter.country" clearable placeholder="全部" style="width: 150px">
+              <el-option v-for="c in countryOptions" :key="c.value" :label="c.label" :value="c.value" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="状态">
+            <el-select v-model="filter.status" clearable placeholder="全部" style="width: 140px">
+              <el-option v-for="s in statusOptions" :key="s.value" :label="s.label" :value="s.value" />
+            </el-select>
           </el-form-item>
           <el-form-item>
             <el-button type="primary" :loading="loading" @click="search">查询</el-button>
             <el-button @click="reset">重置</el-button>
           </el-form-item>
         </el-form>
-        <div class="query-actions">
-          <el-button :loading="loading" @click="load">刷新</el-button>
-          <el-button type="primary" @click="openCreate">新增商户</el-button>
-        </div>
       </div>
     </el-card>
 
     <el-card class="table-card" shadow="never">
-      <div class="card-head">
-        <h3>商户列表</h3>
-        <span class="hint">共 {{ total }} 户</span>
-      </div>
-      <el-table v-loading="loading" :data="rows" size="small" stripe @row-click="openDetail">
+      <el-table v-loading="loading" :data="rows" size="small" stripe>
         <el-table-column class-name="font-mono" prop="merchantNo" label="商户号" width="150" />
         <el-table-column prop="name" label="商户名称" min-width="200" show-overflow-tooltip />
-        <el-table-column prop="country" label="注册地" width="90" />
-        <el-table-column prop="settlementCurrency" label="结算币" width="90" />
-        <el-table-column prop="mcc" label="商户类别码" width="100" />
-        <el-table-column label="费率" width="170" align="right">
+        <el-table-column label="注册地" width="110">
           <template #default="{ row }">
-            <span class="num">{{ bps(row.feeRateBps) }}</span>
-            <span class="muted"> + {{ money(row.fixedFeeMinor, row.settlementCurrency) }}</span>
+            {{ countryText(row.country) }}<span class="muted"> {{ row.country }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="riskLevel" label="风险等级" width="100">
-          <template #default="{ row }">{{ riskText(row.riskLevel) }}</template>
+        <el-table-column label="行业类别" width="150" show-overflow-tooltip>
+          <template #default="{ row }">
+            {{ mccText(row.mcc) }}<span class="muted"> {{ row.mcc }}</span>
+          </template>
         </el-table-column>
-        <el-table-column label="状态" width="100">
+        <el-table-column label="结算币种" width="115">
+          <template #default="{ row }"><span>{{ currencyFull(row.settlementCurrency) }}</span></template>
+        </el-table-column>
+        <el-table-column label="手续费率" width="175" align="right">
+          <template #default="{ row }">
+            <span class="num" :title="`${row.feeRateBps} bps`">{{ percent(row.feeRateBps / 10000) }}</span>
+            <span class="muted"> + {{ money(row.fixedFeeMinor, row.settlementCurrency) }}/笔</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="风险等级" width="95">
+          <template #default="{ row }">
+            <el-tag size="small" :type="riskType(row.riskLevel)" effect="plain">{{ riskText(row.riskLevel) }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="90">
           <template #default="{ row }">
             <el-tag size="small" :type="statusType(row.status)">{{ statusText(row.status) }}</el-tag>
           </template>
@@ -224,12 +274,13 @@ onMounted(async () => {
         <el-table-column label="进件时间" width="160">
           <template #default="{ row }"><span class="muted">{{ time(row.createdAt) }}</span></template>
         </el-table-column>
-        <el-table-column fixed="right" label="操作" width="210">
+        <el-table-column fixed="right" label="操作" width="265">
           <template #default="{ row }">
+            <el-button link type="primary" size="small" @click.stop="openDetail(row)">详情</el-button>
             <el-button link type="primary" size="small" @click.stop="goPayments(row.merchantNo)">交易</el-button>
             <el-button link type="primary" size="small" @click.stop="goRefunds(row.merchantNo)">退款</el-button>
-            <el-button link type="primary" size="small" @click.stop="openFee(row)">费率</el-button>
-            <el-button link :type="row.status === 'ACTIVE' ? 'danger' : 'success'" size="small"
+            <el-button v-perm="'merchant:edit'" link type="primary" size="small" @click.stop="openFee(row)">费率</el-button>
+            <el-button v-perm="'merchant:edit'" link :type="row.status === 'ACTIVE' ? 'danger' : 'success'" size="small"
               @click.stop="toggleStatus(row)">
               {{ row.status === 'ACTIVE' ? '停用' : '启用' }}
             </el-button>
@@ -254,7 +305,10 @@ onMounted(async () => {
         <div class="drawer-head">
           <div>
             <div class="drawer-title">{{ drawer.merchant.name }}</div>
-            <div class="muted">{{ drawer.merchant.merchantNo }} · {{ drawer.merchant.country }} · {{ drawer.merchant.settlementCurrency }}</div>
+            <div class="muted">
+              {{ drawer.merchant.merchantNo }} · {{ countryText(drawer.merchant.country) }}
+              · {{ currencyFull(drawer.merchant.settlementCurrency) }}
+            </div>
           </div>
           <el-tag :type="statusType(drawer.merchant.status)" effect="dark">{{ statusText(drawer.merchant.status) }}</el-tag>
         </div>
@@ -262,10 +316,10 @@ onMounted(async () => {
         <div class="panel flat">
           <div class="kv">
             <dt>商户号</dt><dd>{{ drawer.merchant.merchantNo }}</dd>
-            <dt>注册国家</dt><dd>{{ drawer.merchant.country }}</dd>
-            <dt>结算币种</dt><dd>{{ drawer.merchant.settlementCurrency }}</dd>
-            <dt>MCC</dt><dd>{{ drawer.merchant.mcc || '-' }}</dd>
-            <dt>费率</dt><dd>{{ bps(drawer.merchant.feeRateBps) }} + {{ money(drawer.merchant.fixedFeeMinor, drawer.merchant.settlementCurrency) }}</dd>
+            <dt>注册国家</dt><dd>{{ countryText(drawer.merchant.country) }}（{{ drawer.merchant.country }}）</dd>
+            <dt>结算币种</dt><dd>{{ currencyFull(drawer.merchant.settlementCurrency) }}</dd>
+            <dt>行业类别</dt><dd>{{ mccText(drawer.merchant.mcc) }}<span class="muted"> {{ drawer.merchant.mcc || '' }}</span></dd>
+            <dt>手续费率</dt><dd>{{ percent(drawer.merchant.feeRateBps / 10000) }} + {{ money(drawer.merchant.fixedFeeMinor, drawer.merchant.settlementCurrency) }}/笔<span class="muted">（{{ drawer.merchant.feeRateBps }} bps）</span></dd>
             <dt>风险等级</dt><dd>{{ riskText(drawer.merchant.riskLevel) }}</dd>
             <dt>进件时间</dt><dd>{{ time(drawer.merchant.createdAt) }}</dd>
             <dt>近 50 笔交易</dt><dd>{{ drawer.payments.length }} 笔</dd>
@@ -276,12 +330,12 @@ onMounted(async () => {
         <div class="toolbar" style="margin-top: 14px">
           <el-button type="primary" size="small" @click="goPayments(drawer.merchant.merchantNo)">看该商户交易</el-button>
           <el-button size="small" @click="goRefunds(drawer.merchant.merchantNo)">看该商户退款</el-button>
-          <el-button size="small" @click="openFee(drawer.merchant)">改费率</el-button>
+          <el-button v-perm="'merchant:edit'" size="small" @click="openFee(drawer.merchant)">改费率</el-button>
         </div>
 
         <div class="panel flat" style="margin-top: 12px">
           <div class="panel-title"><h3>最近交易</h3></div>
-          <el-table :data="drawer.payments.slice(0, 10)" size="small" @row-click="row => goPayments(drawer.merchant.merchantNo)">
+          <el-table :data="drawer.payments.slice(0, 10)" size="small">
             <el-table-column prop="intentNo" label="交易单号" min-width="190" />
             <el-table-column label="金额" width="140" align="right">
               <template #default="{ row }"><span class="num">{{ money(row.amountMinor, row.currency) }}</span></template>
@@ -294,6 +348,11 @@ onMounted(async () => {
             <el-table-column label="时间" width="160">
               <template #default="{ row }"><span class="muted">{{ time(row.createdAt) }}</span></template>
             </el-table-column>
+            <el-table-column label="操作" width="80">
+              <template #default="{ row }">
+                <el-button link type="primary" size="small" @click="goPayment(row.intentNo)">详情</el-button>
+              </template>
+            </el-table-column>
           </el-table>
         </div>
       </div>
@@ -301,15 +360,15 @@ onMounted(async () => {
 
     <el-dialog v-model="createDialog.open" title="新增商户（进件）" width="560px">
       <el-form label-width="110px">
-        <el-form-item label="商户名称"><el-input v-model="createForm.name" placeholder="如 Aurora Global Store" /></el-form-item>
+        <el-form-item label="商户名称"><el-input v-model="createForm.name" placeholder="如 极光环球百货（美国）" /></el-form-item>
         <el-form-item label="注册国家">
           <el-select v-model="createForm.country" style="width: 160px">
-            <el-option v-for="c in ['US', 'GB', 'DE', 'SG', 'HK', 'JP', 'CN', 'TH', 'MY', 'ID']" :key="c" :label="c" :value="c" />
+            <el-option v-for="c in ['US', 'GB', 'DE', 'FR', 'SG', 'HK', 'JP', 'KR', 'CN', 'TH', 'MY', 'ID', 'PH', 'VN', 'AE', 'AU', 'BR', 'CA']" :key="c" :label="`${countryText(c)} ${c}`" :value="c" />
           </el-select>
         </el-form-item>
         <el-form-item label="结算币种">
-          <el-select v-model="createForm.settlementCurrency" style="width: 120px">
-            <el-option v-for="c in ['USD', 'EUR', 'GBP', 'SGD', 'HKD', 'CNY', 'JPY', 'THB', 'MYR', 'IDR']" :key="c" :label="c" :value="c" />
+          <el-select v-model="createForm.settlementCurrency" style="width: 160px">
+            <el-option v-for="c in ['USD', 'EUR', 'GBP', 'SGD', 'HKD', 'CNY', 'JPY', 'KRW', 'THB', 'MYR', 'IDR', 'PHP', 'VND', 'AED', 'AUD', 'BRL', 'CAD']" :key="c" :label="currencyFull(c)" :value="c" />
           </el-select>
         </el-form-item>
         <el-form-item label="商户类别码"><el-input v-model="createForm.mcc" style="width: 140px" /></el-form-item>

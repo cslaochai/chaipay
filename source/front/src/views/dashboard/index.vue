@@ -77,7 +77,7 @@ onUnmounted(() => timer && clearInterval(timer))
             <h3>最近交易</h3>
             <el-button text type="primary" @click="router.push('/payments')">全部交易</el-button>
           </div>
-          <el-table :data="data.recentIntents" size="small" @row-click="(row) => router.push('/payments')">
+          <el-table :data="data.recentIntents" size="small">
             <el-table-column prop="intentNo" label="支付单号" min-width="190" />
             <el-table-column prop="merchantName" label="商户" min-width="130" />
             <el-table-column label="金额" width="140" align="right">
@@ -94,6 +94,11 @@ onUnmounted(() => timer && clearInterval(timer))
             <el-table-column label="创建时间" width="160">
               <template #default="{ row }">
                 <span class="muted">{{ time(row.createdAt) }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column fixed="right" label="操作" width="80">
+              <template #default="{ row }">
+                <el-button link type="primary" size="small" @click="router.push({ path: '/payments', query: { intentNo: row.intentNo } })">详情</el-button>
               </template>
             </el-table-column>
           </el-table>

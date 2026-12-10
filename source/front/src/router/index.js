@@ -2,24 +2,29 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 import guard from './guard'
 
 const routes = [
+  { path: '/login', component: () => import('@/views/login/index.vue'), meta: { title: '登录', public: true } },
   { path: '/', redirect: '/dashboard' },
   { path: '/dashboard', component: () => import('@/views/dashboard/index.vue'), meta: { title: '运行总览' } },
-  { path: '/flow/global', component: () => import('@/views/flow/GlobalFlow.vue'), meta: { title: '全球跨境结算流向' } },
-  { path: '/flow/domestic', component: () => import('@/views/flow/DomesticFlow.vue'), meta: { title: '国内支付流转' } },
-  { path: '/payments', component: () => import('@/views/payments/index.vue'), meta: { title: '交易' } },
-  { path: '/refunds', component: () => import('@/views/refunds/index.vue'), meta: { title: '退款管理' } },
-  { path: '/anomalies', component: () => import('@/views/anomalies/index.vue'), meta: { title: '异常交易' } },
-  { path: '/merchants', component: () => import('@/views/merchants/index.vue'), meta: { title: '商户管理' } },
-  { path: '/notify', component: () => import('@/views/notify/index.vue'), meta: { title: '通知与日志' } },
-  { path: '/risk', component: () => import('@/views/risk/index.vue'), meta: { title: '风控事件' } },
-  { path: '/chaipay', component: () => import('@/views/chaipay/index.vue'), meta: { title: '财付宝支付' } },
-  { path: '/accounts', component: () => import('@/views/accounts/index.vue'), meta: { title: '支付账户' } },
-  { path: '/channels', component: () => import('@/views/channels/index.vue'), meta: { title: '通道与路由' } },
-  { path: '/fx', component: () => import('@/views/fx/index.vue'), meta: { title: '汇率与锁汇' } },
-  { path: '/settlement', component: () => import('@/views/settlement/index.vue'), meta: { title: '清算与结算' } },
-  { path: '/recon', component: () => import('@/views/recon/index.vue'), meta: { title: '对账' } },
-  { path: '/disputes', component: () => import('@/views/disputes/index.vue'), meta: { title: '拒付' } },
-  { path: '/ledger', component: () => import('@/views/ledger/index.vue'), meta: { title: '账本' } }
+  { path: '/flow/global', component: () => import('@/views/flow/GlobalFlow.vue'), meta: { title: '全球跨境结算流向', perm: 'flow:view' } },
+  { path: '/flow/domestic', component: () => import('@/views/flow/DomesticFlow.vue'), meta: { title: '国内支付流转', perm: 'flow:view' } },
+  { path: '/payments', component: () => import('@/views/payments/index.vue'), meta: { title: '交易', perm: 'payment:view' } },
+  { path: '/refunds', component: () => import('@/views/refunds/index.vue'), meta: { title: '退款管理', perm: 'refund:view' } },
+  { path: '/anomalies', component: () => import('@/views/anomalies/index.vue'), meta: { title: '异常交易', perm: 'anomaly:view' } },
+  { path: '/merchants', component: () => import('@/views/merchants/index.vue'), meta: { title: '商户管理', perm: 'merchant:view' } },
+  { path: '/notify', component: () => import('@/views/notify/index.vue'), meta: { title: '通知与日志', perm: 'notify:view' } },
+  { path: '/risk', component: () => import('@/views/risk/index.vue'), meta: { title: '风控事件', perm: 'risk:view' } },
+  { path: '/chaipay', component: () => import('@/views/chaipay/index.vue'), meta: { title: '财付宝支付', perm: 'chaipay:view' } },
+  { path: '/accounts', component: () => import('@/views/accounts/index.vue'), meta: { title: '支付账户', perm: 'account:view' } },
+  { path: '/channels', component: () => import('@/views/channels/index.vue'), meta: { title: '通道与路由', perm: 'channel:view' } },
+  { path: '/fx', component: () => import('@/views/fx/index.vue'), meta: { title: '汇率与锁汇', perm: 'fx:view' } },
+  { path: '/settlement', component: () => import('@/views/settlement/index.vue'), meta: { title: '清算与结算', perm: 'settlement:view' } },
+  { path: '/recon', component: () => import('@/views/recon/index.vue'), meta: { title: '对账', perm: 'recon:view' } },
+  { path: '/disputes', component: () => import('@/views/disputes/index.vue'), meta: { title: '拒付', perm: 'dispute:view' } },
+  { path: '/ledger', component: () => import('@/views/ledger/index.vue'), meta: { title: '账本', perm: 'ledger:view' } },
+
+  { path: '/system/users', component: () => import('@/views/system/users/index.vue'), meta: { title: '用户管理', perm: 'system:user:view' } },
+  { path: '/system/roles', component: () => import('@/views/system/roles/index.vue'), meta: { title: '角色权限', perm: 'system:role:view' } },
+  { path: '/system/login-logs', component: () => import('@/views/system/logs/index.vue'), meta: { title: '登录日志', perm: 'system:log:view' } }
 ]
 
 const router = createRouter({

@@ -1,27 +1,115 @@
 <script setup>
 import { onMounted, reactive, ref, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import refundApi from '@/api/refund'
+import api from '@/api'
+import DetailDialog from '@/components/DetailDialog.vue'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
-import { money, statusText, statusType, time } from '@/lib/format'
+import { amount, money, decimals, statusText, statusType, time } from '@/lib/format'
 
 const router = useRouter()
 const route = useRoute()
 const loading = ref(false)
 const list = ref([])
-const filter = reactive({ merchantNo: '', status: '', refundNo: '', limit: 200 })
+const filter = reactive({ merchantNo: '', status: '', refundNo: '', intentNo: '', limit: 200 })
 
 const succeeded = computed(() => list.value.filter(r => r.status === 'SUCCEEDED').length)
 const failed = computed(() => list.value.filter(r => r.status === 'FAILED').length)
 
-// 退款单号是客户端过滤：后端只按商户号/状态查
+// 退款单号、原交易单号是客户端过滤：后端只按商户号/状态查
 const filtered = computed(() => {
   const kw = filter.refundNo.trim().toUpperCase()
-  return kw ? list.value.filter(r => (r.refundNo || '').toUpperCase().includes(kw)) : list.value
+  const intent = filter.intentNo.trim().toUpperCase()
+  return list.value.filter(r =>
+    (!kw || (r.refundNo || '').toUpperCase().includes(kw)) &&
+    (!intent || (r.intentNo || '').toUpperCase() === intent)
+  )
 })
 
 const { page, size, total, rows } = usePager(filtered)
+
+const detail = reactive({ open: false, subject: '', subtitle: '', status: null, fields: [] })
+
+function showDetail(row) {
+  detail.subject = row.refundNo
+  detail.subtitle = `原交易 ${row.intentNo} · ${row.merchantNo}`
+  detail.status = { text: statusText(row.status), type: statusType(row.status) }
+  detail.fields = [
+    { label: '退款单号', value: row.refundNo, mono: true },
+    { label: '原交易单号', value: row.intentNo, mono: true },
+    { label: '商户号', value: row.merchantNo },
+    { label: '退款金额', value: money(row.amountMinor, row.currency), mono: true, strong: true },
+    { label: '结算金额', value: money(row.settleAmountMinor, row.currency), mono: true },
+    { label: '手续费冲回', value: money(row.feeMinor, row.currency), mono: true },
+    { label: '状态', value: statusText(row.status) },
+    { label: '退款原因', value: row.reason },
+    { label: '发起时间', value: time(row.createdAt) }
+  ]
+  detail.open = true
+}
+
+const createDialog = reactive({
+  open: false, submitting: false, loadingIntent: false,
+  intentNo: '', intent: null, amount: 0, reason: ''
+})
+
+const refundable = computed(() => {
+  const it = createDialog.intent
+  if (!it) return 0
+  return it.amountMinor - (it.refundedAmountMinor || 0)
+})
+
+function openCreate() {
+  createDialog.intentNo = filter.intentNo || ''
+  createDialog.intent = null
+  createDialog.amount = 0
+  createDialog.reason = ''
+  createDialog.open = true
+  if (createDialog.intentNo) loadIntent()
+}
+
+/** 退款挂在具体交易上，先按交易单号把币种、可退余额带出来 */
+async function loadIntent() {
+  const no = createDialog.intentNo.trim()
+  if (!no) {
+    createDialog.intent = null
+    return
+  }
+  createDialog.loadingIntent = true
+  try {
+    const d = await api.payment(no)
+    createDialog.intent = d.intent
+    createDialog.amount = Number(amount(d.intent.amountMinor - (d.intent.refundedAmountMinor || 0), d.intent.currency).replace(/,/g, ''))
+  } catch (e) {
+    createDialog.intent = null
+  } finally {
+    createDialog.loadingIntent = false
+  }
+}
+
+async function submitRefund() {
+  const it = createDialog.intent
+  if (!it) {
+    ElMessage.warning('先按交易单号带出原交易')
+    return
+  }
+  const minor = Math.round(Number(createDialog.amount) * Math.pow(10, decimals(it.currency)))
+  if (minor <= 0 || minor > refundable.value) {
+    ElMessage.warning('退款金额需大于 0 且不超过可退余额')
+    return
+  }
+  createDialog.submitting = true
+  try {
+    await api.refund(it.intentNo, { amountMinor: minor, reason: createDialog.reason || 'operator refund' })
+    createDialog.open = false
+    ElMessage.success('退款已提交，退款单在下方列表可查')
+    await load()
+  } finally {
+    createDialog.submitting = false
+  }
+}
 
 async function load() {
   loading.value = true
@@ -44,6 +132,7 @@ function reset() {
   filter.merchantNo = ''
   filter.status = ''
   filter.refundNo = ''
+  filter.intentNo = ''
   page.value = 1
   load()
 }
@@ -55,6 +144,7 @@ function goPayment(row) {
 onMounted(() => {
   if (route.query.merchantNo) filter.merchantNo = String(route.query.merchantNo)
   if (route.query.refundNo) filter.refundNo = String(route.query.refundNo)
+  if (route.query.intentNo) filter.intentNo = String(route.query.intentNo)
   load()
 })
 </script>
@@ -91,6 +181,9 @@ onMounted(() => {
           <el-form-item label="退款单号">
             <el-input v-model="filter.refundNo" clearable style="width: 190px" @keyup.enter="search" />
           </el-form-item>
+          <el-form-item label="原交易单号">
+            <el-input v-model="filter.intentNo" clearable style="width: 190px" @keyup.enter="search" />
+          </el-form-item>
           <el-form-item label="状态">
             <el-select v-model="filter.status" clearable placeholder="全部状态" style="width: 150px" @change="search">
               <el-option label="成功" value="SUCCEEDED" />
@@ -105,6 +198,7 @@ onMounted(() => {
         </el-form>
         <div class="query-actions">
           <el-button :loading="loading" @click="load">刷新</el-button>
+          <el-button v-perm="'refund:create'" type="primary" @click="openCreate">发起退款</el-button>
         </div>
       </div>
     </el-card>
@@ -142,6 +236,11 @@ onMounted(() => {
         <el-table-column label="发起时间" width="160">
           <template #default="{ row }"><span class="muted">{{ time(row.createdAt) }}</span></template>
         </el-table-column>
+        <el-table-column fixed="right" label="操作" width="80">
+          <template #default="{ row }">
+            <el-button link type="primary" size="small" @click="showDetail(row)">详情</el-button>
+          </template>
+        </el-table-column>
       </el-table>
       <div class="list-footer">
         <el-pagination
@@ -154,6 +253,57 @@ onMounted(() => {
         />
       </div>
     </el-card>
+
+    <DetailDialog
+      v-model="detail.open"
+      title="退款单详情"
+      :subject="detail.subject"
+      :subtitle="detail.subtitle"
+      :status="detail.status"
+      :fields="detail.fields"
+      width="600px"
+    />
+
+    <el-dialog v-model="createDialog.open" title="发起退款" width="520px">
+      <el-form label-width="100px">
+        <el-form-item label="原交易单号">
+          <el-input
+            v-model="createDialog.intentNo"
+            placeholder="PAY…"
+            clearable
+            @blur="loadIntent"
+            @keyup.enter="loadIntent"
+          />
+        </el-form-item>
+        <el-form-item label="原交易">
+          <div v-if="createDialog.loadingIntent" class="muted">查询中…</div>
+          <div v-else-if="createDialog.intent" class="muted">
+            {{ createDialog.intent.merchantName }} · 交易金额 {{ money(createDialog.intent.amountMinor, createDialog.intent.currency) }} · 可退
+            {{ money(refundable, createDialog.intent.currency) }}
+          </div>
+          <div v-else class="muted">输入交易单号后自动带出币种与可退余额</div>
+        </el-form-item>
+        <el-form-item label="退款金额">
+          <el-input-number
+            v-model="createDialog.amount"
+            :min="0"
+            :precision="decimals(createDialog.intent?.currency)"
+            :step="1"
+            style="width: 180px"
+          />
+          <span class="muted" style="margin-left: 10px">{{ createDialog.intent?.currency || '' }}</span>
+        </el-form-item>
+        <el-form-item label="退款原因">
+          <el-input v-model="createDialog.reason" placeholder="可选，如 商品未收到" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="createDialog.open = false">取消</el-button>
+        <el-button type="primary" :loading="createDialog.submitting" :disabled="!createDialog.intent" @click="submitRefund">
+          提交退款
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 

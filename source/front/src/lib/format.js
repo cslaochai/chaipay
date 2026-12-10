@@ -42,7 +42,10 @@ export function bps(value) {
 /** 币种中文名：表格里先用中文，代码只是括号里的补充 */
 export const CURRENCY_NAME = {
   CNY: '人民币', USD: '美元', EUR: '欧元', GBP: '英镑', HKD: '港币', JPY: '日元',
-  SGD: '新加坡元', THB: '泰铢', MYR: '林吉特', IDR: '印尼盾', AUD: '澳元', CAD: '加元', KRW: '韩元'
+  SGD: '新加坡元', THB: '泰铢', MYR: '林吉特', IDR: '印尼盾', AUD: '澳元', CAD: '加元', KRW: '韩元',
+  PHP: '菲律宾比索', VND: '越南盾', AED: '阿联酋迪拉姆', BRL: '巴西雷亚尔',
+  INR: '印度卢比', MXN: '墨西哥比索', ZAR: '南非兰特', TRY: '土耳其里拉', SEK: '瑞典克朗',
+  PLN: '波兰兹罗提', DKK: '丹麦克朗', NOK: '挪威克朗', CHF: '瑞士法郎', SAR: '沙特里亚尔', TWD: '新台币'
 }
 
 export function currencyText(code) {
@@ -63,7 +66,9 @@ export const COUNTRY_NAME = {
   CN: '中国', US: '美国', GB: '英国', DE: '德国', FR: '法国', NL: '荷兰', ES: '西班牙',
   IT: '意大利', HK: '中国香港', TW: '中国台湾', SG: '新加坡', MY: '马来西亚', TH: '泰国',
   ID: '印度尼西亚', PH: '菲律宾', JP: '日本', KR: '韩国', AU: '澳大利亚', CA: '加拿大',
-  VN: '越南', IN: '印度', AE: '阿联酋', BR: '巴西'
+  VN: '越南', IN: '印度', AE: '阿联酋', BR: '巴西', PT: '葡萄牙', BE: '比利时', AT: '奥地利',
+  IE: '爱尔兰', FI: '芬兰', GR: '希腊', ZA: '南非', TR: '土耳其', SE: '瑞典', PL: '波兰',
+  DK: '丹麦', NO: '挪威', CH: '瑞士', SA: '沙特阿拉伯', MX: '墨西哥'
 }
 
 export function countryText(code) {
@@ -105,6 +110,9 @@ export const STATUS = {
   LOST: { text: '商户败诉', type: 'danger' },
   ACCEPTED: { text: '已认赔', type: 'info' },
   PAID: { text: '已打款', type: 'success' },
+  CALCULATED: { text: '待提交', type: 'warning' },
+  SUBMITTED: { text: '已提交银行', type: 'warning' },
+  RETURNED: { text: '银行退票', type: 'danger' },
   PENDING: { text: '待处理', type: 'warning' },
   SETTLED: { text: '已结算', type: 'success' },
   ACTIVE: { text: '启用', type: 'success' },
@@ -146,6 +154,58 @@ export const RISK_LEVEL = { LOW: '低风险', NORMAL: '普通', HIGH: '高风险
 
 export function riskText(v) {
   return RISK_LEVEL[v] || v || '-'
+}
+
+export function riskType(v) {
+  if (v === 'LOW') return 'success'
+  if (v === 'HIGH') return 'danger'
+  return 'primary'
+}
+
+/** 行业类别（MCC）：只翻常见码，未收录的直接回显原码，不编造 */
+export const MCC_NAME = {
+  4111: '交通客运',
+  4121: '出租车/网约车',
+  4214: '货运物流',
+  4722: '旅行社',
+  4814: '电信服务',
+  5045: '计算机与软件',
+  5065: '电子零件',
+  5085: '工业耗材',
+  5311: '百货商店',
+  5411: '超市与食品',
+  5651: '服装成衣',
+  5661: '鞋类零售',
+  5691: '服饰买手店',
+  5712: '家具家居',
+  5722: '家用电器',
+  5732: '消费电子',
+  5734: '软件与数字商品',
+  5812: '餐饮服务',
+  5814: '快餐',
+  5815: '数字媒体',
+  5912: '药店',
+  5941: '体育户外',
+  5942: '图书文具',
+  5944: '珠宝钟表',
+  5977: '美妆护肤',
+  5992: '花卉礼品',
+  5995: '宠物用品',
+  5999: '综合零售',
+  7011: '酒店住宿',
+  7230: '美容美发',
+  7311: '广告服务',
+  7372: '软件开发',
+  7995: '博彩与游戏',
+  7997: '健身与俱乐部',
+  8011: '诊所与医疗',
+  8299: '教育培训',
+  8999: '专业服务'
+}
+
+export function mccText(code) {
+  if (!code) return '-'
+  return MCC_NAME[code] || String(code)
 }
 
 /** 通道中文名：库里存的是英文机构名，界面按通道编码翻，未知编码回退原名 */

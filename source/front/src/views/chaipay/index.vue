@@ -220,7 +220,7 @@ onMounted(load)
             <el-input v-model="form.subject" placeholder="可选" style="width: 180px" />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" :loading="busy" @click="precreate">下单出码</el-button>
+            <el-button v-perm="'chaipay:operate'" type="primary" :loading="busy" @click="precreate">下单出码</el-button>
           </el-form-item>
         </el-form>
         <div class="query-actions">
@@ -284,12 +284,12 @@ onMounted(load)
             <div class="code-box">{{ current.qrCode || '-' }}</div>
 
             <div class="toolbar" style="margin-top: 14px">
-              <el-button size="small" :disabled="current.status !== 'WAIT_BUYER_PAY'" :loading="busy" @click="payAsBuyer">
+              <el-button v-perm="'chaipay:operate'" size="small" :disabled="current.status !== 'WAIT_BUYER_PAY'" :loading="busy" @click="payAsBuyer">
                 买家付款
               </el-button>
               <el-button size="small" @click="openCashier">打开收银台</el-button>
               <el-button size="small" :loading="busy" @click="queryTrade">主动查单</el-button>
-              <el-button size="small" :disabled="current.status !== 'WAIT_BUYER_PAY'" @click="closeTrade">关单</el-button>
+              <el-button v-perm="'chaipay:operate'" size="small" :disabled="current.status !== 'WAIT_BUYER_PAY'" @click="closeTrade">关单</el-button>
             </div>
 
             <div class="panel-title" style="margin-top: 14px">
@@ -304,7 +304,7 @@ onMounted(load)
               </el-form-item>
               <el-form-item>
                 <el-button type="warning" plain :loading="refundForm.working" @click="prepareRefund">带出可退额</el-button>
-                <el-button type="danger" plain :loading="refundForm.working" :disabled="!refundable" @click="doRefund">
+                <el-button v-perm="'refund:create'" type="danger" plain :loading="refundForm.working" :disabled="!refundable" @click="doRefund">
                   发起退款
                 </el-button>
               </el-form-item>
@@ -319,7 +319,7 @@ onMounted(load)
             <h3>交易流水</h3>
             <span class="hint">共 {{ total }} 笔</span>
           </div>
-          <el-table :data="rows" :highlight-current-row="true" size="small" stripe @row-click="pick">
+          <el-table :data="rows" :highlight-current-row="true" size="small" stripe>
             <el-table-column class-name="font-mono" label="平台单号" width="200">
               <template #default="{ row }"><span class="mono">{{ row.intentNo }}</span></template>
             </el-table-column>
@@ -341,6 +341,11 @@ onMounted(load)
             </el-table-column>
             <el-table-column label="创建时间" width="150">
               <template #default="{ row }">{{ time(row.createdAt) }}</template>
+            </el-table-column>
+            <el-table-column fixed="right" label="操作" width="70">
+              <template #default="{ row }">
+                <el-button link type="primary" size="small" @click="pick(row)">查看</el-button>
+              </template>
             </el-table-column>
           </el-table>
           <div class="list-footer">

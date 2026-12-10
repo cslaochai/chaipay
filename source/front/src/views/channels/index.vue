@@ -1,10 +1,32 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import api from '@/api'
+import DetailDialog from '@/components/DetailDialog.vue'
 import { percent, statusType, time, channelName, channelType } from '@/lib/format'
 
 const list = ref([])
 const loading = ref(false)
+
+const detail = reactive({ open: false, subject: '', subtitle: '', status: null, fields: [] })
+
+function showDetail(row) {
+  detail.subject = channelName(row.code, row.name)
+  detail.subtitle = `${row.code} · ${channelType(row.type)}`
+  detail.status = { text: row.status === 'ACTIVE' ? '启用' : '停用', type: statusType(row.status) }
+  detail.fields = [
+    { label: '通道名称', value: channelName(row.code, row.name) },
+    { label: '通道编码', value: row.code, mono: true },
+    { label: '通道类型', value: channelType(row.type) },
+    { label: '支持币种', value: row.supportedCurrencies },
+    { label: '支持国家', value: row.supportedCountries },
+    { label: '通道成本', value: `${row.costBps} bps`, mono: true },
+    { label: '授权成功率', value: percent(row.authRate), mono: true },
+    { label: '优先级', value: row.priority },
+    { label: '状态', value: row.status === 'ACTIVE' ? '启用' : '停用' },
+    { label: '熔断', value: row.circuitOpen ? '已熔断' : '正常' }
+  ]
+  detail.open = true
+}
 
 async function load() {
   loading.value = true
@@ -75,9 +97,10 @@ onMounted(load)
             <el-switch :model-value="row.circuitOpen" size="small" @change="toggleCircuit(row)" />
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="100">
+        <el-table-column fixed="right" label="操作" width="150">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="toggleStatus(row)">
+            <el-button link type="primary" size="small" @click="showDetail(row)">详情</el-button>
+            <el-button v-perm="'channel:edit'" link type="primary" size="small" @click="toggleStatus(row)">
               {{ row.status === 'ACTIVE' ? '停用' : '启用' }}
             </el-button>
           </template>
@@ -101,6 +124,16 @@ onMounted(load)
         <el-table-column prop="priority" label="优先级权重" align="right" />
       </el-table>
     </el-card>
+
+    <DetailDialog
+      v-model="detail.open"
+      title="通道详情"
+      :subject="detail.subject"
+      :subtitle="detail.subtitle"
+      :status="detail.status"
+      :fields="detail.fields"
+      width="600px"
+    />
   </div>
 </template>
 

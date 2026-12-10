@@ -27,7 +27,24 @@ public class FxRateProvider {
             Map.entry("IDR", new BigDecimal("15800.0000")),
             Map.entry("MYR", new BigDecimal("4.4200")),
             Map.entry("AUD", new BigDecimal("1.5210")),
-            Map.entry("CAD", new BigDecimal("1.3680")));
+            Map.entry("CAD", new BigDecimal("1.3680")),
+            // 结算币种要跟商户所在国家对齐，这几档补齐，避免小币种商户结算时报「不支持的币种对」
+            Map.entry("PHP", new BigDecimal("57.5000")),
+            Map.entry("VND", new BigDecimal("25400.0000")),
+            Map.entry("AED", new BigDecimal("3.6725")),
+            Map.entry("KRW", new BigDecimal("1370.0000")),
+            Map.entry("BRL", new BigDecimal("5.4200")),
+            Map.entry("INR", new BigDecimal("84.2000")),
+            Map.entry("MXN", new BigDecimal("18.5000")),
+            Map.entry("ZAR", new BigDecimal("18.1000")),
+            Map.entry("TRY", new BigDecimal("34.8000")),
+            Map.entry("SEK", new BigDecimal("10.8000")),
+            Map.entry("PLN", new BigDecimal("3.9800")),
+            Map.entry("DKK", new BigDecimal("6.8700")),
+            Map.entry("NOK", new BigDecimal("10.9000")),
+            Map.entry("CHF", new BigDecimal("0.8800")),
+            Map.entry("SAR", new BigDecimal("3.7500")),
+            Map.entry("TWD", new BigDecimal("32.4000")));
 
     public BigDecimal midRate(String base, String quote) {
         if (base.equalsIgnoreCase(quote)) {

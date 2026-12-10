@@ -3,6 +3,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import api from '@/api'
+import DetailDialog from '@/components/DetailDialog.vue'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
 import { amount, statusText, statusType, time } from '@/lib/format'
@@ -13,6 +14,26 @@ const loading = ref(false)
 const intentFilter = ref('')
 const { page, size, total, rows } = usePager(list)
 const dialog = reactive({ open: false, intentNo: '', reasonCode: '4855', submitting: false })
+
+const detail = reactive({ open: false, subject: '', subtitle: '', status: null, fields: [] })
+
+function showDetail(row) {
+  detail.subject = row.disputeNo
+  detail.subtitle = `${row.intentNo} · ${row.merchantNo}`
+  detail.status = { text: statusText(row.status), type: statusType(row.status) }
+  detail.fields = [
+    { label: '争议号', value: row.disputeNo, mono: true },
+    { label: '交易单号', value: row.intentNo, mono: true },
+    { label: '商户号', value: row.merchantNo },
+    { label: '争议金额', value: amount(row.amountMinor, row.currency), mono: true, strong: true },
+    { label: '币种', value: row.currency },
+    { label: '原因码', value: row.reasonCode },
+    { label: '状态', value: statusText(row.status) },
+    { label: '举证截止', value: time(row.evidenceDeadline) },
+    { label: '备注', value: row.note }
+  ]
+  detail.open = true
+}
 
 const reasonCodes = [
   { code: '4855', label: '未收到商品' },
@@ -90,7 +111,7 @@ onMounted(() => {
         </el-form>
         <div class="query-actions">
           <el-button :loading="loading" @click="load">刷新</el-button>
-          <el-button type="primary" @click="dialog.open = true">开案</el-button>
+          <el-button v-perm="'dispute:operate'" type="primary" @click="dialog.open = true">开案</el-button>
         </div>
       </div>
     </el-card>
@@ -119,12 +140,13 @@ onMounted(() => {
           <template #default="{ row }"><span class="muted">{{ time(row.evidenceDeadline) }}</span></template>
         </el-table-column>
         <el-table-column prop="note" label="备注" min-width="160" show-overflow-tooltip />
-        <el-table-column label="操作" width="200">
+        <el-table-column label="操作" width="260">
           <template #default="{ row }">
-            <el-button v-if="row.status === 'CHARGEBACK_OPENED'" link type="primary" size="small" @click="evidence(row)">举证</el-button>
+            <el-button link type="primary" size="small" @click="showDetail(row)">详情</el-button>
+            <el-button v-if="row.status === 'CHARGEBACK_OPENED'" v-perm="'dispute:operate'" link type="primary" size="small" @click="evidence(row)">举证</el-button>
             <template v-if="row.status === 'EVIDENCE_SUBMITTED'">
-              <el-button link type="success" size="small" @click="judge(row, true)">裁决胜</el-button>
-              <el-button link type="danger" size="small" @click="judge(row, false)">裁决败</el-button>
+              <el-button v-perm="'dispute:operate'" link type="success" size="small" @click="judge(row, true)">裁决胜</el-button>
+              <el-button v-perm="'dispute:operate'" link type="danger" size="small" @click="judge(row, false)">裁决败</el-button>
             </template>
           </template>
         </el-table-column>
@@ -157,6 +179,16 @@ onMounted(() => {
         <el-button type="primary" :loading="dialog.submitting" @click="open">开案</el-button>
       </template>
     </el-dialog>
+
+    <DetailDialog
+      v-model="detail.open"
+      title="拒付详情"
+      :subject="detail.subject"
+      :subtitle="detail.subtitle"
+      :status="detail.status"
+      :fields="detail.fields"
+      width="600px"
+    />
   </div>
 </template>
 

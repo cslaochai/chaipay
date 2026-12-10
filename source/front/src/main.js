@@ -6,5 +6,8 @@ import './styles.css'
 
 import App from './App.vue'
 import router from './router/index'
+import { setupPermission } from './lib/directive'
 
-createApp(App).use(router).use(ElementPlus, { locale: zhCn }).mount('#app')
+const app = createApp(App)
+setupPermission(app)
+app.use(router).use(ElementPlus, { locale: zhCn }).mount('#app')

@@ -1,11 +1,37 @@
+import { ElMessage } from 'element-plus'
+import { auth, clearAuth, currentToken, hasPerm, loadProfile } from '@/lib/auth'
+
 /**
- * 路由守卫。控制台是内部运营台、没有登录态，这里只做切页回顶。
- * 浏览器标题固定取 index.html 的 <title>，不随路由改写；页面内面包屑仍用 meta.title。
- * 真要接统一门户时，登录校验加在这个 beforeEach 里就行。
+ * 路由守卫：未登录去登录页，已登录但资料/菜单未加载时先拉一次，最后按 meta.perm 拦模块。
+ * 只做前端可达性控制；真正的权限判定在后端（接口 403 + 方法级鉴权）。
  */
 export default function guard(router) {
-  router.beforeEach((to, from, next) => {
-    next()
+  router.beforeEach(async (to) => {
+    const token = currentToken()
+
+    if (to.meta?.public) {
+      if (token && to.path === '/login') return '/dashboard'
+      return true
+    }
+
+    if (!token) {
+      return { path: '/login', query: { redirect: to.fullPath } }
+    }
+
+    if (!auth.loaded) {
+      try {
+        await loadProfile()
+      } catch {
+        clearAuth()
+        return { path: '/login', query: { redirect: to.fullPath } }
+      }
+    }
+
+    if (to.meta?.perm && !hasPerm(to.meta.perm)) {
+      ElMessage.warning({ message: '当前账号没有该模块的访问权限', duration: 5000 })
+      return to.path === '/dashboard' ? '/login' : '/dashboard'
+    }
+    return true
   })
 
   router.afterEach(() => {
