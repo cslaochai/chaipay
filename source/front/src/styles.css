@@ -269,14 +269,95 @@ body {
   transition: all 0.2s ease;
 }
 
-.el-button--primary {
-  background: linear-gradient(135deg, #1b77c4, #1269b5);
-  border: none;
+/* 默认按钮（无 type）：白底 + 明确描边，避免白底浅边糊在白卡片上认不出是按钮 */
+.el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.is-text):not(.is-link) {
+  background: #fff;
+  border-color: #c3d6e8;
+  color: #17415f;
 }
 
-.el-button--primary:hover,
-.el-button--primary:focus {
+.el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.is-text):not(.is-link):hover,
+.el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.is-text):not(.is-link):focus {
+  background: #f2f8fd;
+  border-color: var(--his-primary);
+  color: var(--his-primary);
+}
+
+/* 实心主按钮：渐变底 + 强制白字。
+   这里必须排除 plain/dashed/text/link——元素库的这几种变体只改 CSS 变量、
+   不改 background 属性，写成裸的 .el-button--primary 会把渐变刷到它们身上，
+   于是蓝底配蓝字，等于看不见。 */
+.el-button--primary:not(.is-plain):not(.is-dashed):not(.is-text):not(.is-link) {
+  background: linear-gradient(135deg, #1b77c4, #1269b5);
+  border: none;
+  color: #fff;
+}
+
+.el-button--primary:not(.is-plain):not(.is-dashed):not(.is-text):not(.is-link):hover,
+.el-button--primary:not(.is-plain):not(.is-dashed):not(.is-text):not(.is-link):focus,
+.el-button--primary:not(.is-plain):not(.is-dashed):not(.is-text):not(.is-link):active {
   background: linear-gradient(135deg, #2084d6, #0e528f);
+  color: #fff;
+}
+
+/* 朴素 / 虚线主按钮：白底 + 主色描边 + 主色字，和 #f2f7fb 的页面底拉开层次 */
+.el-button--primary.is-plain,
+.el-button--primary.is-dashed {
+  background: #fff;
+  border: 1px solid #a9c9e6;
+  color: var(--his-primary);
+  box-shadow: none;
+}
+
+.el-button--primary.is-plain:hover,
+.el-button--primary.is-plain:focus,
+.el-button--primary.is-dashed:hover,
+.el-button--primary.is-dashed:focus {
+  background: #eaf4fd;
+  border-color: var(--his-primary);
+  color: var(--his-primary-deep);
+}
+
+/* 文字按钮 / 链接按钮：透明底，hover 走加深而不是变浅 */
+.el-button--primary.is-text,
+.el-button--primary.is-link {
+  background: transparent;
+  color: var(--his-primary);
+}
+
+.el-button--primary.is-text:hover,
+.el-button--primary.is-text:focus {
+  background: #eaf4fd;
+  color: var(--his-primary-deep);
+}
+
+.el-button--primary.is-link:hover,
+.el-button--primary.is-link:focus {
+  background: transparent;
+  color: var(--his-primary-deep);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* 链接按钮的 hover 色默认取 primary-light-5（更浅），在表格里几乎看不见，改指深色 */
+.el-button.is-link {
+  --el-button-hover-link-text-color: var(--his-primary-deep);
+}
+
+/* 禁用态：抹掉继承来的渐变，文字保留可读灰度 */
+.el-button.is-disabled,
+.el-button.is-disabled:hover,
+.el-button.is-disabled:focus {
+  background-image: none;
+}
+
+.el-button--primary.is-plain.is-disabled,
+.el-button--primary.is-plain.is-disabled:hover,
+.el-button--primary.is-text.is-disabled,
+.el-button--primary.is-link.is-disabled {
+  background-color: #f4f8fc;
+  border-color: #dce8f3;
+  color: #8fa6ba;
 }
 
 .el-tag {
@@ -522,15 +603,17 @@ body {
   background: #fbfdff;
 }
 
-/* 主按钮 / 成功按钮渐变，与 HIS 同一套 */
-.el-button--success {
+/* 成功按钮渐变，与 HIS 同一套（同样只作用于实心变体，并钉死白字） */
+.el-button--success:not(.is-plain):not(.is-dashed):not(.is-text):not(.is-link) {
   background: linear-gradient(135deg, #16a394, #0e9488);
   border: none;
+  color: #fff;
 }
 
-.el-button--success:hover,
-.el-button--success:focus {
+.el-button--success:not(.is-plain):not(.is-dashed):not(.is-text):not(.is-link):hover,
+.el-button--success:not(.is-plain):not(.is-dashed):not(.is-text):not(.is-link):focus {
   background: linear-gradient(135deg, #1bb5a5, #16a394);
+  color: #fff;
 }
 
 .el-button--success.is-plain {
