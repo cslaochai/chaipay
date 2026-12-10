@@ -16,7 +16,7 @@
   <version>1.0.0</version>
   <packaging>pom</packaging>
   <name>chaipay-parent</name>
-  <description>chaipay 汇道 - 跨境收单与清算平台</description>
+  <description>chaipay 财付宝 - 跨境收单与清算平台</description>
 
   <modules>
     <module>chaipay-core-common</module>

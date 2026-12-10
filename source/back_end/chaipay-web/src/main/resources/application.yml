@@ -2,10 +2,11 @@ spring:
   application:
     name: chaipay-server
   datasource:
-    url: jdbc:h2:file:./data/chaipay;DB_CLOSE_ON_EXIT=FALSE
-    driver-class-name: org.h2.Driver
-    username: sa
-    password: ""
+    # 运行库：MySQL 192.168.88.132 的 chaipay 库（HIS/MIS 同实例，独立 schema）
+    url: jdbc:mysql://192.168.88.132:3306/chaipay?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: xz_feng
+    password: Feng123456!
   jpa:
     hibernate:
       ddl-auto: update
@@ -14,10 +15,10 @@ spring:
       hibernate:
         jdbc:
           time_zone: Asia/Shanghai
-  h2:
-    console:
-      enabled: true
-      path: /h2-console
+        # 枚举统一按字符串列落库：MySQL 侧建的是 varchar，避免原生 ENUM 卡住新增取值
+        # （Hibernate 6.5 的开关名是 prefer_native_enum_types，关掉后 @Enumerated(STRING) 映射为 varchar）
+        type:
+          prefer_native_enum_types: false
   jackson:
     time-zone: Asia/Shanghai
     date-format: yyyy-MM-dd HH:mm:ss
