@@ -145,10 +145,40 @@ public class AuthSeedData implements CommandLineRunner {
     );
 
     private static final List<UserSeed> USERS = List.of(
-            new UserSeed("admin", "系统管理员", "运营中心", "Admin@123", "10001"),
-            new UserSeed("ops", "运营专员", "运营中心", "Ops@123", "10002"),
-            new UserSeed("finance", "财务专员", "财务中心", "Fin@123", "10003"),
-            new UserSeed("risk", "风控专员", "风控中心", "Risk@123", "10004")
+            // 超级管理员：平台治理，用户与角色维护（admin 为内置账号，登录名固定）
+            new UserSeed("admin", "陈默", "平台治理中心", "admin123", "10001"),
+            new UserSeed("gaoyuan", "高远", "平台治理中心", "admin123", "10001"),
+            new UserSeed("zhouhang", "周航", "平台治理中心", "admin123", "10001"),
+
+            // 运营专员：交易、商户、通道、通知与仿真
+            new UserSeed("lixiang", "李想", "交易运营部", "admin123", "10002"),
+            new UserSeed("suxing", "苏醒", "商户运营部", "admin123", "10002"),
+            new UserSeed("hechuan", "何川", "交易运营部", "admin123", "10002"),
+            new UserSeed("tangtang", "唐棠", "运营中心", "admin123", "10002"),
+
+            // 财务专员：清结算、出款、账户与锁汇
+            new UserSeed("wangkai", "王楷", "结算管理部", "admin123", "10003"),
+            new UserSeed("zhaocen", "赵岑", "资金管理部", "admin123", "10003"),
+            new UserSeed("shenqing", "沈青", "账务核算部", "admin123", "10003"),
+
+            // 风控专员：风控事件、拒付争议与交易处置
+            new UserSeed("hanzheng", "韩铮", "风控策略部", "admin123", "10004"),
+            new UserSeed("qinlang", "秦朗", "争议处理部", "admin123", "10004"),
+            new UserSeed("guqing", "顾清", "风控策略部", "admin123", "10004")
+    );
+
+    /** 曾经写进姓名列的占位值（角色名与早前批次的姓名），启动时按当前清单纠正 */
+    private static final java.util.Set<String> STALE_REAL_NAMES = java.util.Set.of(
+            "系统管理员", "运营专员", "财务专员", "风控专员",
+            "林泽宇", "赵一帆", "孙浩然", "周晓雯", "陈佳怡", "黄志强",
+            "王雨晴", "吴静怡", "郑凯文", "何书颖", "徐博文", "马嘉欣", "罗欣怡"
+    );
+
+    /** 早前铺过、现已不在清单里的体验账号，启动时清掉，免得用户列表里留一堆假人 */
+    private static final java.util.Set<String> OBSOLETE_USERNAMES = java.util.Set.of(
+            "ops", "finance", "risk",
+            "zhaoyifan", "sunhaoran", "chenjiayi", "huangzhiqiang", "wangyuqing",
+            "zhengkaiwen", "heshuying", "majiaxin", "luoxinyi"
     );
 
     /** 体验账号：一键登录只对这些账号放开，且可在配置里整体关闭 */
@@ -256,26 +286,66 @@ public class AuthSeedData implements CommandLineRunner {
     }
 
     private void seedUsers() {
+        removeObsoleteUsers();
         for (UserSeed seed : USERS) {
-            if (users.existsByUsername(seed.username())) {
-                continue;
+            SysUser user = users.findByUsername(seed.username()).orElse(null);
+            if (user == null) {
+                user = new SysUser();
+                user.setUsername(seed.username());
+                user.setRealName(seed.realName());
+                user.setDept(seed.dept());
+                user.setStatus("ACTIVE");
+                user.setPasswordHash(passwordEncoder.encode(seed.password()));
+                user.setPasswordUpdatedAt(LocalDateTime.now());
+                user.setLoginCount(0);
+                users.save(user);
+                log.info("auth seed: user {} created with role {}", seed.username(), seed.roleCode());
+            } else if (syncExisting(user, seed)) {
+                users.save(user);
             }
-            SysUser user = new SysUser();
-            user.setUsername(seed.username());
-            user.setRealName(seed.realName());
-            user.setDept(seed.dept());
-            user.setStatus("ACTIVE");
-            user.setPasswordHash(passwordEncoder.encode(seed.password()));
-            user.setPasswordUpdatedAt(LocalDateTime.now());
-            user.setLoginCount(0);
-            users.save(user);
-
-            SysUserRole link = new SysUserRole();
-            link.setUserId(user.getId());
-            link.setRoleCode(seed.roleCode());
-            userRoles.save(link);
-            log.info("auth seed: user {} created with role {}", seed.username(), seed.roleCode());
+            ensureRoleLink(user.getId(), seed.roleCode());
         }
+    }
+
+    /**
+     * 老库对齐：姓名字段还是占位值时，换成当前清单里的姓名与部门，并把口令归一到统一初始口令。
+     * 只在需要改动时返回 true，避免每次启动都白写一遍。
+     */
+    private boolean syncExisting(SysUser user, UserSeed seed) {
+        String realName = user.getRealName() == null ? "" : user.getRealName().trim();
+        if (!STALE_REAL_NAMES.contains(realName)) {
+            return false;
+        }
+        user.setRealName(seed.realName());
+        user.setDept(seed.dept());
+        user.setPasswordHash(passwordEncoder.encode(seed.password()));
+        user.setPasswordUpdatedAt(LocalDateTime.now());
+        log.info("auth seed: user {} corrected to {} and demo default password", seed.username(), seed.realName());
+        return true;
+    }
+
+    /** 早前批次铺过、现已不在清单里的体验账号：连同角色关联一起清掉 */
+    private void removeObsoleteUsers() {
+        for (String username : OBSOLETE_USERNAMES) {
+            users.findByUsername(username).ifPresent(user -> {
+                userRoles.deleteByUserId(user.getId());
+                users.delete(user);
+                log.info("auth seed: obsolete demo user {} removed", username);
+            });
+        }
+    }
+
+    private void ensureRoleLink(Long userId, String roleCode) {
+        boolean linked = userRoles.findByUserId(userId).stream()
+                .anyMatch(link -> roleCode.equals(link.getRoleCode()));
+        if (linked) {
+            return;
+        }
+        SysUserRole link = new SysUserRole();
+        link.setUserId(userId);
+        link.setRoleCode(roleCode);
+        userRoles.save(link);
+        log.info("auth seed: user id={} linked to role {}", userId, roleCode);
     }
 
     private record Perm(String code, String name, String type, String parent, int sort) {

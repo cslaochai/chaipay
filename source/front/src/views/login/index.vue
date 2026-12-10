@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Lock, User } from '@element-plus/icons-vue'
@@ -29,33 +29,43 @@ const rules = {
   captchaCode: [{ required: true, message: '请输入验证码', trigger: 'blur' }]
 }
 
-/* 一键登录弹窗里的凭据清单：账号、密码、能做什么都摆在明面上 */
+/* 一键登录弹窗里的凭据清单：登录名即姓名全拼，初始口令统一 admin123 */
 const demoAccounts = [
-  {
-    label: '超级管理员',
-    username: 'admin',
-    password: 'Admin@123',
-    ability: '平台全部功能，含用户与角色维护'
-  },
-  {
-    label: '运营专员',
-    username: 'ops',
-    password: 'Ops@123',
-    ability: '交易与退款、商户进件、通道路由、通知重投、流量仿真；不含出款与系统管理'
-  },
-  {
-    label: '财务专员',
-    username: 'finance',
-    password: 'Fin@123',
-    ability: '清算批次、出款打款、支付账户、汇率锁汇、对账差错处理与账本'
-  },
-  {
-    label: '风控专员',
-    username: 'risk',
-    password: 'Risk@123',
-    ability: '风控事件、拒付举证与裁决、交易处置；不含资金与系统管理'
-  }
+  { label: '超级管理员', realName: '陈默', username: 'admin', password: 'admin123' },
+  { label: '超级管理员', realName: '高远', username: 'gaoyuan', password: 'admin123' },
+  { label: '超级管理员', realName: '周航', username: 'zhouhang', password: 'admin123' },
+  { label: '运营专员', realName: '李想', username: 'lixiang', password: 'admin123' },
+  { label: '运营专员', realName: '苏醒', username: 'suxing', password: 'admin123' },
+  { label: '运营专员', realName: '何川', username: 'hechuan', password: 'admin123' },
+  { label: '运营专员', realName: '唐棠', username: 'tangtang', password: 'admin123' },
+  { label: '财务专员', realName: '王楷', username: 'wangkai', password: 'admin123' },
+  { label: '财务专员', realName: '赵岑', username: 'zhaocen', password: 'admin123' },
+  { label: '财务专员', realName: '沈青', username: 'shenqing', password: 'admin123' },
+  { label: '风控专员', realName: '韩铮', username: 'hanzheng', password: 'admin123' },
+  { label: '风控专员', realName: '秦朗', username: 'qinlang', password: 'admin123' },
+  { label: '风控专员', realName: '顾清', username: 'guqing', password: 'admin123' }
 ]
+
+/* 同一角色的若干账号：角色列按组合并，避免十几行重复同样的字 */
+const roleSpans = computed(() => {
+  const starts = new Map()
+  let i = 0
+  while (i < demoAccounts.length) {
+    let j = i
+    while (j + 1 < demoAccounts.length && demoAccounts[j + 1].label === demoAccounts[i].label) j++
+    starts.set(i, j - i + 1)
+    i = j + 1
+  }
+  return starts
+})
+
+const MERGED_COLUMNS = [1]
+
+function spanMethod({ rowIndex, columnIndex }) {
+  if (!MERGED_COLUMNS.includes(columnIndex)) return
+  const span = roleSpans.value.get(rowIndex)
+  return span ? { rowspan: span, colspan: 1 } : { rowspan: 0, colspan: 0 }
+}
 
 /**
  * 拉一张验证码。reveal=true 时后端连明文一起给（仅演示环境），顺手填进输入框，
@@ -102,7 +112,7 @@ async function submit() {
     await applyLogin(form.username.trim(), form.password, false)
     localStorage.setItem('chaipay.login.username', form.username.trim())
     localStorage.setItem('chaipay.login.remember', remember.value ? '1' : '0')
-    ElMessage.success({ message: `欢迎回来，${auth.user?.realName || auth.user?.username}`, duration: 5000 })
+    ElMessage.success('登录成功')
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/dashboard'
     router.replace(redirect)
   } catch {
@@ -123,7 +133,6 @@ async function quickLogin(item) {
     form.password = item.password
     credVisible.value = false
     const captcha = await loadCaptcha(true)
-    localStorage.setItem('chaipay.login.username', item.username)
 
     if (!captcha || !captcha.code) {
       // 明文开关关掉了：只填账号密码和验证码图，剩最后一位交给用户
@@ -132,7 +141,7 @@ async function quickLogin(item) {
     }
 
     await applyLogin(item.username, item.password, false)
-    ElMessage.success({ message: `已以「${item.label}」身份进入`, duration: 5000 })
+    ElMessage.success('登录成功')
     router.replace('/dashboard')
   } catch {
     // 失败原因由请求层统一提示（口令被改过、账号停用等），这里只把一次性验证码换新
@@ -226,20 +235,24 @@ onMounted(() => loadCaptcha(true))
         <p class="demo-tip">打开凭据清单，选个角色直接进运营台，账号、密码、验证码一并填好</p>
       </div>
 
-      <el-dialog v-model="credVisible" class="cred-dialog" title="体验账号凭据" top="8vh" width="min(780px, 92vw)">
+      <el-dialog v-model="credVisible" class="cred-dialog" title="体验账号凭据" top="8vh" width="min(760px, 92vw)">
         <p class="cred-hint">
-          演示环境固定账号，密码即列中所写；点「一键登录」会自动带入该账号的验证码并直接进入运营台
+          登录名即姓名全拼，初始口令统一为 <b>admin123</b>；演示阶段账号权限全通，点「一键登录」直接进入运营台
         </p>
-        <el-table class="cred-table" border max-height="54vh" size="small" :data="demoAccounts">
-          <el-table-column label="角色" width="112" prop="label" />
-          <el-table-column label="账号" width="110">
+        <el-table
+          class="cred-table"
+          border
+          max-height="60vh"
+          size="small"
+          :data="demoAccounts"
+          :span-method="spanMethod"
+        >
+          <el-table-column label="姓名" width="104" prop="realName" />
+          <el-table-column label="角色" width="120" prop="label" />
+          <el-table-column label="登录名" min-width="140">
             <template #default="{ row }"><span class="cred-code">{{ row.username }}</span></template>
           </el-table-column>
-          <el-table-column label="密码" width="126">
-            <template #default="{ row }"><span class="cred-code">{{ row.password }}</span></template>
-          </el-table-column>
-          <el-table-column label="能做什么" min-width="240" prop="ability" />
-          <el-table-column align="center" label="操作" width="104">
+          <el-table-column align="center" label="操作" width="112">
             <template #default="{ row }">
               <button class="quick-btn" :disabled="loading" type="button" @click="quickLogin(row)">
                 {{ quickUser === row.username ? '登录中…' : '一键登录' }}

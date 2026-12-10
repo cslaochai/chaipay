@@ -1,11 +1,15 @@
 package com.chaipay.auth.security;
 
+import com.chaipay.auth.AuthSeedData;
+import com.chaipay.auth.entity.SysPermission;
 import com.chaipay.auth.entity.SysRolePermission;
 import com.chaipay.auth.entity.SysUser;
 import com.chaipay.auth.entity.SysUserRole;
+import com.chaipay.auth.repository.SysPermissionRepository;
 import com.chaipay.auth.repository.SysRolePermissionRepository;
 import com.chaipay.auth.repository.SysUserRepository;
 import com.chaipay.auth.repository.SysUserRoleRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -19,12 +23,19 @@ public class UserDetailsServiceImpl implements UserDetailsService {
     private final SysUserRepository users;
     private final SysUserRoleRepository userRoles;
     private final SysRolePermissionRepository rolePermissions;
+    private final SysPermissionRepository permissions;
+
+    /** 演示阶段体验账号权限全通；上线置 false 后完全按角色授权 */
+    @Value("${chaipay.auth.demo-full-access:true}")
+    private boolean demoFullAccess;
 
     public UserDetailsServiceImpl(SysUserRepository users, SysUserRoleRepository userRoles,
-                                  SysRolePermissionRepository rolePermissions) {
+                                  SysRolePermissionRepository rolePermissions,
+                                  SysPermissionRepository permissions) {
         this.users = users;
         this.userRoles = userRoles;
         this.rolePermissions = rolePermissions;
+        this.permissions = permissions;
     }
 
     @Override
@@ -39,11 +50,21 @@ public class UserDetailsServiceImpl implements UserDetailsService {
                 .map(SysUserRole::getRoleCode)
                 .distinct()
                 .toList();
-        List<String> permissions = roleCodes.isEmpty() ? List.of()
+        List<String> perms = resolvePermissions(user, roleCodes);
+        return new LoginUser(user, roleCodes, perms);
+    }
+
+    private List<String> resolvePermissions(SysUser user, List<String> roleCodes) {
+        if (demoFullAccess && AuthSeedData.DEMO_USERNAMES.contains(user.getUsername())) {
+            return permissions.findAllByOrderBySortNoAsc().stream()
+                    .map(SysPermission::getPermCode)
+                    .distinct()
+                    .toList();
+        }
+        return roleCodes.isEmpty() ? List.of()
                 : rolePermissions.findByRoleCodeIn(roleCodes).stream()
                 .map(SysRolePermission::getPermCode)
                 .distinct()
                 .toList();
-        return new LoginUser(user, roleCodes, permissions);
     }
 }

@@ -49,6 +49,8 @@ chaipay:
     demo-login: ${CHAIPAY_DEMO_LOGIN:true}
     # 登录页验证码自动填充：为 true 时 /api/auth/captcha?reveal=true 连明文一起返回；上线前置 false
     captcha-reveal: ${CHAIPAY_CAPTCHA_REVEAL:true}
+    # 体验账号权限全通（菜单与按钮一并放开，角色只作标识）；上线前置 false 回归角色授权
+    demo-full-access: ${CHAIPAY_DEMO_FULL_ACCESS:true}
   app-id: "2021000000000001"
   gateway-url: http://localhost:8099/openapi/chaipay
   notify-url: http://localhost:8099/api/chaipay/notify
