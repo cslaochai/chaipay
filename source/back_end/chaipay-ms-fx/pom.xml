@@ -12,6 +12,7 @@
 
   <artifactId>chaipay-ms-fx</artifactId>
   <name>chaipay-ms-fx</name>
+  <description>汇率域：币种元数据、报价与有效期、点差、锁汇</description>
 
   <dependencies>
     <dependency>

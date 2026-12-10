@@ -12,6 +12,7 @@
 
   <artifactId>chaipay-ms-settlement</artifactId>
   <name>chaipay-ms-settlement</name>
+  <description>清算域：日切批次、净额结算、三方对账与差错分类</description>
 
   <dependencies>
     <dependency>

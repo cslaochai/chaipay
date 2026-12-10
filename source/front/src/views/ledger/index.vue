@@ -124,7 +124,7 @@ onMounted(load)
       <div class="query-row">
         <el-form :inline="true" @submit.prevent>
           <el-form-item label="交易单号">
-            <el-input v-model="refNo" clearable placeholder="输入 intentNo 查这笔交易的全部分录" style="width: 420px" @keyup.enter="searchEntries" />
+            <el-input v-model="refNo" clearable placeholder="intentNo" style="width: 420px" @keyup.enter="searchEntries" />
           </el-form-item>
           <el-form-item>
             <el-button type="primary" :loading="querying" @click="searchEntries">查询</el-button>

@@ -4,6 +4,8 @@ import guard from './guard'
 const routes = [
   { path: '/', redirect: '/dashboard' },
   { path: '/dashboard', component: () => import('@/views/dashboard/index.vue'), meta: { title: '运行总览' } },
+  { path: '/flow/global', component: () => import('@/views/flow/GlobalFlow.vue'), meta: { title: '全球跨境结算流向' } },
+  { path: '/flow/domestic', component: () => import('@/views/flow/DomesticFlow.vue'), meta: { title: '国内支付流转' } },
   { path: '/payments', component: () => import('@/views/payments/index.vue'), meta: { title: '交易' } },
   { path: '/refunds', component: () => import('@/views/refunds/index.vue'), meta: { title: '退款管理' } },
   { path: '/anomalies', component: () => import('@/views/anomalies/index.vue'), meta: { title: '异常交易' } },

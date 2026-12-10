@@ -12,6 +12,7 @@
 
   <artifactId>chaipay-ms-ledger</artifactId>
   <name>chaipay-ms-ledger</name>
+  <description>账务域：双分录账本、科目体系、试算平衡</description>
 
   <dependencies>
     <dependency>

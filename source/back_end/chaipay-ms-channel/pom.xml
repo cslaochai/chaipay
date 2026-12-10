@@ -12,6 +12,7 @@
 
   <artifactId>chaipay-ms-channel</artifactId>
   <name>chaipay-ms-channel</name>
+  <description>通道域：通道模型（币种/国家/成本/成功率/优先级）与适配层，三家模拟通道 + Stripe 骨架</description>
 
   <dependencies>
     <dependency>

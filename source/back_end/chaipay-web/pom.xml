@@ -12,6 +12,7 @@
 
   <artifactId>chaipay-web</artifactId>
   <name>chaipay-web</name>
+  <description>启动与装配：Spring Boot 入口、Web/OpenAPI 配置、各域模块装配，端口 8099</description>
 
   <dependencies>
     <dependency>

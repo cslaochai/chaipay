@@ -81,7 +81,7 @@ onMounted(() => {
       <div class="query-row">
         <el-form :inline="true" @submit.prevent>
           <el-form-item label="交易单号">
-            <el-input v-model="intentFilter" clearable placeholder="按 intentNo 精确过滤" style="width: 240px" @keyup.enter="load" />
+            <el-input v-model="intentFilter" clearable style="width: 240px" @keyup.enter="load" />
           </el-form-item>
           <el-form-item>
             <el-button type="primary" :loading="loading" @click="load">查询</el-button>

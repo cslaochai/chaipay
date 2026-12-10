@@ -490,7 +490,7 @@ onMounted(async () => {
           </el-select>
         </el-form-item>
         <el-form-item label="主体编号">
-          <el-input v-model="accountDialog.form.ownerId" placeholder="患者号 / 商户号" />
+          <el-input v-model="accountDialog.form.ownerId" placeholder="主体编号" />
         </el-form-item>
         <el-form-item label="主体名称">
           <el-input v-model="accountDialog.form.ownerName" />

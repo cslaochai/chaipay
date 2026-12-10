@@ -12,6 +12,7 @@
 
   <artifactId>chaipay-core-spi</artifactId>
   <name>chaipay-core-spi</name>
+  <description>跨域端口：PaymentProductPort 等扩展契约，产品模块与支付核心只依赖这里</description>
 
   <dependencies>
     <dependency>

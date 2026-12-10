@@ -72,7 +72,7 @@ onMounted(load)
       <div class="query-row">
         <el-form :inline="true" @submit.prevent>
           <el-form-item label="商户号">
-            <el-input v-model="filter.merchantNo" clearable placeholder="可留空" style="width: 200px" @keyup.enter="search" />
+            <el-input v-model="filter.merchantNo" clearable style="width: 200px" @keyup.enter="search" />
           </el-form-item>
           <el-form-item label="决策">
             <el-select v-model="filter.decision" clearable placeholder="全部决策" style="width: 150px" @change="search">

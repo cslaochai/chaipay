@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- ChaiPay 财付宝 品牌标：两段弧首尾相衔咬合的闭环，环内融入字母 C，透明底品牌蓝，顶栏白圆内嵌 -->
+  <path d="M 21.5 6.5 A 11 11 0 1 1 10.5 25.5" fill="none" stroke="#1269B5"
+        stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M 10.5 25.5 A 11 11 0 1 1 21.5 6.5" fill="none" stroke="#1269B5"
+        stroke-width="3.2" stroke-linecap="round"/>
+</svg>

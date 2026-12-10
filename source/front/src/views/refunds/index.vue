@@ -86,10 +86,10 @@ onMounted(() => {
       <div class="query-row">
         <el-form :inline="true" @submit.prevent>
           <el-form-item label="商户号">
-            <el-input v-model="filter.merchantNo" clearable placeholder="可留空" style="width: 200px" @keyup.enter="search" />
+            <el-input v-model="filter.merchantNo" clearable style="width: 200px" @keyup.enter="search" />
           </el-form-item>
           <el-form-item label="退款单号">
-            <el-input v-model="filter.refundNo" clearable placeholder="RFN..." style="width: 190px" @keyup.enter="search" />
+            <el-input v-model="filter.refundNo" clearable style="width: 190px" @keyup.enter="search" />
           </el-form-item>
           <el-form-item label="状态">
             <el-select v-model="filter.status" clearable placeholder="全部状态" style="width: 150px" @change="search">

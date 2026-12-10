@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- ChaiPay 财付宝 品牌标识：蓝渐变圆角方块 + 反白闭环圆环（两段弧咬合，融入字母 C），favicon / 文档用 -->
+  <defs>
+    <linearGradient id="cp-bg" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1269B5"/>
+      <stop offset="1" stop-color="#0B4F8A"/>
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" rx="8" fill="url(#cp-bg)"/>
+  <path d="M 21.5 6.5 A 11 11 0 1 1 10.5 25.5" fill="none" stroke="#FFFFFF"
+        stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M 10.5 25.5 A 11 11 0 1 1 21.5 6.5" fill="none" stroke="#FFFFFF"
+        stroke-width="3.2" stroke-linecap="round"/>
+</svg>

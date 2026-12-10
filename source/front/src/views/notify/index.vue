@@ -126,7 +126,7 @@ onMounted(load)
             </el-select>
           </el-form-item>
           <el-form-item v-else label="商户号">
-            <el-input v-model="idemFilter.merchantNo" clearable placeholder="可留空" style="width: 220px" @keyup.enter="loadIdem" />
+            <el-input v-model="idemFilter.merchantNo" clearable style="width: 220px" @keyup.enter="loadIdem" />
           </el-form-item>
           <el-form-item>
             <el-button type="primary" :loading="loading" @click="load">查询</el-button>

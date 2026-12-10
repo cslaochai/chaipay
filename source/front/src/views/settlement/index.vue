@@ -216,7 +216,7 @@ onMounted(async () => {
 
         <el-tab-pane :label="`结算单（${statementTotal}）`" name="statements">
           <div class="pane-toolbar">
-            <el-input v-model="stmtMerchant" clearable placeholder="按商户号 / 名称筛选" style="width: 240px" />
+            <el-input v-model="stmtMerchant" clearable placeholder="商户号或名称" style="width: 240px" />
           </div>
           <el-table v-loading="loading" :data="statementRows" size="small" stripe>
             <el-table-column class-name="font-mono" prop="batchNo" label="批次号" min-width="220" />

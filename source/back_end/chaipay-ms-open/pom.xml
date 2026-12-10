@@ -12,7 +12,7 @@
 
   <artifactId>chaipay-ms-open</artifactId>
   <name>chaipay-ms-open</name>
-  <description>chaipay 支付产品：开放平台协议 + 网关模拟 + 商户侧客户端</description>
+  <description>开放平台域：收银台网关、RSA2 验签、异步通知重投、商户客户端、支付账户（充值/提现/冻结/四面核对）</description>
 
   <dependencies>
     <dependency>

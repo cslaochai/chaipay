@@ -12,6 +12,7 @@ import chaipay from './chaipay'
 import risk from './risk'
 import refund from './refund'
 import notify from './notify'
+import mapflow from './mapflow'
 
 /**
  * 汇总出口。页面按需引用具体域模块（import paymentApi from '@/api/payment'），
@@ -71,6 +72,7 @@ export const api = {
   entries: ledger.entries,
 
   chaipay,
+  mapflow,
 
   simulate: (count) => request.post('/simulation/traffic', { count })
 }

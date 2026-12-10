@@ -12,6 +12,7 @@
 
   <artifactId>chaipay-core-common</artifactId>
   <name>chaipay-core-common</name>
+  <description>公共内核：统一返回体、异常处理、业务枚举、金额与哈希工具、雪花发号器、outbox 事件</description>
 
   <dependencies>
     <dependency>

@@ -4,9 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
   Aim, ArrowDown, ArrowLeft, ArrowRight, Bell, Calendar, ChatDotSquare, Coin, Connection,
-  DocumentChecked, Expand, Fold, HomeFilled, Message, Money, Notebook, Odometer,
-  RefreshLeft, Search, Setting, Shop, Switch, SwitchButton, Tickets, User, UserFilled,
-  Wallet, WarningFilled
+  DocumentChecked, Expand, Fold, HomeFilled, MapLocation, Message, Money, Notebook, Odometer,
+  RefreshLeft, Search, Shop, Tickets, User, Wallet, WarningFilled
 } from '@element-plus/icons-vue'
 import request from '@/api/request'
 
@@ -18,7 +17,11 @@ const groups = [
   {
     title: '总览',
     icon: markRaw(Odometer),
-    items: [{ path: '/dashboard', label: '运行总览', icon: markRaw(Odometer) }]
+    items: [
+      { path: '/dashboard', label: '运行总览', icon: markRaw(Odometer) },
+      { path: '/flow/global', label: '全球跨境结算流向', icon: markRaw(Connection) },
+      { path: '/flow/domestic', label: '国内支付流转', icon: markRaw(MapLocation) }
+    ]
   },
   {
     title: '交易',
@@ -118,14 +121,18 @@ watch(
 
 /* ---------- 顶栏时钟 ---------- */
 const clock = ref('')
+const dateText = ref('')
 const weekday = ref('')
 let clockTimer = null
 
+function pad(n) {
+  return String(n).padStart(2, '0')
+}
+
 function tick() {
   const d = new Date()
-  clock.value = [d.getHours(), d.getMinutes(), d.getSeconds()]
-    .map(n => String(n).padStart(2, '0'))
-    .join(':')
+  dateText.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+  clock.value = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
   weekday.value = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()]
 }
 
@@ -165,12 +172,6 @@ function doSearch() {
   }
 }
 
-function onCommand(command) {
-  if (command === 'profile') ElMessage.info('账号中心未接入')
-  else if (command === 'switchPost') ElMessage.info('当前只有「运营中心 · 清算专员」一个岗位')
-  else if (command === 'logout') ElMessage.info('不提供登出')
-}
-
 onMounted(() => {
   tick()
   clockTimer = setInterval(tick, 1000)
@@ -190,7 +191,7 @@ onBeforeUnmount(() => {
     <header class="his-header">
       <div class="h-left">
         <router-link :class="{ mini: collapsed }" class="brand" title="返回运行总览" to="/dashboard">
-          <div class="mark">财</div>
+          <span class="mark"><img src="/brand/mark.svg" alt="财付宝" /></span>
           <span v-if="!collapsed" class="brand-name">财付宝</span>
         </router-link>
 
@@ -212,7 +213,8 @@ onBeforeUnmount(() => {
         <el-input
           v-model="keyword"
           clearable
-          placeholder="单号检索：PAY 支付 · MER 商户 · STL 结算 · PYO 打款 · RFN 退款"
+          title="可输交易单号（PAY/CHP）、商户号（MER）、清算批次号（STL）、打款单号（PYO）、退款单号（RFN）"
+          placeholder="交易单号 / 商户号 / 批次号"
           @keyup.enter="doSearch"
         >
           <template #prefix><el-icon><Search /></el-icon></template>
@@ -228,32 +230,21 @@ onBeforeUnmount(() => {
 
         <span class="h-divider"></span>
 
-        <div class="h-user">
+        <!-- 只做身份展示，不挂账号中心：这个项目没有登录体系 -->
+        <div class="h-identity">
           <el-icon><User /></el-icon>
-          <span>运营管理员</span>
+          <span class="h-name">运营管理员</span>
+          <span class="h-post">运营中心 · 清算专员</span>
         </div>
-        <div class="h-post">运营中心 · 清算专员</div>
 
         <span class="h-divider"></span>
 
         <div class="h-clock">
           <el-icon><Calendar /></el-icon>
+          <span class="h-date">{{ dateText }}</span>
+          <span class="h-week">{{ weekday }}</span>
           <span class="mono">{{ clock }}</span>
-          <span>{{ weekday }}</span>
         </div>
-
-        <span class="h-divider"></span>
-
-        <el-dropdown trigger="click" @command="onCommand">
-          <button class="h-icon"><el-icon><Setting /></el-icon></button>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item :icon="UserFilled" command="profile">用户信息</el-dropdown-item>
-              <el-dropdown-item :icon="Switch" command="switchPost">切换岗位</el-dropdown-item>
-              <el-dropdown-item :icon="SwitchButton" command="logout" divided>退出登录</el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
       </div>
     </header>
 
@@ -365,12 +356,15 @@ onBeforeUnmount(() => {
   flex: 0 0 32px;
   border-radius: 50%;
   background: #fff;
-  color: var(--his-primary);
-  font-size: 15px;
-  font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.mark img {
+  width: 24px;
+  height: 24px;
+  display: block;
 }
 
 .brand-name {
@@ -486,27 +480,54 @@ a.bc-link:hover {
   background: rgba(255, 255, 255, 0.3);
 }
 
-.h-user,
-.h-clock {
+.h-identity {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.h-identity .el-icon {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.h-name {
   color: #fff;
   font-weight: 500;
 }
 
-.h-user .el-icon,
+.h-post {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.h-clock {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: #fff;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
 .h-clock .el-icon {
   color: rgba(255, 255, 255, 0.7);
 }
 
-.h-post {
-  color: rgba(255, 255, 255, 0.9);
-  font-size: 13px;
+/* 日期用等宽数字，秒变动时前面的字符不会左右跳 */
+.h-date {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.h-week {
+  color: rgba(255, 255, 255, 0.72);
 }
 
 .h-clock .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
 

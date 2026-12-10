@@ -182,7 +182,7 @@ onMounted(async () => {
       <div class="query-row">
         <el-form :inline="true" @submit.prevent>
           <el-form-item label="关键字">
-            <el-input v-model="keyword" clearable placeholder="商户号 / 名称" style="width: 240px" @keyup.enter="search" />
+            <el-input v-model="keyword" clearable placeholder="商户号或名称" style="width: 240px" @keyup.enter="search" />
           </el-form-item>
           <el-form-item>
             <el-button type="primary" :loading="loading" @click="search">查询</el-button>

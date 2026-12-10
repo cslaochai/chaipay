@@ -12,6 +12,7 @@
 
   <artifactId>chaipay-ms-dispute</artifactId>
   <name>chaipay-ms-dispute</name>
+  <description>拒付域：拒付单生命周期、举证截止、裁决与资金回退</description>
 
   <dependencies>
     <dependency>

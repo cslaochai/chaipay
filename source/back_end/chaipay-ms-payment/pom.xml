@@ -12,6 +12,7 @@
 
   <artifactId>chaipay-ms-payment</artifactId>
   <name>chaipay-ms-payment</name>
+  <description>支付核心域：intent/attempt/refund 状态机、幂等、路由打分与风控事件</description>
 
   <dependencies>
     <dependency>

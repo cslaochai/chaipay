@@ -12,6 +12,7 @@
 
   <artifactId>chaipay-ms-platform</artifactId>
   <name>chaipay-ms-platform</name>
+  <description>运营支撑域：指标看板、资金流向地图、流量生成与全链路铺底、种子数据</description>
 
   <dependencies>
     <dependency>

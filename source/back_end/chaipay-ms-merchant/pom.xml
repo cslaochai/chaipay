@@ -12,6 +12,7 @@
 
   <artifactId>chaipay-ms-merchant</artifactId>
   <name>chaipay-ms-merchant</name>
+  <description>商户域：商户主体、结算币种、MCC 与费率、风控等级、启停状态</description>
 
   <dependencies>
     <dependency>
