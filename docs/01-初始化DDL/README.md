@@ -1,11 +1,12 @@
 # 01-初始化DDL（建表基线）
 
-- 库是 H2 文件库，落在 `source/back_end/corridor-web/data/corridor.mv.db`，共 21 张表，按领域切成 6 个文件。只有 `CREATE TABLE`、主键约束和索引，没有 DROP、没有数据。
+- 运行库是 MySQL 的 `chaipay` 库，建表用同目录 `MySQL-chaipay.sql`。下面 01-06 六份 H2 基线仅作历史存档（旧文件库已废弃删除），不再用于部署。
 - 生成方式：对运行库跑 `SCRIPT NODATA` 直导（2026-12-05 快照），导出后去掉 `RESTART WITH`，免得把当时的序列位置带进基线。
 - 平时不需要手工执行：`spring.jpa.hibernate.ddl-auto=update` 启动时会自动建表、补列。这份 SQL 用于空库手工初始化，或者核对某个库结构跟基线是否一致。
 - 枚举值变更的坑：H2 的 check 约束不跟着 `ddl-auto` 扩展。给枚举加了新取值（比如 `LedgerBizType` 加 `ACCOUNT_RECHARGE`）之后，老库会插不进去，要么删 `data/` 重建，要么照 `LedgerSchemaPatch` 的做法从 `INFORMATION_SCHEMA` 找到约束先 drop。
 - 导入方式：`org.h2.tools.RunScript -url jdbc:h2:file:... -script <文件>`，或者整份贴进 h2-console 执行。
 - 铺底数据在 `../02-铺底基础数据`，先建表再插数据。
+- **MySQL 运行库（当前 dev 指向 `192.168.88.132:3306/chaipay`）** 用同目录 `MySQL-chaipay.sql`：21 张表，主键并入建表语句、枚举列一律 varchar(32)，空库一次执行即可；应用 `ddl-auto=update` 只补列。
 
 | 文件 | 表数 | 表清单 |
 |---|---|---|

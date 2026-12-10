@@ -1,4 +1,4 @@
--- chaipay / 汇道 —— 03-账本与消息（科目·分录·outbox）
+-- chaipay / 财付宝 —— 03-账本与消息（科目·分录·outbox）
 -- 由运行库 H2 2.2.224 的 SCRIPT NODATA 导出的建表基线；平时启动 ddl-auto=update 会自动建表补列。
 -- 空库重建可以整份按 01→06 顺序执行（H2 RUNSCRIPT，或把内容贴进 h2-console）。
 
