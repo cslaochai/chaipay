@@ -229,6 +229,16 @@ export function channelType(v) {
   return CHANNEL_TYPE[v] || v || '-'
 }
 
+/** 逗号/斜杠分隔的代码列表（币种、国家）：逐项翻中文，未收录的回退原码 */
+export function codeList(text, fn) {
+  if (!text) return '-'
+  return String(text)
+    .split(/[,，/、\s]+/)
+    .filter(Boolean)
+    .map(fn || (x => x))
+    .join('、')
+}
+
 /** 充值渠道：BANK_SIM / CARD_SIM / ADMIN */
 export const RECHARGE_CHANNEL = { BANK_SIM: '银行转账', CARD_SIM: '快捷支付', ADMIN: '运营补单' }
 
@@ -264,10 +274,16 @@ export function refText(no) {
   return s
 }
 
-/** 平台流水号：只露后 8 位，前面全是系统前缀，没必要占一行 */
+/**
+ * 平台流水号：形如 PAY20261210153012345，中段是毫秒时间戳，整串排下来太长。
+ * 列表里只留前缀 + 后 6 位，完整号挂在 title / 详情里。
+ */
 export function intentTail(no) {
   const s = String(no || '')
-  return s.length > 8 ? `…${s.slice(-8)}` : s
+  if (!s) return '-'
+  const m = /^([A-Za-z]{2,4})(\d{10,})$/.exec(s)
+  if (m) return `${m[1].toUpperCase()}…${m[2].slice(-6)}`
+  return s.length > 12 ? `${s.slice(0, 4)}…${s.slice(-6)}` : s
 }
 
 /** 账本科目名：兼容早期库里写死的科目名，展示时统一成中性叫法 */

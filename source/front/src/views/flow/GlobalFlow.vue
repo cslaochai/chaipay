@@ -1,6 +1,7 @@
 <script setup>
 import mapflowApi from '@/api/mapflow'
 import { buildGlobalLinks } from '@/lib/flowMap'
+import { CROSS_SETTLE } from '@/lib/geo'
 import { amount, currencyText, time } from '@/lib/format'
 import FlowMapPanel from './FlowMapPanel.vue'
 
@@ -10,10 +11,11 @@ const latest = (s) => (s?.flows || [])[0]
 <template>
   <FlowMapPanel
     title="全球跨境结算流向"
-    subtitle="境外买家 / 商户 → 境内清算中心"
+    subtitle="境外买家 / 商户 → 上海 CIPS 跨境清算"
     map-name="world"
     :zoom="1.3"
     line-color="#1269b5"
+    :settle="CROSS_SETTLE"
     tooltip-kind="global"
     :loader="mapflowApi.global"
     :builder="buildGlobalLinks"

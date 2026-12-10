@@ -64,11 +64,24 @@ export const WORLD_NAME_CN = {
   Nigeria: '尼日利亚', Kenya: '肯尼亚', Morocco: '摩洛哥'
 }
 
-/** 境内清算中心（上海），两张图的汇聚终点 */
-export const SETTLE_CENTER = {
+/**
+ * 跨境落地节点（上海）：人民币跨境清算走 CIPS，运营机构跨境银行间支付清算公司注册在上海，
+ * 境外买家的钱最后是在这里做「一点接入、集中清算」。
+ */
+export const CROSS_SETTLE = {
   code: 'CN-SH',
-  name: '境内清算中心·上海',
+  name: '上海·CIPS 跨境清算',
   coord: [121.47, 31.23]
+}
+
+/**
+ * 境内本币落地节点（北京）：大额实时、小额批量、网上支付跨行清算都归央行清算总中心，
+ * 国内收单与院内扫码的钱最后汇到北京，不是上海。
+ */
+export const DOMESTIC_CLEARING = {
+  code: 'CN-BJ',
+  name: '北京·央行清算总中心',
+  coord: [116.4, 39.9]
 }
 
 /** 国内患者侧城市池 -> 经纬度，与后端散列城市池保持一致 */

@@ -6,7 +6,7 @@ import api from '@/api'
 import DetailDialog from '@/components/DetailDialog.vue'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
-import { amount, statusText, statusType, time, channelName } from '@/lib/format'
+import { amount, statusText, statusType, time, channelName, currencyText, currencyFull, intentTail } from '@/lib/format'
 
 const route = useRoute()
 const records = ref([])
@@ -25,12 +25,12 @@ const detail = reactive({ open: false, title: '详情', subject: '', subtitle: '
 function showException(row) {
   detail.title = '对账差异详情'
   detail.subject = row.intentNo || row.reconId
-  detail.subtitle = `${channelName(row.channelCode)} · ${row.currency}`
+  detail.subtitle = `${channelName(row.channelCode)} · ${currencyFull(row.currency)}`
   detail.status = { text: statusText(row.status), type: statusType(row.status) }
   detail.fields = [
     { label: '差异类型', value: statusText(row.status) },
     { label: '渠道', value: channelName(row.channelCode) },
-    { label: '币种', value: row.currency },
+    { label: '币种', value: currencyFull(row.currency) },
     { label: '交易单号', value: row.intentNo, mono: true },
     { label: '内部金额', value: amount(row.internalAmountMinor, row.currency), mono: true },
     { label: '渠道金额', value: amount(row.channelAmountMinor, row.currency), mono: true },
@@ -52,7 +52,7 @@ function showRecord(row) {
     { label: '渠道流水号', value: row.channelRef, mono: true },
     { label: '内部金额', value: amount(row.internalAmountMinor, row.currency), mono: true },
     { label: '渠道金额', value: amount(row.channelAmountMinor, row.currency), mono: true },
-    { label: '币种', value: row.currency },
+    { label: '币种', value: currencyFull(row.currency) },
     { label: '状态', value: statusText(row.status) },
     { label: '生成时间', value: time(row.createdAt) }
   ]
@@ -150,9 +150,23 @@ onMounted(() => {
                 <el-tag size="small" :type="statusType(row.status)">{{ statusText(row.status) }}</el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="channelCode" label="渠道" width="140" />
-            <el-table-column prop="currency" label="币种" width="70" />
-            <el-table-column class-name="font-mono" prop="intentNo" label="交易单号" min-width="190" />
+            <el-table-column label="渠道" width="150">
+              <template #default="{ row }">{{ channelName(row.channelCode) }}</template>
+            </el-table-column>
+            <el-table-column label="币种" width="90">
+              <template #default="{ row }">
+                <el-tooltip :content="row.currency" placement="top">
+                  <span>{{ currencyText(row.currency) }}</span>
+                </el-tooltip>
+              </template>
+            </el-table-column>
+            <el-table-column class-name="font-mono" label="交易单号" min-width="150">
+              <template #default="{ row }">
+                <el-tooltip :content="row.intentNo" placement="top">
+                  <span>{{ intentTail(row.intentNo) }}</span>
+                </el-tooltip>
+              </template>
+            </el-table-column>
             <el-table-column label="内部金额" width="130" align="right">
               <template #default="{ row }"><span class="num">{{ amount(row.internalAmountMinor, row.currency) }}</span></template>
             </el-table-column>
@@ -188,8 +202,16 @@ onMounted(() => {
           <el-table v-loading="loading" :data="recRows" size="small" stripe>
             <el-table-column class-name="font-mono" prop="reconId" label="对账ID" min-width="190" />
             <el-table-column prop="reconDate" label="对账日" width="110" />
-            <el-table-column prop="channelCode" label="渠道" width="130" />
-            <el-table-column prop="channelRef" label="渠道流水号" min-width="160" />
+            <el-table-column label="渠道" width="150">
+              <template #default="{ row }">{{ channelName(row.channelCode) }}</template>
+            </el-table-column>
+            <el-table-column label="渠道流水号" min-width="160">
+              <template #default="{ row }">
+                <el-tooltip :content="row.channelRef" placement="top">
+                  <span class="font-mono">{{ row.channelRef }}</span>
+                </el-tooltip>
+              </template>
+            </el-table-column>
             <el-table-column label="内部/渠道" width="200" align="right">
               <template #default="{ row }">
                 <span class="num">{{ amount(row.internalAmountMinor, row.currency) }} / {{ amount(row.channelAmountMinor, row.currency) }}</span>

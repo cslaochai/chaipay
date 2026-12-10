@@ -1,7 +1,7 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import api from '@/api'
-import { amount, decimals, time } from '@/lib/format'
+import { amount, decimals, time, currencyFull, currencyText, intentTail } from '@/lib/format'
 
 const merchants = ref([])
 const quoting = ref(false)
@@ -55,12 +55,12 @@ onMounted(async () => {
           </el-form-item>
           <el-form-item label="货币对">
             <div class="toolbar">
-              <el-select v-model="form.baseCurrency" style="width: 110px">
-                <el-option v-for="c in ['USD', 'EUR', 'GBP', 'JPY', 'HKD', 'SGD', 'THB', 'MYR', 'AUD']" :key="c" :label="c" :value="c" />
+              <el-select v-model="form.baseCurrency" style="width: 140px">
+                <el-option v-for="c in ['USD', 'EUR', 'GBP', 'JPY', 'HKD', 'SGD', 'THB', 'MYR', 'AUD']" :key="c" :label="currencyFull(c)" :value="c" />
               </el-select>
               <span class="muted">兑</span>
-              <el-select v-model="form.quoteCurrency" style="width: 110px">
-                <el-option v-for="c in ['CNY', 'USD', 'EUR', 'GBP', 'SGD', 'HKD', 'JPY']" :key="c" :label="c" :value="c" />
+              <el-select v-model="form.quoteCurrency" style="width: 140px">
+                <el-option v-for="c in ['CNY', 'USD', 'EUR', 'GBP', 'SGD', 'HKD', 'JPY']" :key="c" :label="currencyFull(c)" :value="c" />
               </el-select>
               <el-button v-perm="'fx:quote'" type="primary" :loading="quoting" @click="askQuote">报价</el-button>
             </div>
@@ -68,7 +68,7 @@ onMounted(async () => {
         </el-form>
 
         <div v-if="quote" class="quote-card">
-          <div class="quote-no">{{ quote.quoteNo }}</div>
+          <div class="quote-no">{{ intentTail(quote.quoteNo) }}</div>
           <div class="quote-grid">
             <div>
               <div class="lbl">中间价</div>
@@ -92,22 +92,22 @@ onMounted(async () => {
         <template v-if="quote">
           <div class="toolbar">
             <el-input-number v-model="calc.amount" :min="0.01" :precision="2" :step="10" style="width: 160px" />
-            <span class="muted">{{ quote.baseCurrency }}</span>
+            <span class="muted">{{ currencyFull(quote.baseCurrency) }}</span>
             <el-button :loading="calc.loading" @click="convert">换算</el-button>
           </div>
 
           <div v-if="calc.result" class="result">
             <div class="result-row">
               <span>商户实得</span>
-              <span class="num strong">{{ amount(calc.result.quoteAmountMinor, calc.result.quoteCurrency) }} {{ calc.result.quoteCurrency }}</span>
+              <span class="num strong">{{ amount(calc.result.quoteAmountMinor, calc.result.quoteCurrency) }} {{ currencyText(calc.result.quoteCurrency) }}</span>
             </div>
             <div class="result-row">
               <span>按中间价应得</span>
-              <span class="num">{{ amount(calc.result.midAmountMinor, calc.result.quoteCurrency) }} {{ calc.result.quoteCurrency }}</span>
+              <span class="num">{{ amount(calc.result.midAmountMinor, calc.result.quoteCurrency) }} {{ currencyText(calc.result.quoteCurrency) }}</span>
             </div>
             <div class="result-row">
               <span>点差收入</span>
-              <span class="num accent">{{ amount(calc.result.spreadIncomeMinor, calc.result.quoteCurrency) }} {{ calc.result.quoteCurrency }}</span>
+              <span class="num accent">{{ amount(calc.result.spreadIncomeMinor, calc.result.quoteCurrency) }} {{ currencyText(calc.result.quoteCurrency) }}</span>
             </div>
           </div>
         </template>

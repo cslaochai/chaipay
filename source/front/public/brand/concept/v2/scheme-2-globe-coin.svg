@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <rect width="240" height="240" fill="#ffffff"/>
+  <!-- 硬币币面 -->
+  <circle cx="120" cy="120" r="86" fill="#f7fbff" stroke="#0A3D6B" stroke-width="16"/>
+  <!-- 币边齿纹 -->
+  <g stroke="#0A3D6B" stroke-width="3" stroke-linecap="round">
+    <line x1="120" y1="34" x2="120" y2="42"/>
+    <line x1="163" y1="42" x2="159" y2="49"/>
+    <line x1="198" y1="77" x2="191" y2="81"/>
+    <line x1="206" y1="120" x2="198" y2="120"/>
+    <line x1="198" y1="163" x2="191" y2="159"/>
+    <line x1="163" y1="198" x2="159" y2="191"/>
+    <line x1="120" y1="206" x2="120" y2="198"/>
+    <line x1="77" y1="198" x2="81" y2="191"/>
+    <line x1="42" y1="163" x2="49" y2="159"/>
+    <line x1="34" y1="120" x2="42" y2="120"/>
+    <line x1="42" y1="77" x2="49" y2="81"/>
+    <line x1="77" y1="42" x2="81" y2="49"/>
+  </g>
+  <!-- 地球：国际链路 -->
+  <circle cx="120" cy="120" r="40" fill="#ffffff" stroke="#1269B5" stroke-width="5"/>
+  <ellipse cx="120" cy="120" rx="40" ry="16" fill="none" stroke="#1269B5" stroke-width="3"/>
+  <line x1="120" y1="80" x2="120" y2="160" stroke="#1269B5" stroke-width="3"/>
+  <path d="M104 104 q10 -6 18 2 q-4 10 -14 8 z" fill="#1269B5"/>
+  <path d="M128 128 q10 4 12 12 q-10 6 -16 -2 z" fill="#1269B5"/>
+  <!-- 右下 C 形角弧 -->
+  <path d="M 152 136 A 22 22 0 1 1 136 152"
+        fill="none" stroke="#0E9488" stroke-width="6" stroke-linecap="round"/>
+</svg>

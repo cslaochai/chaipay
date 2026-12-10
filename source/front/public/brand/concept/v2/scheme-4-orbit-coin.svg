@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <rect width="240" height="240" fill="#ffffff"/>
+  <!-- 环球轨道：国际清算网络 -->
+  <ellipse cx="120" cy="120" rx="86" ry="32" fill="none" stroke="#1269B5" stroke-width="4" stroke-dasharray="7 6"/>
+  <!-- 中央方孔钱：国内钱币形制 -->
+  <circle cx="120" cy="120" r="56" fill="#ffffff" stroke="#0A3D6B" stroke-width="14"/>
+  <rect x="108" y="108" width="24" height="24" fill="#0A3D6B"/>
+  <!-- 轨道节点：多币种接入 -->
+  <circle cx="120" cy="88" r="6" fill="#0E9488"/>
+  <circle cx="196" cy="120" r="6" fill="#0E9488"/>
+  <circle cx="44" cy="120" r="6" fill="#0E9488"/>
+  <!-- 方孔右侧 C 形负弧 -->
+  <path d="M 150 108 A 18 18 0 1 1 150 132"
+        fill="none" stroke="#1269B5" stroke-width="6" stroke-linecap="round"/>
+</svg>

@@ -2,7 +2,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import api from '@/api'
 import DetailDialog from '@/components/DetailDialog.vue'
-import { percent, statusType, time, channelName, channelType } from '@/lib/format'
+import { percent, statusType, time, channelName, channelType, currencyText, countryText, codeList } from '@/lib/format'
 
 const list = ref([])
 const loading = ref(false)
@@ -17,8 +17,8 @@ function showDetail(row) {
     { label: '通道名称', value: channelName(row.code, row.name) },
     { label: '通道编码', value: row.code, mono: true },
     { label: '通道类型', value: channelType(row.type) },
-    { label: '支持币种', value: row.supportedCurrencies },
-    { label: '支持国家', value: row.supportedCountries },
+    { label: '支持币种', value: codeList(row.supportedCurrencies, currencyText) },
+    { label: '支持国家', value: codeList(row.supportedCountries, countryText) },
     { label: '通道成本', value: `${row.costBps} bps`, mono: true },
     { label: '授权成功率', value: percent(row.authRate), mono: true },
     { label: '优先级', value: row.priority },
@@ -78,8 +78,12 @@ onMounted(load)
             <div class="cell-sub">{{ row.code }} · {{ channelType(row.type) }}</div>
           </template>
         </el-table-column>
-        <el-table-column prop="supportedCurrencies" label="支持币种" min-width="180" show-overflow-tooltip />
-        <el-table-column prop="supportedCountries" label="支持国家" min-width="140" show-overflow-tooltip />
+        <el-table-column label="支持币种" min-width="180" show-overflow-tooltip>
+          <template #default="{ row }">{{ codeList(row.supportedCurrencies, currencyText) }}</template>
+        </el-table-column>
+        <el-table-column label="支持国家" min-width="160" show-overflow-tooltip>
+          <template #default="{ row }">{{ codeList(row.supportedCountries, countryText) }}</template>
+        </el-table-column>
         <el-table-column label="成本" width="90" align="right">
           <template #default="{ row }"><span class="num">{{ row.costBps }} bps</span></template>
         </el-table-column>

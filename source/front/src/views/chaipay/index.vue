@@ -4,7 +4,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import chaipayApi from '@/api/chaipay'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
-import { amount, decimals, statusText, statusType, time } from '@/lib/format'
+import { amount, decimals, statusText, statusType, time, currencyText, currencyFull, intentTail } from '@/lib/format'
 
 const list = ref([])
 const loading = ref(false)
@@ -225,19 +225,30 @@ onMounted(load)
             <span class="hint">共 {{ total }} 笔</span>
           </div>
           <el-table :data="rows" :highlight-current-row="true" size="small" stripe>
-            <el-table-column class-name="font-mono" label="平台单号" width="200">
-              <template #default="{ row }"><span class="mono">{{ row.intentNo }}</span></template>
+            <el-table-column class-name="font-mono" label="平台单号" width="150">
+              <template #default="{ row }">
+                <el-tooltip :content="row.intentNo" placement="top">
+                  <span class="mono">{{ intentTail(row.intentNo) }}</span>
+                </el-tooltip>
+              </template>
             </el-table-column>
-            <el-table-column class-name="font-mono" label="网关交易号" width="190">
-              <template #default="{ row }"><span class="mono">{{ row.tradeNo }}</span></template>
+            <el-table-column class-name="font-mono" label="网关交易号" width="150">
+              <template #default="{ row }">
+                <el-tooltip :content="row.tradeNo" placement="top">
+                  <span class="mono">{{ intentTail(row.tradeNo) }}</span>
+                </el-tooltip>
+              </template>
             </el-table-column>
             <el-table-column label="状态" width="110">
               <template #default="{ row }">
                 <el-tag size="small" :type="statusType(row.status)" effect="plain">{{ statusText(row.status) }}</el-tag>
               </template>
             </el-table-column>
-            <el-table-column align="right" label="金额" width="120">
-              <template #default="{ row }">{{ amount(row.amountMinor, row.currency) }} {{ row.currency }}</template>
+            <el-table-column align="right" label="金额" width="150">
+              <template #default="{ row }">
+                <span class="num">{{ amount(row.amountMinor, row.currency) }}</span>
+                <span class="muted"> {{ currencyText(row.currency) }}</span>
+              </template>
             </el-table-column>
             <el-table-column label="核心状态" width="110">
               <template #default="{ row }">

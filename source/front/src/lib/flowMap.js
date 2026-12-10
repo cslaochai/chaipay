@@ -1,5 +1,5 @@
 import * as echarts from 'echarts'
-import { WORLD_NODES, WORLD_NAME_CN, SETTLE_CENTER, DOMESTIC_CITY_COORD } from '@/lib/geo'
+import { WORLD_NODES, WORLD_NAME_CN, CROSS_SETTLE, DOMESTIC_CLEARING, DOMESTIC_CITY_COORD } from '@/lib/geo'
 import { COUNTRY_CN } from '@/lib/countryCN'
 
 let geoRegistered = false
@@ -42,14 +42,14 @@ function toLines(flows, respLinks, resolveFrom, mapper) {
   return lines
 }
 
-/** 全球跨境链路：境外买家国家 → 境内清算中心 */
+/** 全球跨境链路：境外买家国家 → 上海 CIPS */
 export function buildGlobalLinks(resp) {
   const lines = toLines(resp.flows, resp.links,
     code => (WORLD_NODES[code] ? { name: WORLD_NODES[code].name, coord: WORLD_NODES[code].coord } : null),
     (f, from) => ({
       fromName: from.name,
-      toName: SETTLE_CENTER.name,
-      coords: [from.coord, SETTLE_CENTER.coord],
+      toName: CROSS_SETTLE.name,
+      coords: [from.coord, CROSS_SETTLE.coord],
       amountMinor: f.amountMinor,
       currency: f.currency,
       at: f.at,
@@ -58,14 +58,14 @@ export function buildGlobalLinks(resp) {
   return { lines, nodes: [] }
 }
 
-/** 国内本币流转：买家城市（含 HIS 院内扫码）→ 境内清算中心 */
+/** 国内本币流转：买家城市（含 HIS 院内扫码）→ 北京央行清算总中心 */
 export function buildDomesticLinks(resp) {
   const lines = toLines(resp.flows, resp.links,
     city => (DOMESTIC_CITY_COORD[city] ? { name: city, coord: DOMESTIC_CITY_COORD[city] } : null),
     (f, from) => ({
       fromName: from.name,
-      toName: SETTLE_CENTER.name,
-      coords: [from.coord, SETTLE_CENTER.coord],
+      toName: DOMESTIC_CLEARING.name,
+      coords: [from.coord, DOMESTIC_CLEARING.coord],
       amountMinor: f.amountMinor,
       currency: f.currency || 'CNY',
       at: f.at,

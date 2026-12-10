@@ -6,7 +6,7 @@ import api from '@/api'
 import DetailDialog from '@/components/DetailDialog.vue'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
-import { amount, statusText, statusType, time } from '@/lib/format'
+import { amount, statusText, statusType, time, currencyText, currencyFull } from '@/lib/format'
 
 const route = useRoute()
 const list = ref([])
@@ -26,7 +26,7 @@ function showDetail(row) {
     { label: '交易单号', value: row.intentNo, mono: true },
     { label: '商户号', value: row.merchantNo },
     { label: '争议金额', value: amount(row.amountMinor, row.currency), mono: true, strong: true },
-    { label: '币种', value: row.currency },
+    { label: '币种', value: currencyFull(row.currency) },
     { label: '原因码', value: row.reasonCode },
     { label: '状态', value: statusText(row.status) },
     { label: '举证截止', value: time(row.evidenceDeadline) },
@@ -127,7 +127,8 @@ onMounted(() => {
         <el-table-column prop="merchantNo" label="商户" width="130" />
         <el-table-column label="金额" width="150" align="right">
           <template #default="{ row }">
-            <span class="num">{{ amount(row.amountMinor, row.currency) }} {{ row.currency }}</span>
+            <span class="num">{{ amount(row.amountMinor, row.currency) }}</span>
+            <span class="muted">{{ currencyText(row.currency) }}</span>
           </template>
         </el-table-column>
         <el-table-column prop="reasonCode" label="原因码" width="90" />

@@ -2,14 +2,18 @@
 import { ref, onMounted, onUnmounted, nextTick } from 'vue'
 import * as echarts from 'echarts'
 import { registerFlowMaps, mapBaseOption, lineKey } from '@/lib/flowMap'
-import { SETTLE_CENTER } from '@/lib/geo'
+import { CROSS_SETTLE } from '@/lib/geo'
 
-/** 轮询节奏：两秒问一次后端有没有新流水 */
-const POLL_MS = 2000
+/** 轮询节奏：高频造数时一秒一问，新单才能按真实时刻错开进场 */
+const POLL_MS = 1000
 /** 一笔成交从起点到清算中心飞多久，飞完这条线再淡出 */
 const FLY_MS = 3800
 /** 到站后中心点扩散一圈涟漪的时间 */
 const RIPPLE_MS = 700
+/** 同屏最多几条飞线：再多人眼也分不清，还会拖慢逐帧绘制 */
+const MAX_ACTIVE = 48
+/** 后端时刻最多能追认多久的延迟，超出的按刚出发处理 */
+const MAX_LAG = FLY_MS * 0.92
 
 const props = defineProps({
   title: String,
@@ -18,6 +22,8 @@ const props = defineProps({
   zoom: { type: Number, default: 1.2 },
   center: { type: Array, default: undefined },
   lineColor: { type: String, default: '#1269b5' },
+  /** 汇聚终点：跨境图是上海 CIPS，国内图是北京清算总中心 */
+  settle: { type: Object, default: () => CROSS_SETTLE },
   tooltipKind: { type: String, default: 'global' },
   loader: { type: Function, required: true },
   builder: { type: Function, required: true }
@@ -59,6 +65,12 @@ function hexA(hex, a) {
   const s = String(hex).replace('#', '')
   const n = parseInt(s.length === 3 ? s.split('').map(x => x + x).join('') : s, 16)
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`
+}
+
+/** 后端 LocalDateTime 形如「2026-12-10 14:03:05」，换成毫秒；解析不了返回 NaN */
+function atMs(s) {
+  if (!s) return NaN
+  return Date.parse(String(s).replace(' ', 'T'))
 }
 
 function project(coord) {
@@ -116,7 +128,7 @@ function frame(ts) {
   const h = chart.getHeight()
   ctx.clearRect(0, 0, w, h)
 
-  const center = project(SETTLE_CENTER.coord)
+  const center = project(props.settle.coord)
   if (!center) return
 
   for (let i = flows.length - 1; i >= 0; i--) {
@@ -167,6 +179,7 @@ function frame(ts) {
   ctx.textAlign = 'left'
   ctx.textBaseline = 'middle'
   const placed = []
+  const named = new Set()
   const fits = (x, y, bw, bh) => !placed.some(r => x < r.x + r.w && x + bw > r.x && y < r.y + r.h && y + bh > r.y)
 
   items.forEach(({ f, p0, c, age }) => {
@@ -195,25 +208,29 @@ function frame(ts) {
 
     const tw = ctx.measureText(f.name).width
     const th = 13
-    const cands = [
-      [p0[0] + 7, p0[1]],
-      [p0[0] + 7, p0[1] - 14],
-      [p0[0] + 7, p0[1] + 14],
-      [p0[0] - tw - 7, p0[1]],
-      [p0[0] - tw - 7, p0[1] - 14]
-    ]
-    let pos = cands[cands.length - 1]
-    for (const [cx, cy] of cands) {
-      if (fits(cx - 1, cy - th / 2, tw + 2, th)) { pos = [cx, cy]; break }
+    // 同一个来源同时飞来好几笔时只标一次名，否则地名会叠成一坨
+    if (!named.has(f.name)) {
+      named.add(f.name)
+      const cands = [
+        [p0[0] + 7, p0[1]],
+        [p0[0] + 7, p0[1] - 14],
+        [p0[0] + 7, p0[1] + 14],
+        [p0[0] - tw - 7, p0[1]],
+        [p0[0] - tw - 7, p0[1] - 14]
+      ]
+      let pos = cands[cands.length - 1]
+      for (const [cx, cy] of cands) {
+        if (fits(cx - 1, cy - th / 2, tw + 2, th)) { pos = [cx, cy]; break }
+      }
+      placed.push({ x: pos[0] - 1, y: pos[1] - th / 2, w: tw + 2, h: th })
+      ctx.globalAlpha = fade
+      ctx.lineWidth = 3
+      ctx.strokeStyle = '#fff'
+      ctx.strokeText(f.name, pos[0], pos[1])
+      ctx.fillStyle = '#33526b'
+      ctx.fillText(f.name, pos[0], pos[1])
+      ctx.globalAlpha = 1
     }
-    placed.push({ x: pos[0] - 1, y: pos[1] - th / 2, w: tw + 2, h: th })
-    ctx.globalAlpha = fade
-    ctx.lineWidth = 3
-    ctx.strokeStyle = '#fff'
-    ctx.strokeText(f.name, pos[0], pos[1])
-    ctx.fillStyle = '#33526b'
-    ctx.fillText(f.name, pos[0], pos[1])
-    ctx.globalAlpha = 1
 
     // 光点：一团柔光带个亮点，压在轨迹头部
     const head = quad(p0, c, center, t)
@@ -246,9 +263,9 @@ function frame(ts) {
   ctx.font = '600 11px "PingFang SC", "Microsoft YaHei", sans-serif'
   ctx.lineWidth = 3
   ctx.strokeStyle = '#fff'
-  ctx.strokeText(SETTLE_CENTER.name, center[0] + 10, center[1] + 16)
+  ctx.strokeText(props.settle.name, center[0] + 10, center[1] + 16)
   ctx.fillStyle = '#0e528f'
-  ctx.fillText(SETTLE_CENTER.name, center[0] + 10, center[1] + 16)
+  ctx.fillText(props.settle.name, center[0] + 10, center[1] + 16)
 }
 
 async function load() {
@@ -277,6 +294,9 @@ async function load() {
     }
 
     const now = performance.now()
+    // 浏览器和后台同一台机器，用后端发生的时刻换算动画起点：
+    // 一秒内可能来了四五笔，各自从自己那一刻起飞，不会一拍一撮同时冒出来
+    const wall = Date.now()
     lines.forEach(l => {
       const k = lineKey(l)
       let isNew = false
@@ -292,6 +312,8 @@ async function load() {
         isNew = true
       }
       if (!isNew) return
+      const early = wall - atMs(l.at)
+      const lag = Number.isFinite(early) ? Math.min(Math.max(early, 0), MAX_LAG) : 0
       const idx = flows.findIndex(f => f.key === k)
       if (idx >= 0) flows.splice(idx, 1)
       flows.push({
@@ -301,10 +323,17 @@ async function load() {
         amountMinor: l.amountMinor,
         currency: l.currency,
         count: l.count,
-        addedAt: now,
+        addedAt: now - lag,
         curve: curveOf(k)
       })
     })
+    // 高频时挂太多线只会糊成一团，超出的按先来先走
+    while (flows.length > MAX_ACTIVE) flows.shift()
+    // 只记最近这么多笔的键，跑一整天也不会把 set 撑大
+    if (known.size > 1500) {
+      known.clear()
+      lines.forEach(l => known.add(lineKey(l)))
+    }
     flowCount.value = flows.length
   } catch (e) {
     failed.value = e?.message || '接口异常'
@@ -360,6 +389,7 @@ onUnmounted(() => {
     <div class="panel map-panel">
       <div class="panel-title">
         <h3>{{ subtitle }}</h3>
+        <span class="hint">页面打开后真实成交的支付，会从来源地拉出一条连线飞向{{ settle.name }}，到站后连线淡出</span>
       </div>
 
       <div class="map-wrap">

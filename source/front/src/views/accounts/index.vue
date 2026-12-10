@@ -2,7 +2,7 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import accountApi from '@/api/account'
-import { amount, decimals, statusText, statusType, time, rechargeChannelText } from '@/lib/format'
+import { amount, decimals, statusText, statusType, time, rechargeChannelText, currencyFull, currencyText } from '@/lib/format'
 
 const accounts = ref([])
 const selected = ref(null)
@@ -271,6 +271,9 @@ onMounted(async () => {
                 <div class="muted">{{ row.ownerType }} · {{ row.ownerId }}</div>
               </template>
             </el-table-column>
+            <el-table-column label="币种" width="86">
+              <template #default="{ row }">{{ currencyText(row.currency) }}</template>
+            </el-table-column>
             <el-table-column label="可用 / 冻结" width="130" align="right">
               <template #default="{ row }">
                 {{ amount(row.availableMinor, row.currency) }}
@@ -294,7 +297,10 @@ onMounted(async () => {
       <el-col :span="14">
         <div class="panel">
           <div class="panel-title">
-            <h3>{{ selected ? selected.ownerName + ' · ' + selected.accountNo : '账户详情' }}</h3>
+            <h3>
+              {{ selected ? selected.ownerName + ' · ' + selected.accountNo : '账户详情' }}
+              <span v-if="selected" class="muted" style="font-weight: 400"> · {{ currencyFull(selected.currency) }}</span>
+            </h3>
             <div class="toolbar" v-if="selected">
               <el-button v-perm="'account:operate'" size="small" @click="rechargeDialog.open = true">充值</el-button>
               <el-button v-perm="'account:operate'" size="small" @click="withdrawDialog.open = true">提现</el-button>
@@ -502,7 +508,7 @@ onMounted(async () => {
         </el-form-item>
         <el-form-item label="币种">
           <el-select v-model="accountDialog.form.currency" style="width: 100%">
-            <el-option v-for="c in ['CNY', 'USD', 'HKD', 'EUR']" :key="c" :label="c" :value="c" />
+            <el-option v-for="c in ['CNY', 'USD', 'HKD', 'EUR']" :key="c" :label="currencyFull(c)" :value="c" />
           </el-select>
         </el-form-item>
       </el-form>

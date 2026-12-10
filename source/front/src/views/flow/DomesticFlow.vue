@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import mapflowApi from '@/api/mapflow'
 import { buildDomesticLinks } from '@/lib/flowMap'
+import { DOMESTIC_CLEARING } from '@/lib/geo'
 import { amount, currencyText, time } from '@/lib/format'
 import FlowMapPanel from './FlowMapPanel.vue'
 
@@ -13,11 +14,12 @@ const merchantCount = (s) => (s?.flows || []).filter(f => f.source === 'MERCHANT
 <template>
   <FlowMapPanel
     title="国内支付流转"
-    subtitle="国内本币收单 / 院内扫码 → 境内清算中心"
+    subtitle="国内本币收单 / 院内扫码 → 北京·央行清算总中心"
     map-name="china"
     :zoom="1.62"
     :center="[104.2, 35.2]"
     line-color="#0e9488"
+    :settle="DOMESTIC_CLEARING"
     tooltip-kind="domestic"
     :loader="mapflowApi.domestic"
     :builder="buildDomesticLinks"

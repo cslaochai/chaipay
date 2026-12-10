@@ -6,7 +6,7 @@ import api from '@/api'
 import DetailDialog from '@/components/DetailDialog.vue'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
-import { amount, money, statusText, statusType, time } from '@/lib/format'
+import { amount, money, statusText, statusType, time, currencyText, currencyFull, channelName, intentTail } from '@/lib/format'
 
 const route = useRoute()
 const router = useRouter()
@@ -34,15 +34,31 @@ const scheduleDialog = reactive({
 
 const detail = reactive({ open: false, title: '详情', subject: '', subtitle: '', status: null, fields: [] })
 
+/** 结算政策里的枚举都存英文，界面统一出口中文 */
+const SCOPE = { GLOBAL: '全局', MERCHANT: '按商户', CHANNEL: '按通道', CURRENCY: '按币种' }
+const CYCLE = { T0: 'T+0 实时', T1: 'T+1', T3: 'T+3', WEEKLY: '周结', MONTHLY: '月结' }
+const HOLIDAY = { NEXT: '顺延下一工作日', WORKDAY: '提前最近工作日', NONE: '不顺延' }
+
+const scopeText = v => SCOPE[v] || v || '-'
+const cycleText = v => CYCLE[v] || v || '-'
+const holidayText = v => HOLIDAY[v] || v || '-'
+
+function scopeRefText(scope, ref) {
+  if (!ref) return ''
+  if (scope === 'CURRENCY') return currencyText(ref)
+  if (scope === 'CHANNEL') return channelName(ref)
+  return ref
+}
+
 function showPayable(row) {
   detail.title = '待打款详情'
   detail.subject = row.merchantName || row.merchantNo
-  detail.subtitle = `${row.merchantNo} · ${row.currency}`
+  detail.subtitle = `${row.merchantNo} · ${currencyFull(row.currency)}`
   detail.status = null
   detail.fields = [
     { label: '商户号', value: row.merchantNo },
     { label: '商户名称', value: row.merchantName },
-    { label: '币种', value: row.currency },
+    { label: '币种', value: currencyFull(row.currency) },
     { label: '可结算金额', value: money(row.payableMinor, row.currency), mono: true, strong: true },
     { label: '结算账户', value: row.accountNo }
   ]
@@ -52,12 +68,12 @@ function showPayable(row) {
 function showPayout(row) {
   detail.title = '打款详情'
   detail.subject = row.payoutNo
-  detail.subtitle = `${row.merchantNo} · ${row.currency}`
+  detail.subtitle = `${row.merchantNo} · ${currencyFull(row.currency)}`
   detail.status = { text: '已打款', type: 'success' }
   detail.fields = [
     { label: '打款单号', value: row.payoutNo, mono: true },
     { label: '商户号', value: row.merchantNo },
-    { label: '币种', value: row.currency },
+    { label: '币种', value: currencyFull(row.currency) },
     { label: '打款金额', value: money(row.amountMinor, row.currency), mono: true, strong: true },
     { label: '打款时间', value: time(row.createdAt) }
   ]
@@ -310,11 +326,17 @@ onMounted(async () => {
       <el-tabs v-model="tab" @tab-change="onTabChange">
         <el-tab-pane :label="`清算批次（${batchTotal}）`" name="batches">
           <el-table v-loading="loading" :data="batchRows" size="small" stripe>
-            <el-table-column class-name="font-mono" prop="batchNo" label="批次号" min-width="230" />
-            <el-table-column prop="channelName" label="渠道" min-width="150" />
+            <el-table-column class-name="font-mono" prop="batchNo" label="批次号" min-width="220" show-overflow-tooltip />
+            <el-table-column label="渠道" min-width="150">
+              <template #default="{ row }">{{ channelName(row.channelCode, row.channelName) }}</template>
+            </el-table-column>
             <el-table-column prop="settleDate" label="结算日" width="110" />
-            <el-table-column label="币种" width="80">
-              <template #default="{ row }">{{ row.currency }}</template>
+            <el-table-column label="币种" width="90">
+              <template #default="{ row }">
+                <el-tooltip :content="row.currency" placement="top">
+                  <span>{{ currencyText(row.currency) }}</span>
+                </el-tooltip>
+              </template>
             </el-table-column>
             <el-table-column label="交易总额" width="160" align="right">
               <template #default="{ row }"><span class="num">{{ amount(row.grossMinor, row.currency) }}</span></template>
@@ -360,7 +382,13 @@ onMounted(async () => {
                 <div class="muted">{{ row.merchantNo }}</div>
               </template>
             </el-table-column>
-            <el-table-column prop="currency" label="币种" width="80" />
+            <el-table-column label="币种" width="90">
+              <template #default="{ row }">
+                <el-tooltip :content="row.currency" placement="top">
+                  <span>{{ currencyText(row.currency) }}</span>
+                </el-tooltip>
+              </template>
+            </el-table-column>
             <el-table-column label="可结算金额" width="170" align="right">
               <template #default="{ row }"><span class="num strong">{{ money(row.payableMinor, row.currency) }}</span></template>
             </el-table-column>
@@ -398,8 +426,16 @@ onMounted(async () => {
                 <el-button link type="primary" @click="goMerchant(row.merchantNo)">{{ row.merchantName || row.merchantNo }}</el-button>
               </template>
             </el-table-column>
-            <el-table-column prop="channelCode" label="渠道" width="130" />
-            <el-table-column prop="currency" label="币种" width="80" />
+            <el-table-column label="渠道" width="150">
+              <template #default="{ row }">{{ channelName(row.channelCode, row.channelName) }}</template>
+            </el-table-column>
+            <el-table-column label="币种" width="90">
+              <template #default="{ row }">
+                <el-tooltip :content="row.currency" placement="top">
+                  <span>{{ currencyText(row.currency) }}</span>
+                </el-tooltip>
+              </template>
+            </el-table-column>
             <el-table-column label="交易总额" width="150" align="right">
               <template #default="{ row }"><span class="num">{{ amount(row.grossMinor, row.currency) }}</span></template>
             </el-table-column>
@@ -498,15 +534,23 @@ onMounted(async () => {
           </div>
           <el-table v-loading="loading" :data="scheduleRows" size="small" stripe>
             <el-table-column label="范围" width="150">
-              <template #default="{ row }">{{ row.scope }}<span v-if="row.scopeRef" class="muted"> · {{ row.scopeRef }}</span></template>
+              <template #default="{ row }">
+                {{ scopeText(row.scope) }}<span v-if="row.scopeRef" class="muted"> · {{ scopeRefText(row.scope, row.scopeRef) }}</span>
+              </template>
             </el-table-column>
-            <el-table-column prop="cycleType" label="周期" width="100" />
+            <el-table-column label="周期" width="110">
+              <template #default="{ row }">{{ cycleText(row.cycleType) }}</template>
+            </el-table-column>
             <el-table-column prop="cutoffTime" label="日切时点" width="120" />
             <el-table-column label="起打金额" width="140" align="right">
               <template #default="{ row }">{{ money(row.minAmountMinor, row.currency === '*' ? 'CNY' : row.currency) }}</template>
             </el-table-column>
-            <el-table-column prop="currency" label="币种" width="80" />
-            <el-table-column prop="holidayRule" label="节假日" width="100" />
+            <el-table-column label="币种" width="90">
+              <template #default="{ row }">{{ row.currency === '*' ? '全部币种' : currencyText(row.currency) }}</template>
+            </el-table-column>
+            <el-table-column label="节假日" width="150">
+              <template #default="{ row }">{{ holidayText(row.holidayRule) }}</template>
+            </el-table-column>
             <el-table-column label="状态" width="100">
               <template #default="{ row }">
                 <el-tag :type="row.status === 'ENABLED' ? 'success' : 'info'" effect="plain" size="small">
@@ -536,7 +580,9 @@ onMounted(async () => {
                 <el-button link type="primary" @click="goMerchant(row.merchantNo)">{{ row.merchantNo }}</el-button>
               </template>
             </el-table-column>
-            <el-table-column prop="currency" label="币种" width="80" />
+            <el-table-column label="币种" width="90">
+              <template #default="{ row }">{{ currencyText(row.currency) }}</template>
+            </el-table-column>
             <el-table-column label="打款金额" width="170" align="right">
               <template #default="{ row }"><span class="num strong">{{ money(row.amountMinor, row.currency) }}</span></template>
             </el-table-column>
@@ -568,7 +614,7 @@ onMounted(async () => {
         <div class="drawer-head">
           <div>
             <div class="drawer-title">{{ drawer.batch.batchNo }}</div>
-            <div class="muted">{{ drawer.batch.channelName }} · {{ drawer.batch.settleDate }} · {{ drawer.batch.currency }}</div>
+            <div class="muted">{{ channelName(drawer.batch.channelCode, drawer.batch.channelName) }} · {{ drawer.batch.settleDate }} · {{ currencyFull(drawer.batch.currency) }}</div>
           </div>
           <el-tag :type="statusType(drawer.batch.status)" effect="dark">{{ statusText(drawer.batch.status) }}</el-tag>
         </div>
@@ -590,8 +636,20 @@ onMounted(async () => {
 
         <el-skeleton v-if="drawer.loading" :rows="5" animated />
         <el-table v-else :data="drawer.items" size="small">
-          <el-table-column prop="intentNo" label="支付单号" min-width="190" />
-          <el-table-column prop="attemptNo" label="通道尝试号" min-width="190" />
+          <el-table-column label="支付单号" min-width="140">
+            <template #default="{ row }">
+              <el-tooltip :content="row.intentNo" placement="top">
+                <span class="font-mono">{{ intentTail(row.intentNo) }}</span>
+              </el-tooltip>
+            </template>
+          </el-table-column>
+          <el-table-column label="通道尝试号" min-width="140">
+            <template #default="{ row }">
+              <el-tooltip :content="row.attemptNo" placement="top">
+                <span class="font-mono">{{ intentTail(row.attemptNo) }}</span>
+              </el-tooltip>
+            </template>
+          </el-table-column>
           <el-table-column label="交易额" width="140" align="right">
             <template #default="{ row }">
               <span class="num">{{ amount(row.grossMinor, drawer.batch.currency) }}</span>
@@ -617,7 +675,7 @@ onMounted(async () => {
           <div>
             <div class="drawer-title">{{ orderDrawer.order.payoutNo }}</div>
             <div class="muted">
-              {{ orderDrawer.order.merchantNo }} · {{ orderDrawer.order.currency }} ·
+              {{ orderDrawer.order.merchantNo }} · {{ currencyFull(orderDrawer.order.currency) }} ·
               {{ orderDrawer.order.periodStart }} ~ {{ orderDrawer.order.periodEnd }}
             </div>
           </div>
@@ -661,7 +719,9 @@ onMounted(async () => {
               </span>
             </template>
           </el-table-column>
-          <el-table-column prop="currency" label="币种" width="80" />
+          <el-table-column label="币种" width="90">
+            <template #default="{ row }">{{ currencyText(row.currency) }}</template>
+          </el-table-column>
         </el-table>
       </div>
     </el-dialog>
@@ -693,11 +753,11 @@ onMounted(async () => {
         </el-form-item>
         <el-form-item label="起打金额">
           <el-input v-model="scheduleDialog.form.minAmount" type="number" placeholder="不足则顺延，0 表示不限">
-            <template #append>{{ scheduleDialog.form.currency === '*' ? 'CNY' : scheduleDialog.form.currency }}</template>
+            <template #append>{{ currencyText(scheduleDialog.form.currency === '*' ? 'CNY' : scheduleDialog.form.currency) }}</template>
           </el-input>
         </el-form-item>
         <el-form-item label="适用币种">
-          <el-input v-model="scheduleDialog.form.currency" placeholder="* 表示全部" />
+          <el-input v-model="scheduleDialog.form.currency" placeholder="填币种代码，* 表示全部" />
         </el-form-item>
         <el-form-item label="节假日">
           <el-select v-model="scheduleDialog.form.holidayRule" style="width: 100%">

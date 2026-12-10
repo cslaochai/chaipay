@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '@/api'
-import { amount, percent, statusText, statusType, time, channelName } from '@/lib/format'
+import { amount, percent, statusText, statusType, time, channelName, currencyText, intentTail } from '@/lib/format'
 
 const router = useRouter()
 const data = ref(null)
@@ -78,14 +78,25 @@ onUnmounted(() => timer && clearInterval(timer))
             <el-button text type="primary" @click="router.push('/payments')">全部交易</el-button>
           </div>
           <el-table :data="data.recentIntents" size="small">
-            <el-table-column prop="intentNo" label="支付单号" min-width="190" />
-            <el-table-column prop="merchantName" label="商户" min-width="130" />
-            <el-table-column label="金额" width="140" align="right">
+            <el-table-column label="支付单号" min-width="150">
               <template #default="{ row }">
-                <span class="num">{{ amount(row.amountMinor, row.currency) }} {{ row.currency }}</span>
+                <el-tooltip :content="row.intentNo" placement="top">
+                  <span class="font-mono">{{ intentTail(row.intentNo) }}</span>
+                </el-tooltip>
               </template>
             </el-table-column>
-            <el-table-column prop="channelCode" label="通道" width="130" />
+            <el-table-column prop="merchantName" label="商户" min-width="130" />
+            <el-table-column label="金额" width="150" align="right">
+              <template #default="{ row }">
+                <span class="num">{{ amount(row.amountMinor, row.currency) }}</span>
+                <span class="muted"> {{ currencyText(row.currency) }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="通道" width="150">
+              <template #default="{ row }">
+                <span>{{ row.channelCode ? channelName(row.channelCode) : '-' }}</span>
+              </template>
+            </el-table-column>
             <el-table-column label="状态" width="100">
               <template #default="{ row }">
                 <el-tag size="small" :type="statusType(row.status)">{{ statusText(row.status) }}</el-tag>
@@ -108,7 +119,7 @@ onUnmounted(() => timer && clearInterval(timer))
           <div class="panel">
             <div class="panel-title"><h3>交易量（按币种）</h3></div>
             <div v-for="v in data.volumes" :key="v.currency" class="vol-row">
-              <span class="vol-cur">{{ v.currency }}</span>
+              <span class="vol-cur">{{ currencyText(v.currency) }}</span>
               <span class="num vol-amt">{{ amount(v.amountMinor, v.currency) }}</span>
               <span class="muted vol-cnt">{{ v.count }} 笔</span>
             </div>
@@ -205,8 +216,9 @@ onUnmounted(() => timer && clearInterval(timer))
 }
 
 .vol-cur {
-  width: 44px;
+  width: 80px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .vol-amt {

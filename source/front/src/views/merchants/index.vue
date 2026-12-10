@@ -9,7 +9,7 @@ import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
 import {
   money, statusText, statusType, time, decimals, riskText, riskType, mccText,
-  countryText, currencyFull, percent
+  countryText, currencyFull, percent, intentTail
 } from '@/lib/format'
 
 const router = useRouter()
@@ -335,7 +335,11 @@ onMounted(async () => {
         <el-tabs v-model="tab" style="margin-top: 12px">
           <el-tab-pane :label="`交易 ${drawer.payments.length}`" name="payments">
             <el-table :data="drawer.payments" size="small" stripe max-height="340">
-              <el-table-column class-name="font-mono" prop="intentNo" label="交易单号" min-width="200" />
+              <el-table-column class-name="font-mono" label="交易单号" min-width="150">
+                <template #default="{ row }">
+                  <el-tooltip :content="row.intentNo" placement="top"><span>{{ intentTail(row.intentNo) }}</span></el-tooltip>
+                </template>
+              </el-table-column>
               <el-table-column label="金额" width="130" align="right">
                 <template #default="{ row }"><span class="num">{{ money(row.amountMinor, row.currency) }}</span></template>
               </el-table-column>
@@ -357,7 +361,11 @@ onMounted(async () => {
           <el-tab-pane :label="`退款 ${drawer.refunds.length}`" name="refunds">
             <el-table :data="drawer.refunds" size="small" stripe max-height="340">
               <el-table-column class-name="font-mono" prop="refundNo" label="退款单号" min-width="190" />
-              <el-table-column class-name="font-mono" prop="intentNo" label="原交易号" min-width="190" />
+              <el-table-column class-name="font-mono" label="原交易号" min-width="150">
+                <template #default="{ row }">
+                  <el-tooltip :content="row.intentNo" placement="top"><span>{{ intentTail(row.intentNo) }}</span></el-tooltip>
+                </template>
+              </el-table-column>
               <el-table-column label="金额" width="130" align="right">
                 <template #default="{ row }"><span class="num">{{ money(row.amountMinor, row.currency) }}</span></template>
               </el-table-column>
@@ -374,7 +382,11 @@ onMounted(async () => {
           <el-tab-pane :label="`拒付 ${drawer.disputes.length}`" name="disputes">
             <el-table :data="drawer.disputes" size="small" stripe max-height="340">
               <el-table-column class-name="font-mono" prop="disputeNo" label="争议号" min-width="190" />
-              <el-table-column class-name="font-mono" prop="intentNo" label="交易单号" min-width="190" />
+              <el-table-column class-name="font-mono" label="交易单号" min-width="150">
+                <template #default="{ row }">
+                  <el-tooltip :content="row.intentNo" placement="top"><span>{{ intentTail(row.intentNo) }}</span></el-tooltip>
+                </template>
+              </el-table-column>
               <el-table-column prop="reasonCode" label="原因码" width="90" />
               <el-table-column label="金额" width="130" align="right">
                 <template #default="{ row }"><span class="num">{{ money(row.amountMinor, row.currency) }}</span></template>

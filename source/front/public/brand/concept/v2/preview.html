@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>财付宝 ChaiPay · Logo 方案草图 V2</title>
+  <style>
+    :root {
+      --ink: #1b2a3a; --muted: #64808f; --line: #e3ecf5; --bg: #f2f7fb; --card: #fff;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 40px 6vw; background: var(--bg); color: var(--ink);
+      font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+    header h1 { margin: 0 0 6px; font-size: 24px; }
+    header p { margin: 0 0 32px; color: var(--muted); font-size: 13px; }
+    .grid { display: grid; grid-template-columns: repeat(4, minmax(220px, 1fr)); gap: 20px; }
+    @media (max-width: 1100px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px;
+      display: flex; flex-direction: column; gap: 12px; }
+    .canvas { display: flex; align-items: center; justify-content: center; background: #fff;
+      border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+    .canvas img { width: 150px; height: 150px; }
+    .card h2 { margin: 0; font-size: 16px; }
+    .card h2 small { color: var(--muted); font-weight: 400; font-size: 12px; margin-left: 6px; }
+    .swatches { display: flex; gap: 8px; }
+    .swatches span { width: 22px; height: 22px; border-radius: 6px; border: 1px solid rgba(0,0,0,0.08); }
+    .card p { margin: 0; font-size: 13px; line-height: 1.7; }
+    .card ul { margin: 0; padding-left: 16px; font-size: 12px; color: var(--muted); line-height: 1.8; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>财付宝 ChaiPay · Logo 方案草图 V2</h1>
+    <p>这批围绕「钱币实体 + 国内结算 + 国际链路」三类语义展开，均为简化示意，定稿后再细化。</p>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <div class="canvas"><img src="scheme-1-coin-hole.svg" alt="方案一 方孔钱 C" /></div>
+      <h2>方案一 · 方孔钱 C</h2>
+      <div class="swatches"><span style="background:#0a3d6b"></span><span style="background:#1269b5"></span><span style="background:#0e9488"></span></div>
+      <p>外圆内方的古钱币形制，方孔右边开口成 C；方孔是中国钱币与传统结算符号，圆币制全球通用。</p>
+      <ul>
+        <li>钱币 + 国内属性最直接</li>
+        <li>东方识别强，国际不排斥</li>
+        <li>国际链路感需要字标辅助</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <div class="canvas"><img src="scheme-2-globe-coin.svg" alt="方案二 地球硬币" /></div>
+      <h2>方案二 · 地球硬币</h2>
+      <div class="swatches"><span style="background:#0a3d6b"></span><span style="background:#1269b5"></span><span style="background:#0e9488"></span></div>
+      <p>带齿边的硬币币面内嵌地球经纬与大洲，币即钱币，地球即跨境结算，齿边强化币值实体感。</p>
+      <ul>
+        <li>国际 + 钱币语义最完整</li>
+        <li>齿边币面有体积和质感</li>
+        <li>国内 ¥ 符号未直接入图</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <div class="canvas"><img src="scheme-3-dual-coin.svg" alt="方案三 双币交叠" /></div>
+      <h2>方案三 · 双币交叠</h2>
+      <div class="swatches"><span style="background:#1269b5"></span><span style="background:#0e9488"></span><span style="background:#0a3d6b"></span></div>
+      <p>人民币币与外币币交叠互通，交叠处留出 C 形负弧；¥ 明确国内结算，外币符号代表国际收付。</p>
+      <ul>
+        <li>本外币互通故事最直观</li>
+        <li>双色交叠有层次和记忆点</li>
+        <li>小尺寸符号可能粘在一起</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <div class="canvas"><img src="scheme-4-orbit-coin.svg" alt="方案四 轨道方孔币" /></div>
+      <h2>方案四 · 轨道方孔币</h2>
+      <div class="swatches"><span style="background:#0a3d6b"></span><span style="background:#1269b5"></span><span style="background:#0e9488"></span></div>
+      <p>中央方孔钱代表国内钱币与结算，外围虚线轨道带三个节点，象征全球多币种清算网络接入。</p>
+      <ul>
+        <li>国内形制 + 国际网络双表达</li>
+        <li>徽章式构图，稳重正式</li>
+        <li>元素偏多，小图需降级版</li>
+      </ul>
+    </div>
+  </div>
+</body>
+</html>

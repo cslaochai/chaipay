@@ -4,7 +4,7 @@ import api from '@/api'
 import DetailDialog from '@/components/DetailDialog.vue'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
-import { amount, time, accountLabel } from '@/lib/format'
+import { amount, time, accountLabel, currencyText, currencyFull } from '@/lib/format'
 
 const trial = ref([])
 const accounts = ref([])
@@ -20,11 +20,11 @@ const detail = reactive({ open: false, title: '详情', subject: '', subtitle: '
 
 function showTrial(row) {
   detail.title = '试算平衡详情'
-  detail.subject = row.currency
+  detail.subject = currencyFull(row.currency)
   detail.subtitle = row.balanced ? '借贷平衡' : '存在差额'
   detail.status = { text: row.balanced ? '平衡' : '不平', type: row.balanced ? 'success' : 'danger' }
   detail.fields = [
-    { label: '币种', value: row.currency },
+    { label: '币种', value: currencyFull(row.currency) },
     { label: '借方合计', value: amount(row.debitTotalMinor, row.currency), mono: true },
     { label: '贷方合计', value: amount(row.creditTotalMinor, row.currency), mono: true },
     { label: '差额', value: amount(row.diffMinor, row.currency), mono: true, strong: true },
@@ -42,7 +42,7 @@ function showAccount(row) {
     { label: '账户号', value: row.accountNo, mono: true },
     { label: '账户名', value: accountLabel(row.name) },
     { label: '类型', value: row.type },
-    { label: '币种', value: row.currency },
+    { label: '币种', value: currencyFull(row.currency) },
     { label: '余额', value: amount(row.balanceMinor, row.currency), mono: true, strong: true },
     { label: '方向', value: row.type === 'ASSET' ? '资产（借余）' : row.type === 'LIABILITY' ? '负债（贷余）' : '收入（贷余）' }
   ]
@@ -52,14 +52,14 @@ function showAccount(row) {
 function showEntry(row) {
   detail.title = '分录详情'
   detail.subject = row.txnId
-  detail.subtitle = `${row.direction === 'DEBIT' ? '借方' : '贷方'} · ${row.currency}`
+  detail.subtitle = `${row.direction === 'DEBIT' ? '借方' : '贷方'} · ${currencyFull(row.currency)}`
   detail.status = { text: row.direction === 'DEBIT' ? '借' : '贷', type: row.direction === 'DEBIT' ? 'warning' : 'success' }
   detail.fields = [
     { label: '凭证号', value: row.txnId, mono: true },
     { label: '账户', value: accountLabel(row.accountName) },
     { label: '方向', value: row.direction === 'DEBIT' ? '借' : '贷' },
     { label: '金额', value: amount(row.amountMinor, row.currency), mono: true, strong: true },
-    { label: '币种', value: row.currency },
+    { label: '币种', value: currencyFull(row.currency) },
     { label: '摘要', value: row.remark },
     { label: '时间', value: time(row.createdAt) }
   ]
@@ -118,7 +118,13 @@ onMounted(load)
         <h3>试算平衡</h3>
       </div>
       <el-table :data="trial" size="small" stripe>
-        <el-table-column prop="currency" label="币种" width="100" />
+        <el-table-column label="币种" width="100">
+          <template #default="{ row }">
+            <el-tooltip :content="row.currency" placement="top">
+              <span>{{ currencyText(row.currency) }}</span>
+            </el-tooltip>
+          </template>
+        </el-table-column>
         <el-table-column label="借方合计" align="right" min-width="160">
           <template #default="{ row }"><span class="num">{{ amount(row.debitTotalMinor, row.currency) }}</span></template>
         </el-table-column>
@@ -154,7 +160,13 @@ onMounted(load)
           <template #default="{ row }">{{ accountLabel(row.name) }}</template>
         </el-table-column>
         <el-table-column prop="type" label="类型" width="120" />
-        <el-table-column prop="currency" label="币种" width="80" />
+        <el-table-column label="币种" width="100">
+          <template #default="{ row }">
+            <el-tooltip :content="row.currency" placement="top">
+              <span>{{ currencyText(row.currency) }}</span>
+            </el-tooltip>
+          </template>
+        </el-table-column>
         <el-table-column label="余额" align="right" width="170">
           <template #default="{ row }"><span class="num">{{ amount(row.balanceMinor, row.currency) }}</span></template>
         </el-table-column>
@@ -217,7 +229,7 @@ onMounted(load)
           </template>
         </el-table-column>
         <el-table-column label="金额" width="150" align="right">
-          <template #default="{ row }"><span class="num">{{ amount(row.amountMinor, row.currency) }} {{ row.currency }}</span></template>
+          <template #default="{ row }"><span class="num">{{ amount(row.amountMinor, row.currency) }} {{ currencyText(row.currency) }}</span></template>
         </el-table-column>
         <el-table-column prop="remark" label="摘要" min-width="150" />
         <el-table-column label="时间" width="160">

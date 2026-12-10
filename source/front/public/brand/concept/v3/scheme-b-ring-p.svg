@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <defs>
+    <linearGradient id="gradB" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1269B5"/>
+      <stop offset="1" stop-color="#0A3D6B"/>
+    </linearGradient>
+  </defs>
+  <rect width="240" height="240" fill="#ffffff"/>
+  <!-- 外环：C 形开口环，渐变深蓝 -->
+  <path d="M 148.7 79.2 A 50 50 0 1 0 148.7 160.8"
+        fill="none" stroke="url(#gradB)" stroke-width="22" stroke-linecap="round"/>
+  <!-- 环内负形：P 竖笔与半圆，青色 -->
+  <line x1="120" y1="88" x2="120" y2="152" stroke="#0E9488" stroke-width="16" stroke-linecap="round"/>
+  <path d="M 120 88 A 22 22 0 0 1 120 132"
+        fill="none" stroke="#0E9488" stroke-width="16" stroke-linecap="round"/>
+</svg>

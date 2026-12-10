@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <defs>
+    <linearGradient id="gradD" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1269B5"/>
+      <stop offset="1" stop-color="#0A3D6B"/>
+    </linearGradient>
+  </defs>
+  <rect width="240" height="240" fill="#ffffff"/>
+  <!-- C 连笔主体，深蓝 -->
+  <path d="M 86 96 A 34 34 0 1 0 86 144"
+        fill="none" stroke="url(#gradD)" stroke-width="20" stroke-linecap="round"/>
+  <!-- 连笔拉出的 P 半圆，青色 -->
+  <path d="M 112 96 A 20 20 0 0 1 112 136"
+        fill="none" stroke="#0E9488" stroke-width="20" stroke-linecap="round"/>
+</svg>
