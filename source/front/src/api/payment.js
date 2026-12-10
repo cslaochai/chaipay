@@ -3,6 +3,7 @@ import request from './request'
 export default {
   list: (params) => request.get('/payments', { params }),
   detail: (intentNo) => request.get(`/payments/${intentNo}`),
+  anomalies: (hours) => request.get('/payments/anomalies', { params: { hours } }),
   create: (body, idempotencyKey) =>
     request.post('/payments', body, idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : {}),
   capture: (intentNo) => request.post(`/payments/${intentNo}/capture`, {}),

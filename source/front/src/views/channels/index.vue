@@ -1,7 +1,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import api from '@/api'
-import { percent, statusType, time } from '@/lib/format'
+import { percent, statusType, time, channelName, channelType } from '@/lib/format'
 
 const list = ref([])
 const loading = ref(false)
@@ -40,17 +40,20 @@ onMounted(load)
     <div class="page-head">
       <div>
         <h2>通道与路由</h2>
-        <div class="sub">硬条件先过滤（状态、熔断、币种、国家、已失败通道），再按策略打分排序</div>
       </div>
       <div class="toolbar"><el-button :loading="loading" @click="load">刷新</el-button></div>
     </div>
 
-    <div class="panel">
-      <el-table v-loading="loading" :data="list" size="small">
+    <el-card class="table-card mb-3" shadow="never">
+      <div class="card-head">
+        <h3>通道清单</h3>
+        <span class="hint">共 {{ list.length }} 条通道</span>
+      </div>
+      <el-table v-loading="loading" :data="list" size="small" stripe>
         <el-table-column label="通道" min-width="200">
           <template #default="{ row }">
-            <div class="cell-main">{{ row.name }}</div>
-            <div class="cell-sub">{{ row.code }} · {{ row.type }}</div>
+            <div class="cell-main">{{ channelName(row.code, row.name) }}</div>
+            <div class="cell-sub">{{ row.code }} · {{ channelType(row.type) }}</div>
           </template>
         </el-table-column>
         <el-table-column prop="supportedCurrencies" label="支持币种" min-width="180" show-overflow-tooltip />
@@ -80,25 +83,24 @@ onMounted(load)
           </template>
         </el-table-column>
       </el-table>
-      <div class="hint">
-        停用或熔断的通道不再进入候选。熔断用于渠道突发故障时快速止血，恢复后手动复位。
-      </div>
-    </div>
+    </el-card>
 
-    <div class="panel">
-      <div class="panel-title"><h3>路由策略权重</h3></div>
-      <el-table :data="strategies" size="small">
-        <el-table-column prop="name" label="策略" width="220" />
-        <el-table-column prop="desc" label="含义" width="150" />
+    <el-card class="table-card" shadow="never">
+      <div class="card-head">
+        <h3>路由策略权重</h3>
+      </div>
+      <el-table :data="strategies" size="small" stripe>
+        <el-table-column label="策略" width="220">
+          <template #default="{ row }">
+            <div class="cell-main">{{ row.desc }}</div>
+            <div class="cell-sub">{{ row.name }}</div>
+          </template>
+        </el-table-column>
         <el-table-column prop="auth" label="成功率权重" align="right" />
         <el-table-column prop="cost" label="成本权重" align="right" />
         <el-table-column prop="priority" label="优先级权重" align="right" />
       </el-table>
-      <div class="hint">
-        评分 = 成功率 × 权重 + (1 - 成本/上限) × 权重 + (优先级/10) × 权重。候选与落选原因都会写进 attempt 的 routeReason，
-        事后能回答“为什么当时走了这条通道”。
-      </div>
-    </div>
+    </el-card>
   </div>
 </template>
 

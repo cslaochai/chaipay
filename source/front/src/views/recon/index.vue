@@ -1,24 +1,43 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import api from '@/api'
+import { PAGE_SIZES } from '@/lib/pagination'
+import { usePager } from '@/lib/usePager'
 import { amount, statusText, statusType, time } from '@/lib/format'
 
+const route = useRoute()
 const records = ref([])
 const exceptions = ref([])
 const summary = ref(null)
 const loading = ref(false)
 const running = ref(false)
 const tab = ref('exception')
+const intentFilter = ref('')
+
+const { page: excPage, size: excSize, total: excTotal, rows: excRows } = usePager(exceptions)
+const { page: recPage, size: recSize, total: recTotal, rows: recRows } = usePager(records)
 
 async function load() {
   loading.value = true
   try {
     records.value = await api.recon()
     exceptions.value = await api.reconExceptions()
+    if (intentFilter.value) {
+      records.value = records.value.filter(r => r.intentNo === intentFilter.value)
+      exceptions.value = exceptions.value.filter(r => r.intentNo === intentFilter.value)
+    }
+    excPage.value = 1
+    recPage.value = 1
   } finally {
     loading.value = false
   }
+}
+
+function clearFilter() {
+  intentFilter.value = ''
+  load()
 }
 
 async function run() {
@@ -33,7 +52,7 @@ async function run() {
 }
 
 async function resolve(row) {
-  const { value } = await ElMessageBox.prompt('填写核实结论（会写进 remark，不影响账上金额）', '处理对账差异', {
+  const { value } = await ElMessageBox.prompt('填写核实结论', '处理对账差异', {
     confirmButtonText: '标记已处理',
     cancelButtonText: '取消',
     inputPlaceholder: '例如：渠道回单已核对，确认为渠道侧延迟入账'
@@ -42,7 +61,10 @@ async function resolve(row) {
   await load()
 }
 
-onMounted(load)
+onMounted(() => {
+  if (route.query.intentNo) intentFilter.value = String(route.query.intentNo)
+  load()
+})
 </script>
 
 <template>
@@ -50,13 +72,26 @@ onMounted(load)
     <div class="page-head">
       <div>
         <h2>对账</h2>
-        <div class="sub">内部流水与渠道回单逐笔比对，差异只标记状态，绝不自动改写金额</div>
-      </div>
-      <div class="toolbar">
-        <el-button :loading="loading" @click="load">刷新</el-button>
-        <el-button type="primary" :loading="running" @click="run">跑一次对账</el-button>
       </div>
     </div>
+
+    <el-card class="query-card mb-3" shadow="never">
+      <div class="query-row">
+        <el-form :inline="true" @submit.prevent>
+          <el-form-item label="交易单号">
+            <el-input v-model="intentFilter" clearable placeholder="按 intentNo 精确过滤" style="width: 240px" @keyup.enter="load" />
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" :loading="loading" @click="load">查询</el-button>
+            <el-button @click="clearFilter">重置</el-button>
+          </el-form-item>
+        </el-form>
+        <div class="query-actions">
+          <el-button :loading="loading" @click="load">刷新</el-button>
+          <el-button type="primary" :loading="running" @click="run">跑一次对账</el-button>
+        </div>
+      </div>
+    </el-card>
 
     <div v-if="summary" class="summary">
       <div class="s-item"><div class="lbl">内部笔数</div><div class="val">{{ summary.internalCount }}</div></div>
@@ -66,10 +101,10 @@ onMounted(load)
       <div class="s-item warn"><div class="lbl">内部缺单（长款）</div><div class="val">{{ summary.missingInternal }}</div></div>
     </div>
 
-    <div class="panel">
+    <el-card class="table-card tabs-card" shadow="never">
       <el-tabs v-model="tab">
-        <el-tab-pane :label="`待处理差异（${exceptions.length}）`" name="exception">
-          <el-table :data="exceptions" size="small">
+        <el-tab-pane :label="`待处理差异（${excTotal}）`" name="exception">
+          <el-table :data="excRows" size="small" stripe>
             <el-table-column prop="status" label="差异类型" width="140">
               <template #default="{ row }">
                 <el-tag size="small" :type="statusType(row.status)">{{ statusText(row.status) }}</el-tag>
@@ -77,7 +112,7 @@ onMounted(load)
             </el-table-column>
             <el-table-column prop="channelCode" label="渠道" width="140" />
             <el-table-column prop="currency" label="币种" width="70" />
-            <el-table-column prop="intentNo" label="intentNo" min-width="190" />
+            <el-table-column class-name="font-mono" prop="intentNo" label="交易单号" min-width="190" />
             <el-table-column label="内部金额" width="130" align="right">
               <template #default="{ row }"><span class="num">{{ amount(row.internalAmountMinor, row.currency) }}</span></template>
             </el-table-column>
@@ -96,12 +131,21 @@ onMounted(load)
               </template>
             </el-table-column>
           </el-table>
-          <div v-if="!exceptions.length" class="hint">没有待处理差异</div>
+          <div class="list-footer">
+            <el-pagination
+              v-model:current-page="excPage"
+              v-model:page-size="excSize"
+              :page-sizes="PAGE_SIZES"
+              :total="excTotal"
+              background
+              layout="total, sizes, prev, pager, next, jumper"
+            />
+          </div>
         </el-tab-pane>
 
-        <el-tab-pane :label="`全部记录（${records.length}）`" name="all">
-          <el-table v-loading="loading" :data="records" size="small">
-            <el-table-column prop="reconId" label="reconId" min-width="190" />
+        <el-tab-pane :label="`全部记录（${recTotal}）`" name="all">
+          <el-table v-loading="loading" :data="recRows" size="small" stripe>
+            <el-table-column class-name="font-mono" prop="reconId" label="对账ID" min-width="190" />
             <el-table-column prop="reconDate" label="对账日" width="110" />
             <el-table-column prop="channelCode" label="渠道" width="130" />
             <el-table-column prop="channelRef" label="渠道流水号" min-width="160" />
@@ -119,9 +163,19 @@ onMounted(load)
               <template #default="{ row }"><span class="muted">{{ time(row.createdAt) }}</span></template>
             </el-table-column>
           </el-table>
+          <div class="list-footer">
+            <el-pagination
+              v-model:current-page="recPage"
+              v-model:page-size="recSize"
+              :page-sizes="PAGE_SIZES"
+              :total="recTotal"
+              background
+              layout="total, sizes, prev, pager, next, jumper"
+            />
+          </div>
         </el-tab-pane>
       </el-tabs>
-    </div>
+    </el-card>
   </div>
 </template>
 

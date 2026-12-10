@@ -2,12 +2,15 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import chaipayApi from '@/api/chaipay'
+import { PAGE_SIZES } from '@/lib/pagination'
+import { usePager } from '@/lib/usePager'
 import { amount, decimals, statusText, statusType, time } from '@/lib/format'
 
 const list = ref([])
 const loading = ref(false)
 const current = ref(null)
 const busy = ref(false)
+const { page, size, total, rows } = usePager(list)
 
 const form = reactive({
   merchantNo: 'MERUS0001',
@@ -68,14 +71,14 @@ async function precreate() {
 }
 
 /**
- * 模拟买家付款。真实环境是买家钱包调网关，这里由控制台代按一下：
+ * 买家付款。真实环境是买家钱包调网关，控制台只是代替买家点一下：
  * 网关只校验 trade_no 存在，不需要商户签名，所以能直接打 /openapi。
  */
-async function simulatePay() {
+async function payAsBuyer() {
   if (!current.value?.tradeNo) return
   busy.value = true
   try {
-    const body = new URLSearchParams({ trade_no: current.value.tradeNo, buyer_id: '2088demo' })
+    const body = new URLSearchParams({ trade_no: current.value.tradeNo, buyer_id: '2088000001' })
     const resp = await fetch('/openapi/chaipay/trade/fastpay', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -91,7 +94,7 @@ async function simulatePay() {
     await new Promise((r) => setTimeout(r, 2000))
     await queryTrade()
   } catch (e) {
-    ElMessage.error('模拟付款失败：' + e.message)
+    ElMessage.error('付款失败：' + e.message)
   } finally {
     busy.value = false
   }
@@ -189,48 +192,43 @@ onMounted(load)
   <div class="page">
     <div class="page-head">
       <div>
-        <h2>chaipay 支付</h2>
-        <div class="sub">
-          模拟第三方钱包网关：商户 RSA2 签名下单 → 网关出码 → 买家付款 → 异步通知入账。通道 CH_CHAIPAY 不参与通用路由，只承接自有产品单。
-        </div>
-      </div>
-      <div class="toolbar">
-        <el-button size="small" @click="openBill">拉取对账单</el-button>
-        <el-button size="small" :loading="loading" @click="load">刷新</el-button>
+        <h2>财付宝支付</h2>
       </div>
     </div>
 
-    <div class="panel">
-      <div class="panel-title">
-        <h3>预下单</h3>
-        <span class="hint">同 orderNo 重复提交复用原码，不会在网关侧多开一笔待付交易</span>
+    <el-card class="query-card mb-3" shadow="never">
+      <div class="query-row">
+        <el-form :inline="true" @submit.prevent label-width="76px" size="small">
+          <el-form-item label="商户号">
+            <el-input v-model="form.merchantNo" style="width: 150px" />
+          </el-form-item>
+          <el-form-item label="订单号">
+            <el-input v-model="form.orderNo" placeholder="留空自动生成" style="width: 200px" />
+          </el-form-item>
+          <el-form-item label="金额">
+            <el-input v-model.number="form.amount" min="0.01" style="width: 130px" type="number" />
+          </el-form-item>
+          <el-form-item label="币种">
+            <el-select v-model="form.currency" style="width: 100px">
+              <el-option v-for="c in currencies" :key="c" :label="c" :value="c" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="国家">
+            <el-input v-model="form.country" style="width: 90px" />
+          </el-form-item>
+          <el-form-item label="标题">
+            <el-input v-model="form.subject" placeholder="可选" style="width: 180px" />
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" :loading="busy" @click="precreate">下单出码</el-button>
+          </el-form-item>
+        </el-form>
+        <div class="query-actions">
+          <el-button size="small" @click="openBill">拉取对账单</el-button>
+          <el-button size="small" :loading="loading" @click="load">刷新</el-button>
+        </div>
       </div>
-      <el-form :inline="true" label-width="76px" size="small">
-        <el-form-item label="商户号">
-          <el-input v-model="form.merchantNo" style="width: 150px" />
-        </el-form-item>
-        <el-form-item label="订单号">
-          <el-input v-model="form.orderNo" placeholder="留空自动生成" style="width: 200px" />
-        </el-form-item>
-        <el-form-item label="金额">
-          <el-input v-model.number="form.amount" type="number" min="0.01" style="width: 130px" />
-        </el-form-item>
-        <el-form-item label="币种">
-          <el-select v-model="form.currency" style="width: 100px">
-            <el-option v-for="c in currencies" :key="c" :label="c" :value="c" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="国家">
-          <el-input v-model="form.country" style="width: 90px" />
-        </el-form-item>
-        <el-form-item label="标题">
-          <el-input v-model="form.subject" placeholder="可选" style="width: 180px" />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" :loading="busy" @click="precreate">下单出码</el-button>
-        </el-form-item>
-      </el-form>
-    </div>
+    </el-card>
 
     <el-row :gutter="12" style="margin-top: 12px">
       <el-col :span="9">
@@ -242,11 +240,7 @@ onMounted(load)
             </el-tag>
           </div>
 
-          <div v-if="!current" class="muted" style="padding: 16px 0">
-            先在上方下一单，或从右侧列表里点一笔。
-          </div>
-
-          <template v-else>
+          <template v-if="current">
             <div class="kv">
               <div class="k">平台单号</div>
               <div class="v mono">{{ current.intentNo }}</div>
@@ -286,13 +280,12 @@ onMounted(load)
 
             <div class="panel-title" style="margin-top: 14px">
               <h3>码串</h3>
-              <span class="hint">扫码即打开 H5 收银台，与 cashierUrl 同一个地址</span>
             </div>
             <div class="code-box">{{ current.qrCode || '-' }}</div>
 
             <div class="toolbar" style="margin-top: 14px">
-              <el-button size="small" :disabled="current.status !== 'WAIT_BUYER_PAY'" :loading="busy" @click="simulatePay">
-                模拟买家付款
+              <el-button size="small" :disabled="current.status !== 'WAIT_BUYER_PAY'" :loading="busy" @click="payAsBuyer">
+                买家付款
               </el-button>
               <el-button size="small" @click="openCashier">打开收银台</el-button>
               <el-button size="small" :loading="busy" @click="queryTrade">主动查单</el-button>
@@ -301,7 +294,6 @@ onMounted(load)
 
             <div class="panel-title" style="margin-top: 14px">
               <h3>退款</h3>
-              <span class="hint">先退渠道、再冲本地账；渠道成功但本地失败会走人工核对</span>
             </div>
             <el-form :inline="true" size="small">
               <el-form-item label="金额">
@@ -322,16 +314,16 @@ onMounted(load)
       </el-col>
 
       <el-col :span="15">
-        <div class="panel">
-          <div class="panel-title">
+        <el-card class="table-card" shadow="never">
+          <div class="card-head">
             <h3>交易流水</h3>
-            <span class="hint">最多 60 笔，按 id 倒序</span>
+            <span class="hint">共 {{ total }} 笔</span>
           </div>
-          <el-table :data="list" size="small" height="560" :highlight-current-row="true" @row-click="pick">
-            <el-table-column label="平台单号" width="200">
+          <el-table :data="rows" :highlight-current-row="true" size="small" stripe @row-click="pick">
+            <el-table-column class-name="font-mono" label="平台单号" width="200">
               <template #default="{ row }"><span class="mono">{{ row.intentNo }}</span></template>
             </el-table-column>
-            <el-table-column label="网关交易号" width="190">
+            <el-table-column class-name="font-mono" label="网关交易号" width="190">
               <template #default="{ row }"><span class="mono">{{ row.tradeNo }}</span></template>
             </el-table-column>
             <el-table-column label="状态" width="110">
@@ -339,7 +331,7 @@ onMounted(load)
                 <el-tag size="small" :type="statusType(row.status)" effect="plain">{{ statusText(row.status) }}</el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="金额" width="120" align="right">
+            <el-table-column align="right" label="金额" width="120">
               <template #default="{ row }">{{ amount(row.amountMinor, row.currency) }} {{ row.currency }}</template>
             </el-table-column>
             <el-table-column label="核心状态" width="110">
@@ -351,11 +343,21 @@ onMounted(load)
               <template #default="{ row }">{{ time(row.createdAt) }}</template>
             </el-table-column>
           </el-table>
-        </div>
+          <div class="list-footer">
+            <el-pagination
+              v-model:current-page="page"
+              v-model:page-size="size"
+              :page-sizes="PAGE_SIZES"
+              :total="total"
+              background
+              layout="total, sizes, prev, pager, next, jumper"
+            />
+          </div>
+        </el-card>
       </el-col>
     </el-row>
 
-    <el-dialog v-model="billDialog.open" title="chaipay 对账单" width="720px">
+    <el-dialog v-model="billDialog.open" title="财付宝对账单" width="720px">
       <div class="toolbar" style="margin-bottom: 10px">
         <el-date-picker v-model="billDialog.date" type="date" value-format="YYYY-MM-DD" size="small" style="width: 160px" />
         <el-button size="small" :loading="billDialog.loading" @click="loadBill">重新拉取</el-button>

@@ -1,11 +1,17 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import api from '@/api'
+import { PAGE_SIZES } from '@/lib/pagination'
+import { usePager } from '@/lib/usePager'
 import { amount, statusText, statusType, time } from '@/lib/format'
 
+const route = useRoute()
 const list = ref([])
 const loading = ref(false)
+const intentFilter = ref('')
+const { page, size, total, rows } = usePager(list)
 const dialog = reactive({ open: false, intentNo: '', reasonCode: '4855', submitting: false })
 
 const reasonCodes = [
@@ -19,10 +25,17 @@ const reasonCodes = [
 async function load() {
   loading.value = true
   try {
-    list.value = await api.disputes()
+    const data = await api.disputes()
+    list.value = intentFilter.value ? data.filter(d => d.intentNo === intentFilter.value) : data
+    page.value = 1
   } finally {
     loading.value = false
   }
+}
+
+function clearFilter() {
+  intentFilter.value = ''
+  load()
 }
 
 async function open() {
@@ -50,7 +63,10 @@ async function judge(row, won) {
   await load()
 }
 
-onMounted(load)
+onMounted(() => {
+  if (route.query.intentNo) intentFilter.value = String(route.query.intentNo)
+  load()
+})
 </script>
 
 <template>
@@ -58,18 +74,35 @@ onMounted(load)
     <div class="page-head">
       <div>
         <h2>拒付</h2>
-        <div class="sub">开案时先挂起商户待结算资金，裁决后按胜负做反向或冲回，拒付费单独计收入</div>
-      </div>
-      <div class="toolbar">
-        <el-button :loading="loading" @click="load">刷新</el-button>
-        <el-button type="primary" @click="dialog.open = true">开案</el-button>
       </div>
     </div>
 
-    <div class="panel">
-      <el-table v-loading="loading" :data="list" size="small">
-        <el-table-column prop="disputeNo" label="争议号" min-width="200" />
-        <el-table-column prop="intentNo" label="intentNo" min-width="190" />
+    <el-card class="query-card mb-3" shadow="never">
+      <div class="query-row">
+        <el-form :inline="true" @submit.prevent>
+          <el-form-item label="交易单号">
+            <el-input v-model="intentFilter" clearable placeholder="按 intentNo 精确过滤" style="width: 240px" @keyup.enter="load" />
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" :loading="loading" @click="load">查询</el-button>
+            <el-button @click="clearFilter">重置</el-button>
+          </el-form-item>
+        </el-form>
+        <div class="query-actions">
+          <el-button :loading="loading" @click="load">刷新</el-button>
+          <el-button type="primary" @click="dialog.open = true">开案</el-button>
+        </div>
+      </div>
+    </el-card>
+
+    <el-card class="table-card" shadow="never">
+      <div class="card-head">
+        <h3>争议清单</h3>
+        <span class="hint">共 {{ total }} 笔</span>
+      </div>
+      <el-table v-loading="loading" :data="rows" size="small" stripe>
+        <el-table-column class-name="font-mono" prop="disputeNo" label="争议号" min-width="200" />
+        <el-table-column class-name="font-mono" prop="intentNo" label="交易单号" min-width="190" />
         <el-table-column prop="merchantNo" label="商户" width="130" />
         <el-table-column label="金额" width="150" align="right">
           <template #default="{ row }">
@@ -96,12 +129,21 @@ onMounted(load)
           </template>
         </el-table-column>
       </el-table>
-      <div v-if="!list.length" class="hint">还没有争议单</div>
-    </div>
+      <div class="list-footer">
+        <el-pagination
+          v-model:current-page="page"
+          v-model:page-size="size"
+          :page-sizes="PAGE_SIZES"
+          :total="total"
+          background
+          layout="total, sizes, prev, pager, next, jumper"
+        />
+      </div>
+    </el-card>
 
     <el-dialog v-model="dialog.open" title="开立拒付争议" width="480px">
       <el-form label-width="90px">
-        <el-form-item label="intentNo">
+        <el-form-item label="支付单号">
           <el-input v-model="dialog.intentNo" placeholder="必须是一笔已请款的交易" />
         </el-form-item>
         <el-form-item label="原因码">
@@ -110,9 +152,6 @@ onMounted(load)
           </el-select>
         </el-form-item>
       </el-form>
-      <div class="hint">
-        开案会把金额从商户待结算转到应收挂账，同时记一笔拒付处理费；裁决胜诉才冲回本金。
-      </div>
       <template #footer>
         <el-button @click="dialog.open = false">取消</el-button>
         <el-button type="primary" :loading="dialog.submitting" @click="open">开案</el-button>

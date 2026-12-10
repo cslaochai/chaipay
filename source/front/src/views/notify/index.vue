@@ -1,0 +1,257 @@
+<script setup>
+import { onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import notifyApi from '@/api/notify'
+import { PAGE_SIZES } from '@/lib/pagination'
+import { usePager } from '@/lib/usePager'
+import { statusText, statusType, time } from '@/lib/format'
+
+const router = useRouter()
+const tab = ref('tasks')
+const loading = ref(false)
+const taskList = ref([])
+const eventList = ref([])
+const idemList = ref([])
+
+const taskFilter = reactive({ state: '', limit: 200 })
+const eventFilter = reactive({ status: '', limit: 200 })
+const idemFilter = reactive({ merchantNo: '', limit: 200 })
+
+const taskPager = usePager(taskList)
+const eventPager = usePager(eventList)
+const idemPager = usePager(idemList)
+const { page: taskPage, size: taskSize, total: taskTotal, rows: taskRows } = taskPager
+const { page: eventPage, size: eventSize, total: eventTotal, rows: eventRows } = eventPager
+const { page: idemPage, size: idemSize, total: idemTotal, rows: idemRows } = idemPager
+
+async function loadTasks() {
+  loading.value = true
+  try {
+    const params = { limit: taskFilter.limit }
+    if (taskFilter.state) params.state = taskFilter.state
+    taskList.value = await notifyApi.tasks(params)
+    taskPager.page.value = 1
+  } finally {
+    loading.value = false
+  }
+}
+
+async function loadEvents() {
+  loading.value = true
+  try {
+    const params = { limit: eventFilter.limit }
+    if (eventFilter.status) params.status = eventFilter.status
+    eventList.value = await notifyApi.outbox(params)
+    eventPager.page.value = 1
+  } finally {
+    loading.value = false
+  }
+}
+
+async function loadIdem() {
+  loading.value = true
+  try {
+    const params = { limit: idemFilter.limit }
+    if (idemFilter.merchantNo) params.merchantNo = idemFilter.merchantNo.trim()
+    idemList.value = await notifyApi.idem(params)
+    idemPager.page.value = 1
+  } finally {
+    loading.value = false
+  }
+}
+
+function resetFilter() {
+  if (tab.value === 'tasks') taskFilter.state = ''
+  else if (tab.value === 'outbox') eventFilter.status = ''
+  else idemFilter.merchantNo = ''
+  load()
+}
+
+async function load() {
+  if (tab.value === 'tasks') await loadTasks()
+  else if (tab.value === 'outbox') await loadEvents()
+  else await loadIdem()
+}
+
+async function retryTask(row) {
+  await notifyApi.retryTask(row.id)
+  ElMessage.success(`已重新入队：${row.tradeNo}`)
+  await loadTasks()
+}
+
+async function retryEvent(row) {
+  await notifyApi.retryOutbox(row.eventId)
+  ElMessage.success(`事件已置为待投递：${row.eventId}`)
+  await loadEvents()
+}
+
+function goPayment(refNo) {
+  if (!refNo || !String(refNo).startsWith('PAY')) return
+  router.push({ path: '/payments', query: { intentNo: refNo } })
+}
+
+function onTabChange() {
+  load()
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <div class="page">
+    <div class="page-head">
+      <div>
+        <h2>通知与接口日志</h2>
+      </div>
+      <div class="toolbar">
+        <el-button :loading="loading" @click="load">刷新</el-button>
+      </div>
+    </div>
+
+    <el-card class="query-card mb-3" shadow="never">
+      <div class="query-row">
+        <el-form :inline="true" @submit.prevent>
+          <el-form-item v-if="tab === 'tasks'" label="状态">
+            <el-select v-model="taskFilter.state" clearable placeholder="全部状态" style="width: 160px" @change="loadTasks">
+              <el-option label="待投递" value="PENDING" />
+              <el-option label="已成功" value="SUCCESS" />
+              <el-option label="已失败" value="FAILED" />
+            </el-select>
+          </el-form-item>
+          <el-form-item v-else-if="tab === 'outbox'" label="状态">
+            <el-select v-model="eventFilter.status" clearable placeholder="全部状态" style="width: 160px" @change="loadEvents">
+              <el-option label="待投递" value="PENDING" />
+              <el-option label="已投递" value="SENT" />
+            </el-select>
+          </el-form-item>
+          <el-form-item v-else label="商户号">
+            <el-input v-model="idemFilter.merchantNo" clearable placeholder="可留空" style="width: 220px" @keyup.enter="loadIdem" />
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" :loading="loading" @click="load">查询</el-button>
+            <el-button @click="resetFilter">重置</el-button>
+          </el-form-item>
+        </el-form>
+      </div>
+    </el-card>
+
+    <el-card class="table-card tabs-card" shadow="never">
+      <el-tabs v-model="tab" @tab-change="onTabChange">
+        <el-tab-pane :label="`通知任务（${taskList.length}）`" name="tasks">
+          <el-table v-loading="loading" :data="taskRows" size="small" stripe>
+            <el-table-column prop="id" label="任务ID" width="90" />
+            <el-table-column prop="tradeNo" label="网关交易号" min-width="190" show-overflow-tooltip />
+            <el-table-column label="状态" width="100">
+              <template #default="{ row }">
+                <el-tag size="small" :type="statusType(row.state)">{{ statusText(row.state) }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column align="center" prop="attempt" label="已尝试" width="80" />
+            <el-table-column label="下次重试" width="160">
+              <template #default="{ row }"><span class="muted">{{ time(row.nextRetryAt) }}</span></template>
+            </el-table-column>
+            <el-table-column prop="lastResponse" label="最后一次响应" min-width="180" show-overflow-tooltip />
+            <el-table-column label="创建时间" width="160">
+              <template #default="{ row }"><span class="muted">{{ time(row.createdAt) }}</span></template>
+            </el-table-column>
+            <el-table-column fixed="right" label="操作" width="90">
+              <template #default="{ row }">
+                <el-button link type="primary" size="small" @click="retryTask(row)">重发</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+          <div class="list-footer">
+            <el-pagination
+              v-model:current-page="taskPage"
+              v-model:page-size="taskSize"
+              :page-sizes="PAGE_SIZES"
+              :total="taskTotal"
+              background
+              layout="total, sizes, prev, pager, next, jumper"
+            />
+          </div>
+        </el-tab-pane>
+
+        <el-tab-pane :label="`事件投递（${eventList.length}）`" name="outbox">
+          <el-table v-loading="loading" :data="eventRows" size="small" stripe>
+            <el-table-column class-name="font-mono" prop="eventId" label="事件ID" min-width="180" show-overflow-tooltip />
+            <el-table-column prop="eventType" label="事件类型" width="180" />
+            <el-table-column label="关联单号" min-width="190">
+              <template #default="{ row }">
+                <el-button v-if="String(row.refNo).startsWith('PAY')" link type="primary" @click="goPayment(row.refNo)">
+                  {{ row.refNo }}
+                </el-button>
+                <span v-else>{{ row.refNo }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="状态" width="100">
+              <template #default="{ row }">
+                <el-tag size="small" :type="statusType(row.status)">{{ statusText(row.status) }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column align="center" prop="retryCount" label="重试" width="70" />
+            <el-table-column label="投递时间" width="160">
+              <template #default="{ row }"><span class="muted">{{ time(row.sentAt) }}</span></template>
+            </el-table-column>
+            <el-table-column label="创建时间" width="160">
+              <template #default="{ row }"><span class="muted">{{ time(row.createdAt) }}</span></template>
+            </el-table-column>
+            <el-table-column fixed="right" label="操作" width="90">
+              <template #default="{ row }">
+                <el-button link type="primary" size="small" @click="retryEvent(row)">重发</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+          <div class="list-footer">
+            <el-pagination
+              v-model:current-page="eventPage"
+              v-model:page-size="eventSize"
+              :page-sizes="PAGE_SIZES"
+              :total="eventTotal"
+              background
+              layout="total, sizes, prev, pager, next, jumper"
+            />
+          </div>
+        </el-tab-pane>
+
+        <el-tab-pane :label="`幂等记录（${idemList.length}）`" name="idem">
+          <el-table v-loading="loading" :data="idemRows" size="small" stripe>
+            <el-table-column prop="merchantNo" label="商户号" width="150" />
+            <el-table-column prop="idemKey" label="幂等键" min-width="200" show-overflow-tooltip />
+            <el-table-column label="状态" width="110">
+              <template #default="{ row }">
+                <el-tag size="small" :type="statusType(row.status)">{{ statusText(row.status) }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column prop="requestHash" label="请求指纹" min-width="170" show-overflow-tooltip />
+            <el-table-column label="业务单号" min-width="190">
+              <template #default="{ row }">
+                <el-button v-if="row.responseRef" link type="primary" @click="goPayment(row.responseRef)">
+                  {{ row.responseRef }}
+                </el-button>
+                <span v-else class="muted">处理中</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="创建时间" width="160">
+              <template #default="{ row }"><span class="muted">{{ time(row.createdAt) }}</span></template>
+            </el-table-column>
+            <el-table-column label="有效期至" width="160">
+              <template #default="{ row }"><span class="muted">{{ time(row.expiresAt) }}</span></template>
+            </el-table-column>
+          </el-table>
+          <div class="list-footer">
+            <el-pagination
+              v-model:current-page="idemPage"
+              v-model:page-size="idemSize"
+              :page-sizes="PAGE_SIZES"
+              :total="idemTotal"
+              background
+              layout="total, sizes, prev, pager, next, jumper"
+            />
+          </div>
+        </el-tab-pane>
+      </el-tabs>
+    </el-card>
+  </div>
+</template>

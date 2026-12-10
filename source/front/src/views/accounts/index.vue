@@ -2,7 +2,7 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import accountApi from '@/api/account'
-import { amount, decimals, statusText, statusType, time } from '@/lib/format'
+import { amount, decimals, statusText, statusType, time, rechargeChannelText } from '@/lib/format'
 
 const accounts = ref([])
 const selected = ref(null)
@@ -121,7 +121,7 @@ async function doRecharge() {
     rechargeDialog.open = false
     tab.value = 'recharge'
     await loadOrders()
-    ElMessage.success('充值单已创建：' + order.rechargeNo + '，再点「模拟到账」完成入金')
+    ElMessage.success('充值单已创建：' + order.rechargeNo + '，再点「确认到账」完成入金')
   } catch (e) {
     // 拦截器已提示
   } finally {
@@ -129,11 +129,11 @@ async function doRecharge() {
   }
 }
 
-/** 模拟渠道回调。重复点一次就能看到幂等：状态还是 SUCCESS，余额不再增加 */
+/** 渠道回调确认。重复点一次就能看到幂等：状态还是 SUCCESS，余额不再增加 */
 async function confirmRecharge(row) {
   busy.value = true
   try {
-    await accountApi.confirmRecharge(row.rechargeNo, row.channelTxnNo || 'SIM-' + row.rechargeNo)
+    await accountApi.confirmRecharge(row.rechargeNo, row.channelTxnNo || 'TXN-' + row.rechargeNo)
     await Promise.all([loadAccounts(), loadOrders(), loadTxns()])
     ElMessage.success('已入账（重复触发不会二次加钱）')
   } catch (e) {
@@ -197,7 +197,7 @@ async function settleWithdraw(row) {
 async function failWithdraw(row) {
   busy.value = true
   try {
-    await accountApi.failWithdraw(row.withdrawNo, '演示：银行退票')
+    await accountApi.failWithdraw(row.withdrawNo, '银行退票')
     await Promise.all([loadAccounts(), loadOrders(), loadTxns()])
     ElMessage.success('出款失败，本金和手续费已退回可用')
   } catch (e) {
@@ -207,7 +207,7 @@ async function failWithdraw(row) {
   }
 }
 
-/** 场景剧本：结果用弹窗展示关键数字，面试时直接指着这些数字讲 */
+/** 快捷操作：结果用弹窗展示关键数字，便于对照 */
 async function runScene(scene, title) {
   busy.value = true
   try {
@@ -235,17 +235,13 @@ onMounted(async () => {
     <div class="page-head">
       <div>
         <h2>支付账户</h2>
-        <div class="sub">
-          钱包余额、充值入金、冻结解冻、余额支付、提现出款。余额的当前值只是缓存，流水和账本才是账；
-          每一次资金变动都同时写账户流水与双分录账本。
-        </div>
       </div>
       <div class="toolbar">
         <el-dropdown size="small" trigger="click">
-          <el-button size="small" type="primary" plain :loading="busy">场景剧本</el-button>
+          <el-button size="small" type="primary" plain :loading="busy">快捷操作</el-button>
           <template #dropdown>
             <el-dropdown-menu>
-              <el-dropdown-item @click="runScene('seed', '造数：批量开户并充值')">造数：开户 + 充值</el-dropdown-item>
+              <el-dropdown-item @click="runScene('seed', '批量开户并充值')">批量开户并充值</el-dropdown-item>
               <el-dropdown-item @click="runScene('race', '并发扣款：余额只够 10 笔，同时发 12 笔')">并发扣款</el-dropdown-item>
               <el-dropdown-item @click="runScene('replay', '回调重放：同一笔充值确认 5 次，同一订单支付 3 次')">回调重放</el-dropdown-item>
               <el-dropdown-item @click="runScene('withdraw-fail', '提现失败：银行退票，本金与手续费回退')">提现失败退回</el-dropdown-item>
@@ -300,9 +296,7 @@ onMounted(async () => {
             </div>
           </div>
 
-          <div v-if="!selected" class="muted" style="padding: 16px 0">左侧选一个账户，或先用「造数」铺一批。</div>
-
-          <template v-else>
+          <template v-if="selected">
             <div class="stat-row">
               <div class="stat">
                 <div class="label">可用余额</div>
@@ -365,7 +359,7 @@ onMounted(async () => {
                     <template #default="{ row }">{{ amount(row.amountMinor, row.currency) }}</template>
                   </el-table-column>
                   <el-table-column label="渠道" width="110">
-                    <template #default="{ row }">{{ row.channel }}</template>
+                    <template #default="{ row }">{{ rechargeChannelText(row.channel) }}</template>
                   </el-table-column>
                   <el-table-column label="状态" width="90">
                     <template #default="{ row }">
@@ -381,7 +375,7 @@ onMounted(async () => {
                   <el-table-column label="操作" width="160" fixed="right">
                     <template #default="{ row }">
                       <el-button size="small" link type="primary" :disabled="row.status !== 'PENDING'"
-                        @click="confirmRecharge(row)">模拟到账</el-button>
+                        @click="confirmRecharge(row)">确认到账</el-button>
                       <el-button size="small" link :disabled="row.status !== 'PENDING'"
                         @click="closeRecharge(row)">关单</el-button>
                     </template>
@@ -439,36 +433,30 @@ onMounted(async () => {
         <div class="recon-cell">
           <div class="label">账户余额合计</div>
           <div class="value">{{ amount(recon.summary.accountTotalMinor, 'CNY') }}</div>
-          <div class="muted">余额 = 流水净额（逐户核对）</div>
         </div>
         <div class="recon-cell">
           <div class="label">账本负债合计</div>
           <div class="value">{{ amount(recon.summary.ledgerLiabilityMinor, 'CNY') }}</div>
-          <div class="muted">业务账 vs 会计账，应一致</div>
         </div>
         <div class="recon-cell">
-          <div class="label">备付金（模拟银行）</div>
+          <div class="label">备付金账户</div>
           <div class="value">{{ amount(recon.summary.bankAssetMinor, 'CNY') }}</div>
-          <div class="muted">用户钱 + 手续费收入 = 银行池</div>
         </div>
         <div class="recon-cell">
           <div class="label">手续费收入</div>
           <div class="value">{{ amount(recon.summary.feeRevenueMinor, 'CNY') }}</div>
-          <div class="muted">提现受理时确认，失败冲回</div>
         </div>
         <div class="recon-cell">
-          <div class="label">充值单 vs 入金流水</div>
+          <div class="label">充值单 / 入金流水</div>
           <div class="value">
             {{ amount(recon.summary.rechargeSuccessMinor, 'CNY') }} / {{ amount(recon.summary.rechargeTxnMinor, 'CNY') }}
           </div>
-          <div class="muted">成功单金额 / 流水合计</div>
         </div>
         <div class="recon-cell">
-          <div class="label">提现单 vs 出款流水</div>
+          <div class="label">提现单 / 出款流水</div>
           <div class="value">
             {{ amount(recon.summary.withdrawSuccessMinor, 'CNY') }} / {{ amount(recon.summary.withdrawTxnMinor, 'CNY') }}
           </div>
-          <div class="muted">成功单金额 / 流水合计</div>
         </div>
       </div>
 
@@ -490,9 +478,6 @@ onMounted(async () => {
         </el-table-column>
         <el-table-column label="差异说明" min-width="160" prop="note" />
       </el-table>
-      <div v-else-if="recon" class="muted" style="margin-top: 10px">
-        没有差异记录。差异一旦出现，先看这笔账户的流水，再比对 ledger_entry 里同一 ref_no 的分录，最后才怀疑余额字段。
-      </div>
     </div>
 
     <el-dialog v-model="accountDialog.open" title="开立支付账户" width="460px">
@@ -516,7 +501,6 @@ onMounted(async () => {
           </el-select>
         </el-form-item>
       </el-form>
-      <div class="muted">同一主体同币种重复开户会直接返回已有账户，不会生成两个户。</div>
       <template #footer>
         <el-button size="small" @click="accountDialog.open = false">取消</el-button>
         <el-button size="small" type="primary" :loading="busy" @click="doOpen">开户</el-button>
@@ -532,13 +516,12 @@ onMounted(async () => {
         </el-form-item>
         <el-form-item label="渠道">
           <el-select v-model="rechargeDialog.form.channel" style="width: 100%">
-            <el-option label="模拟银行转账" value="BANK_SIM" />
-            <el-option label="模拟快捷支付" value="CARD_SIM" />
+            <el-option label="银行转账" value="BANK_SIM" />
+            <el-option label="快捷支付" value="CARD_SIM" />
             <el-option label="运营补单" value="ADMIN" />
           </el-select>
         </el-form-item>
       </el-form>
-      <div class="muted">创建后只是 PENDING 单据，钱没到；点「模拟到账」才真正入金。30 分钟未到账自动关单。</div>
       <template #footer>
         <el-button size="small" @click="rechargeDialog.open = false">取消</el-button>
         <el-button size="small" type="primary" :loading="busy" @click="doRecharge">创建充值单</el-button>
@@ -556,7 +539,6 @@ onMounted(async () => {
           <el-input v-model="withdrawDialog.form.bankCardNo" />
         </el-form-item>
       </el-form>
-      <div class="muted">手续费按 0.05%、最低 2 分收取，受理时先确认收入；出款失败连手续费一起退回。</div>
       <template #footer>
         <el-button size="small" @click="withdrawDialog.open = false">取消</el-button>
         <el-button size="small" type="primary" :loading="busy" @click="doWithdraw">受理提现</el-button>
@@ -625,11 +607,6 @@ onMounted(async () => {
   margin-top: 4px;
   font-size: 16px;
   font-weight: 600;
-}
-
-.recon-cell .muted {
-  margin-top: 4px;
-  font-size: 11px;
 }
 
 .sim-result {

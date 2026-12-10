@@ -1,167 +1,674 @@
 <script setup>
-import { computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, markRaw, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import {
+  Aim, ArrowDown, ArrowLeft, ArrowRight, Bell, Calendar, ChatDotSquare, Coin, Connection,
+  DocumentChecked, Expand, Fold, HomeFilled, Message, Money, Notebook, Odometer,
+  RefreshLeft, Search, Setting, Shop, Switch, SwitchButton, Tickets, User, UserFilled,
+  Wallet, WarningFilled
+} from '@element-plus/icons-vue'
+import request from '@/api/request'
 
 const route = useRoute()
+const router = useRouter()
 
-const menus = [
-  { path: '/dashboard', label: '运行总览' },
-  { path: '/payments', label: '交易' },
-  { path: '/chaipay', label: 'chaipay 支付' },
-  { path: '/accounts', label: '支付账户' },
-  { path: '/channels', label: '通道与路由' },
-  { path: '/fx', label: '汇率与锁汇' },
-  { path: '/settlement', label: '清算' },
-  { path: '/recon', label: '对账' },
-  { path: '/disputes', label: '拒付' },
-  { path: '/ledger', label: '账本' }
+/* 分组口径与 HIS 一致：分组可折叠，条目带图标，激活项左侧白条 */
+const groups = [
+  {
+    title: '总览',
+    icon: markRaw(Odometer),
+    items: [{ path: '/dashboard', label: '运行总览', icon: markRaw(Odometer) }]
+  },
+  {
+    title: '交易',
+    icon: markRaw(Tickets),
+    items: [
+      { path: '/payments', label: '交易', icon: markRaw(Tickets) },
+      { path: '/refunds', label: '退款管理', icon: markRaw(RefreshLeft) },
+      { path: '/anomalies', label: '异常交易', icon: markRaw(WarningFilled) },
+      { path: '/chaipay', label: '财付宝支付', icon: markRaw(Wallet) }
+    ]
+  },
+  {
+    title: '商户',
+    icon: markRaw(Shop),
+    items: [{ path: '/merchants', label: '商户管理', icon: markRaw(Shop) }]
+  },
+  {
+    title: '资金',
+    icon: markRaw(Money),
+    items: [
+      { path: '/settlement', label: '清算与结算', icon: markRaw(Money) },
+      { path: '/accounts', label: '支付账户', icon: markRaw(Wallet) },
+      { path: '/fx', label: '汇率与锁汇', icon: markRaw(Coin) }
+    ]
+  },
+  {
+    title: '核对',
+    icon: markRaw(DocumentChecked),
+    items: [
+      { path: '/recon', label: '对账', icon: markRaw(DocumentChecked) },
+      { path: '/ledger', label: '账本', icon: markRaw(Notebook) }
+    ]
+  },
+  {
+    title: '风险与争议',
+    icon: markRaw(Aim),
+    items: [
+      { path: '/risk', label: '风控事件', icon: markRaw(Aim) },
+      { path: '/disputes', label: '拒付与争议', icon: markRaw(ChatDotSquare) }
+    ]
+  },
+  {
+    title: '接入与配置',
+    icon: markRaw(Message),
+    items: [
+      { path: '/notify', label: '通知与日志', icon: markRaw(Message) },
+      { path: '/channels', label: '通道与路由', icon: markRaw(Connection) }
+    ]
+  }
 ]
 
-const title = computed(() => route.meta?.title || 'chaipay')
+const title = computed(() => route.meta?.title || '财付宝')
+
+/* ---------- 侧栏折叠：顶栏与侧栏底部共用同一状态，记忆到本地 ---------- */
+const collapsed = ref(localStorage.getItem('chaipay.sidebar.collapsed') === '1')
+
+function toggleCollapse() {
+  collapsed.value = !collapsed.value
+  localStorage.setItem('chaipay.sidebar.collapsed', collapsed.value ? '1' : '0')
+}
+
+/* ---------- 分组折叠：默认只展开当前路由所在分组 ---------- */
+const collapsedGroups = ref(new Set())
+
+const flatItems = computed(() => groups.flatMap(g => g.items))
+
+function isPathMatch(path, href) {
+  return path === href || path.startsWith(href + '/')
+}
+
+function isActive(path) {
+  return isPathMatch(route.path, path)
+}
+
+function groupActive(group) {
+  return group.items.some(i => isActive(i.path))
+}
+
+function toggleGroup(name) {
+  const next = new Set(collapsedGroups.value)
+  if (next.has(name)) next.delete(name)
+  else next.add(name)
+  collapsedGroups.value = next
+}
+
+watch(
+  () => route.path,
+  () => {
+    const next = new Set()
+    for (const group of groups) {
+      if (!groupActive(group)) next.add(group.title)
+    }
+    collapsedGroups.value = next
+  },
+  { immediate: true }
+)
+
+/* ---------- 顶栏时钟 ---------- */
+const clock = ref('')
+const weekday = ref('')
+let clockTimer = null
+
+function tick() {
+  const d = new Date()
+  clock.value = [d.getHours(), d.getMinutes(), d.getSeconds()]
+    .map(n => String(n).padStart(2, '0'))
+    .join(':')
+  weekday.value = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()]
+}
+
+/* ---------- 待办铃铛：异常池数量（静默请求，后端没起来也不弹框） ---------- */
+const anomalyCount = ref(0)
+
+async function loadTodo() {
+  try {
+    const rows = await request.get('/payments/anomalies', { params: { hours: 168 }, silent: true })
+    anomalyCount.value = (rows || []).length
+  } catch {
+    anomalyCount.value = 0
+  }
+}
+
+let todoTimer = null
+
+/* ---------- 全局单号检索 ---------- */
+const keyword = ref('')
+
+function doSearch() {
+  const value = keyword.value.trim()
+  if (!value) return
+  const upper = value.toUpperCase()
+  if (upper.startsWith('PAY') || upper.startsWith('CHP')) {
+    router.push({ path: '/payments', query: { intentNo: value } })
+  } else if (upper.startsWith('MER')) {
+    router.push({ path: '/merchants', query: { merchantNo: value } })
+  } else if (upper.startsWith('STL')) {
+    router.push({ path: '/settlement', query: { batchNo: value } })
+  } else if (upper.startsWith('PYO')) {
+    router.push({ path: '/settlement', query: { tab: 'payouts' } })
+  } else if (upper.startsWith('RFN')) {
+    router.push({ path: '/refunds', query: { refundNo: value } })
+  } else {
+    ElMessage.warning('支持的检索前缀：PAY/CHP 交易、MER 商户、STL 批次、PYO 打款、RFN 退款')
+  }
+}
+
+function onCommand(command) {
+  if (command === 'profile') ElMessage.info('账号中心未接入')
+  else if (command === 'switchPost') ElMessage.info('当前只有「运营中心 · 清算专员」一个岗位')
+  else if (command === 'logout') ElMessage.info('不提供登出')
+}
+
+onMounted(() => {
+  tick()
+  clockTimer = setInterval(tick, 1000)
+  loadTodo()
+  todoTimer = setInterval(loadTodo, 60000)
+})
+
+onBeforeUnmount(() => {
+  clearInterval(clockTimer)
+  clearInterval(todoTimer)
+})
 </script>
 
 <template>
-  <el-container class="shell">
-    <el-aside width="232px" class="nav">
-      <div class="brand">
-        <div class="mark">C</div>
-        <div>
-          <div class="name">chaipay · 汇道</div>
-          <div class="desc">跨境支付编排与清算</div>
-        </div>
+  <div class="shell">
+    <!-- 顶栏：与 HIS 同一套结构 —— 左 logo/收起/面包屑，中全局检索，右待办/身份/时钟/设置 -->
+    <header class="his-header">
+      <div class="h-left">
+        <router-link :class="{ mini: collapsed }" class="brand" title="返回运行总览" to="/dashboard">
+          <div class="mark">财</div>
+          <span v-if="!collapsed" class="brand-name">财付宝</span>
+        </router-link>
+
+        <button :title="collapsed ? '展开菜单' : '收起菜单'" class="h-icon" @click="toggleCollapse">
+          <el-icon><Expand v-if="collapsed" /><Fold v-else /></el-icon>
+        </button>
+
+        <nav class="breadcrumb">
+          <el-icon class="bc-home"><HomeFilled /></el-icon>
+          <router-link class="bc-link" to="/dashboard">首页</router-link>
+          <el-icon class="bc-sep"><ArrowRight /></el-icon>
+          <span class="bc-link">运营台</span>
+          <el-icon class="bc-sep"><ArrowRight /></el-icon>
+          <span class="bc-current">{{ title }}</span>
+        </nav>
       </div>
 
-      <el-menu :default-active="route.path" router background-color="#0b1220" text-color="#c3cddd"
-        active-text-color="#ffffff" class="menu">
-        <el-menu-item v-for="m in menus" :key="m.path" :index="m.path">{{ m.label }}</el-menu-item>
-      </el-menu>
-
-      <div class="nav-foot">
-        <div>模拟通道环境</div>
-        <div class="ver">v1.0.0 · H2 本地库</div>
+      <div class="h-search">
+        <el-input
+          v-model="keyword"
+          clearable
+          placeholder="单号检索：PAY 支付 · MER 商户 · STL 结算 · PYO 打款 · RFN 退款"
+          @keyup.enter="doSearch"
+        >
+          <template #prefix><el-icon><Search /></el-icon></template>
+        </el-input>
       </div>
-    </el-aside>
 
-    <el-container>
-      <el-header height="56px" class="topbar">
-        <div class="crumb">
-          <span class="dot"></span>
-          <span>{{ title }}</span>
+      <div class="h-right">
+        <el-badge :hidden="anomalyCount === 0" :max="99" :value="anomalyCount">
+          <button class="h-icon" title="异常交易待办" @click="router.push('/anomalies')">
+            <el-icon><Bell /></el-icon>
+          </button>
+        </el-badge>
+
+        <span class="h-divider"></span>
+
+        <div class="h-user">
+          <el-icon><User /></el-icon>
+          <span>运营管理员</span>
         </div>
-        <div class="env">
-          <el-tag size="small" type="warning" effect="plain">SIMULATION</el-tag>
-          <span class="muted">所有渠道均为本地模拟，Stripe 适配器预留</span>
+        <div class="h-post">运营中心 · 清算专员</div>
+
+        <span class="h-divider"></span>
+
+        <div class="h-clock">
+          <el-icon><Calendar /></el-icon>
+          <span class="mono">{{ clock }}</span>
+          <span>{{ weekday }}</span>
         </div>
-      </el-header>
-      <el-main class="main">
+
+        <span class="h-divider"></span>
+
+        <el-dropdown trigger="click" @command="onCommand">
+          <button class="h-icon"><el-icon><Setting /></el-icon></button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item :icon="UserFilled" command="profile">用户信息</el-dropdown-item>
+              <el-dropdown-item :icon="Switch" command="switchPost">切换岗位</el-dropdown-item>
+              <el-dropdown-item :icon="SwitchButton" command="logout" divided>退出登录</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+      </div>
+    </header>
+
+    <div class="body">
+      <aside :class="{ collapsed }" class="his-sidebar">
+        <nav class="nav-scroll">
+          <template v-if="!collapsed">
+            <div v-for="group in groups" :key="group.title" class="nav-group">
+              <div :class="{ active: groupActive(group) }" class="group-title" @click="toggleGroup(group.title)">
+                <el-icon class="group-icon"><component :is="group.icon" /></el-icon>
+                <span class="group-label">{{ group.title }}</span>
+                <el-icon class="caret">
+                  <ArrowDown v-if="!collapsedGroups.has(group.title)" />
+                  <ArrowRight v-else />
+                </el-icon>
+              </div>
+              <div v-show="!collapsedGroups.has(group.title)" class="nav-items">
+                <router-link
+                  v-for="item in group.items"
+                  :key="item.path"
+                  :class="{ active: isActive(item.path) }"
+                  :to="item.path"
+                  class="nav-item"
+                >
+                  <el-icon class="item-icon"><component :is="item.icon" /></el-icon>
+                  <span class="item-label">{{ item.label }}</span>
+                </router-link>
+              </div>
+            </div>
+          </template>
+
+          <template v-else>
+            <router-link
+              v-for="item in flatItems"
+              :key="item.path"
+              :class="{ active: isActive(item.path) }"
+              :title="item.label"
+              :to="item.path"
+              class="nav-item mini"
+            >
+              <el-icon><component :is="item.icon" /></el-icon>
+            </router-link>
+          </template>
+        </nav>
+
+        <div class="nav-foot">
+          <button class="foot-btn" @click="toggleCollapse">
+            <el-icon><ArrowRight v-if="collapsed" /><ArrowLeft v-else /></el-icon>
+          </button>
+        </div>
+      </aside>
+
+      <main class="main">
         <router-view />
-      </el-main>
-    </el-container>
-  </el-container>
+      </main>
+    </div>
+  </div>
 </template>
 
 <style scoped>
 .shell {
   height: 100%;
-}
-
-.nav {
-  background: var(--nav);
-  color: #c3cddd;
   display: flex;
   flex-direction: column;
+}
+
+/* ---------- 顶栏 ---------- */
+.his-header {
+  height: var(--his-header-h);
+  flex: 0 0 var(--his-header-h);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 20px;
+  background: var(--his-header-bg);
+  box-shadow: 0 2px 8px rgba(11, 79, 138, 0.18);
+  color: #fff;
+  position: relative;
+  z-index: 30;
+}
+
+.h-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 18px 18px 14px;
+  width: 232px;
+  padding-right: 16px;
+  border-right: 1px solid rgba(255, 255, 255, 0.3);
+  text-decoration: none;
+  transition: width 0.3s ease;
+}
+
+.brand.mini {
+  width: 40px;
+  padding-right: 0;
+  border-right: none;
 }
 
 .mark {
   width: 32px;
   height: 32px;
-  border-radius: 8px;
-  background: linear-gradient(135deg, #1f6feb, #14b8a6);
-  color: #fff;
+  flex: 0 0 32px;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--his-primary);
+  font-size: 15px;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.name {
+.brand-name {
   color: #fff;
+  font-size: 18px;
   font-weight: 600;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+
+.h-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.h-icon:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.h-icon .el-icon {
+  font-size: 18px;
+}
+
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.bc-home,
+.bc-sep {
+  color: rgba(255, 255, 255, 0.7);
   font-size: 14px;
 }
 
-.desc {
-  font-size: 11px;
-  color: #7f8da3;
-  margin-top: 2px;
+.bc-link {
+  color: rgba(255, 255, 255, 0.7);
+  text-decoration: none;
 }
 
-.menu {
-  border: none;
+a.bc-link:hover {
+  color: #fff;
+}
+
+.bc-current {
+  color: #fff;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 全局单号检索：顶栏里不喧宾夺主，半透明白底、无重边框 */
+.h-search {
   flex: 1;
+  display: flex;
+  justify-content: center;
+  min-width: 240px;
+  max-width: 420px;
 }
 
-.menu .el-menu-item {
-  height: 42px;
-  line-height: 42px;
+.h-search :deep(.el-input__wrapper) {
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22) inset;
+  border-radius: 18px;
+  height: 34px;
+}
+
+.h-search :deep(.el-input__wrapper:hover) {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.45) inset;
+}
+
+.h-search :deep(.el-input__inner) {
+  color: #fff;
+}
+
+.h-search :deep(.el-input__inner::placeholder) {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.h-search :deep(.el-input__prefix),
+.h-search :deep(.el-input__suffix) {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.h-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+  margin-left: auto;
+}
+
+.h-right :deep(.el-badge__content) {
+  border: none;
+}
+
+.h-divider {
+  width: 1px;
+  height: 22px;
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.h-user,
+.h-clock {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #fff;
+  font-weight: 500;
+}
+
+.h-user .el-icon,
+.h-clock .el-icon {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.h-post {
+  color: rgba(255, 255, 255, 0.9);
   font-size: 13px;
 }
 
-.menu .el-menu-item.is-active {
-  background: #17304f !important;
-  border-left: 3px solid #1f6feb;
-}
-
-.nav-foot {
-  padding: 14px 18px 18px;
-  font-size: 11px;
-  color: #7f8da3;
-  border-top: 1px solid #16233a;
-}
-
-.nav-foot .ver {
-  margin-top: 4px;
-  color: #58677e;
-}
-
-.topbar {
-  background: #fff;
-  border-bottom: 1px solid var(--line);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.crumb {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.h-clock .mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-weight: 600;
 }
 
-.dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--brand);
+/* ---------- 侧栏 ---------- */
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
 }
 
-.env {
+.his-sidebar {
+  width: var(--his-sidebar-w);
+  flex: 0 0 var(--his-sidebar-w);
+  display: flex;
+  flex-direction: column;
+  background: var(--his-sidebar-bg);
+  color: #fff;
+  transition: width 0.3s ease, flex-basis 0.3s ease;
+}
+
+.his-sidebar.collapsed {
+  width: 64px;
+  flex-basis: 64px;
+}
+
+.nav-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 8px;
+}
+
+.nav-group + .nav-group {
+  margin-top: 6px;
+}
+
+.group-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.95);
+  cursor: pointer;
+  transition: background-color 0.18s ease;
+}
+
+.group-title:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.group-title.active {
+  color: #fff;
+}
+
+.group-icon {
+  font-size: 16px;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.group-label {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.caret {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.nav-items {
+  padding-top: 2px;
+}
+
+.nav-item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 12px;
+  padding: 7px 10px 7px 32px;
+  margin-top: 2px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #c3d6e8;
+  text-decoration: none;
+  transition: background-color 0.18s ease, color 0.18s ease;
 }
 
+.nav-item:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.nav-item.active {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+/* 激活项左侧白条：HIS 的选中态只靠「白条 + 半透明白底」两级表达 */
+.nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 60%;
+  border-radius: 0 3px 3px 0;
+  background: #fff;
+}
+
+.item-icon {
+  font-size: 17px;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.item-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nav-item.mini {
+  justify-content: center;
+  padding: 10px 0;
+}
+
+.nav-item.mini .el-icon {
+  font-size: 18px;
+}
+
+.nav-foot {
+  flex: 0 0 auto;
+  padding: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.foot-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #c3d6e8;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.foot-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+/* ---------- 主内容 ---------- */
 .main {
-  padding: 0;
+  flex: 1;
+  min-width: 0;
   overflow-y: auto;
+  padding: 12px;
 }
 </style>

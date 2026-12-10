@@ -9,10 +9,13 @@ import recon from './recon'
 import dispute from './dispute'
 import ledger from './ledger'
 import chaipay from './chaipay'
+import risk from './risk'
+import refund from './refund'
+import notify from './notify'
 
 /**
  * 汇总出口。页面按需引用具体域模块（import paymentApi from '@/api/payment'），
- * 这里保留一个聚合对象，给早期页面与演示脚本复用，避免一次性改完所有调用点。
+ * 这里保留一个聚合对象，给早期页面与联调脚本复用，避免一次性改完所有调用点。
  */
 export const api = {
   dashboard: dashboard.overview,
@@ -27,6 +30,16 @@ export const api = {
   refund: payment.refund,
   retry: payment.retry,
   resolveUnknown: payment.resolveUnknown,
+  anomalies: payment.anomalies,
+
+  refunds: refund.list,
+  riskEvents: risk.events,
+  riskSummary: risk.summary,
+  notifyTasks: notify.tasks,
+  retryNotifyTask: notify.retryTask,
+  outboxEvents: notify.outbox,
+  retryOutboxEvent: notify.retryOutbox,
+  idemRecords: notify.idem,
 
   channels: channel.list,
   setChannelStatus: channel.setStatus,
@@ -38,6 +51,10 @@ export const api = {
   settlements: settlement.list,
   runSettlement: settlement.run,
   settlementItems: settlement.items,
+  settlementPayables: settlement.payables,
+  settlementStatements: settlement.statements,
+  settlementPayouts: settlement.payouts,
+  payout: settlement.payout,
 
   recon: recon.list,
   runRecon: recon.run,

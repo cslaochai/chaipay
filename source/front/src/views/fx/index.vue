@@ -41,7 +41,6 @@ onMounted(async () => {
     <div class="page-head">
       <div>
         <h2>汇率与锁汇</h2>
-        <div class="sub">中间价加固定点差报价给商户，报价在有效期内锁定；点差就是这笔换汇的毛利</div>
       </div>
     </div>
 
@@ -84,14 +83,13 @@ onMounted(async () => {
               <div class="val">{{ quote.spreadBps }} bps</div>
             </div>
           </div>
-          <div class="hint">报价有效至 {{ time(quote.expiresAt) }}，过期后下单会被拒绝，需要重新报价</div>
+          <div class="hint">有效至 {{ time(quote.expiresAt) }}</div>
         </div>
       </div>
 
       <div class="panel">
         <div class="panel-title"><h3>换算与点差</h3></div>
-        <div v-if="!quote" class="hint">先申请一笔报价，再进行换算</div>
-        <template v-else>
+        <template v-if="quote">
           <div class="toolbar">
             <el-input-number v-model="calc.amount" :min="0.01" :precision="2" :step="10" style="width: 160px" />
             <span class="muted">{{ quote.baseCurrency }}</span>
@@ -110,10 +108,6 @@ onMounted(async () => {
             <div class="result-row">
               <span>点差收入</span>
               <span class="num accent">{{ amount(calc.result.spreadIncomeMinor, calc.result.quoteCurrency) }} {{ calc.result.quoteCurrency }}</span>
-            </div>
-            <div class="hint">
-              客户价低于中间价，差额就是这笔换汇的毛利。注意账务层目前只算不记账：
-              要正确入账得拆双币种凭证加过渡科目，取舍写在 docs/ledger.md。
             </div>
           </div>
         </template>

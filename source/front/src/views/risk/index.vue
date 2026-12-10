@@ -1,0 +1,166 @@
+<script setup>
+import { onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import riskApi from '@/api/risk'
+import { PAGE_SIZES } from '@/lib/pagination'
+import { usePager } from '@/lib/usePager'
+import { statusText, statusType, time } from '@/lib/format'
+
+const router = useRouter()
+const loading = ref(false)
+const list = ref([])
+const summary = reactive({ total: 0, stepUp: 0, reject: 0 })
+const filter = reactive({ merchantNo: '', decision: '', limit: 200 })
+const { page, size, total, rows } = usePager(list)
+
+async function load() {
+  loading.value = true
+  try {
+    const params = { limit: filter.limit }
+    if (filter.merchantNo) params.merchantNo = filter.merchantNo.trim()
+    if (filter.decision) params.decision = filter.decision
+    list.value = await riskApi.events(params)
+    Object.assign(summary, await riskApi.summary())
+  } finally {
+    loading.value = false
+  }
+}
+
+function search() {
+  page.value = 1
+  load()
+}
+
+function reset() {
+  filter.merchantNo = ''
+  filter.decision = ''
+  search()
+}
+
+function goPayment(row) {
+  if (!row.intentNo) return
+  router.push({ path: '/payments', query: { intentNo: row.intentNo } })
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <div class="page">
+    <div class="page-head">
+      <div>
+        <h2>风控事件</h2>
+      </div>
+    </div>
+
+    <div class="summary">
+      <div class="s-item">
+        <div class="lbl">命中总数</div>
+        <div class="val">{{ summary.total }}</div>
+      </div>
+      <div class="s-item warn">
+        <div class="lbl">升验（SCA / 3DS）</div>
+        <div class="val">{{ summary.stepUp }}</div>
+      </div>
+      <div class="s-item bad">
+        <div class="lbl">拒绝</div>
+        <div class="val">{{ summary.reject }}</div>
+      </div>
+    </div>
+
+    <el-card class="query-card mb-3" shadow="never">
+      <div class="query-row">
+        <el-form :inline="true" @submit.prevent>
+          <el-form-item label="商户号">
+            <el-input v-model="filter.merchantNo" clearable placeholder="可留空" style="width: 200px" @keyup.enter="search" />
+          </el-form-item>
+          <el-form-item label="决策">
+            <el-select v-model="filter.decision" clearable placeholder="全部决策" style="width: 150px" @change="search">
+              <el-option label="升验" value="STEP_UP" />
+              <el-option label="拒绝" value="REJECT" />
+            </el-select>
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" :loading="loading" @click="search">查询</el-button>
+            <el-button @click="reset">重置</el-button>
+          </el-form-item>
+        </el-form>
+        <div class="query-actions">
+          <el-button :loading="loading" @click="load">刷新</el-button>
+        </div>
+      </div>
+    </el-card>
+
+    <el-card class="table-card" shadow="never">
+      <div class="card-head">
+        <h3>命中记录</h3>
+        <span class="hint">共 {{ total }} 条</span>
+      </div>
+      <el-table v-loading="loading" :data="rows" size="small" stripe>
+        <el-table-column label="触发时间" width="160">
+          <template #default="{ row }"><span class="muted">{{ time(row.createdAt) }}</span></template>
+        </el-table-column>
+        <el-table-column prop="merchantNo" label="商户号" width="150" />
+        <el-table-column label="交易单号" min-width="190">
+          <template #default="{ row }">
+            <el-button v-if="row.intentNo" link type="primary" @click="goPayment(row)">{{ row.intentNo }}</el-button>
+            <span v-else class="muted">-</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="决策" width="90">
+          <template #default="{ row }">
+            <el-tag size="small" :type="statusType(row.decision)">{{ statusText(row.decision) }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column align="right" prop="score" label="评分" width="80" />
+        <el-table-column prop="reason" label="命中原因" min-width="320" show-overflow-tooltip />
+      </el-table>
+      <div class="list-footer">
+        <el-pagination
+          v-model:current-page="page"
+          v-model:page-size="size"
+          :page-sizes="PAGE_SIZES"
+          :total="total"
+          background
+          layout="total, sizes, prev, pager, next, jumper"
+        />
+      </div>
+    </el-card>
+  </div>
+</template>
+
+<style scoped>
+.summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.s-item {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.s-item .lbl {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.s-item .val {
+  margin-top: 4px;
+  font-size: 22px;
+  font-weight: 700;
+  font-family: 'SF Mono', Consolas, monospace;
+}
+
+.s-item.warn .val {
+  color: var(--warn);
+}
+
+.s-item.bad .val {
+  color: var(--bad);
+}
+</style>

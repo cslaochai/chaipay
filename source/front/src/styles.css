@@ -1,15 +1,53 @@
+/* ============================================================
+   财付宝运营台 —— 视觉令牌对齐 HIS（长沙市麓康医院）
+   主色 医疗蓝 #1269B5 / 顶栏 #0B4F8A / 侧栏 #0A3D6B / 底色 #F2F7FB
+   ============================================================ */
 :root {
-  --bg: #f4f6f9;
+  /* Element Plus 主题色 */
+  --el-color-primary: #1269b5;
+  --el-color-primary-light-3: #4a92c9;
+  --el-color-primary-light-5: #79abdb;
+  --el-color-primary-light-7: #a7c5ec;
+  --el-color-primary-light-8: #bcd3f2;
+  --el-color-primary-light-9: #e8f1fa;
+  --el-color-primary-dark-2: #0e528f;
+
+  /* 语义色，与 HIS 同一套 */
+  --his-primary: #1269b5;
+  --his-primary-deep: #0b4f8a;
+  --his-teal: #0e9488;
+  --his-bg: #f2f7fb;
+  --his-card-border: #e3ecf5;
+  --his-shadow-sm: 0 1px 3px rgba(11, 79, 138, 0.06), 0 1px 2px rgba(11, 79, 138, 0.04);
+  --his-shadow-md: 0 4px 14px rgba(11, 79, 138, 0.08), 0 2px 4px rgba(11, 79, 138, 0.04);
+  --his-radius: 10px;
+  --his-header-bg: var(--his-primary-deep);
+  --his-sidebar-bg: #0a3d6b;
+  --his-header-h: 64px;
+  --his-sidebar-w: 256px;
+  --his-text: #1b2a3a;
+  --his-muted: #64808f;
+  --his-line: #e3ecf5;
+  --his-ok: #12915f;
+  --his-warn: #d97706;
+  --his-bad: #d92d20;
+
+  --el-border-radius-base: 6px;
+  --el-border-radius-small: 4px;
+  --el-border-radius-round: 18px;
+
+  /* 兼容旧页面里对 --brand/--line 的引用，统一指向新令牌 */
+  --brand: var(--his-primary);
+  --brand-dark: var(--his-primary-deep);
+  --bg: var(--his-bg);
+  --ink: var(--his-text);
+  --muted: var(--his-muted);
+  --line: var(--his-line);
   --panel: #ffffff;
-  --ink: #101828;
-  --muted: #667085;
-  --line: #e4e7ec;
-  --brand: #1f6feb;
-  --brand-dark: #0b3d91;
-  --ok: #12b76a;
-  --warn: #f79009;
-  --bad: #f04438;
-  --nav: #0b1220;
+  --nav: var(--his-sidebar-bg);
+  --ok: var(--his-ok);
+  --warn: var(--his-warn);
+  --bad: var(--his-bad);
 }
 
 * {
@@ -24,57 +62,92 @@ body,
 }
 
 body {
-  background: var(--bg);
-  color: var(--ink);
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  background: var(--his-bg);
+  color: var(--his-text);
+  font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', ui-sans-serif, system-ui,
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
   font-size: 14px;
+  -webkit-font-smoothing: antialiased;
 }
 
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c3d6e8;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #9fbedb;
+}
+
+/* ---------------------------------------------------------------- 通用排版 */
+
 .num {
-  font-family: 'SF Mono', 'Cascadia Mono', Consolas, monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
 }
 
 .muted {
-  color: var(--muted);
+  color: var(--his-muted);
 }
 
 .page {
-  padding: 20px 24px 40px;
+  padding: 0 0 24px;
 }
 
 .page-head {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
 .page-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0;
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 600;
   letter-spacing: 0.2px;
+  color: #134b77;
 }
 
-.page-head .sub {
-  margin-top: 4px;
-  color: var(--muted);
-  font-size: 12px;
+.page-head h2::before {
+  content: '';
+  width: 3px;
+  height: 17px;
+  border-radius: 2px;
+  background: var(--his-primary);
 }
 
+/* 面板 = HIS 卡片：白底、浅蓝描边、圆角 10、柔和阴影 */
 .panel {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  background: #fff;
+  border: 1px solid var(--his-card-border);
+  border-radius: var(--his-radius);
+  box-shadow: var(--his-shadow-sm);
   padding: 16px 18px;
+  transition: box-shadow 0.25s ease;
+}
+
+.panel:hover {
+  box-shadow: var(--his-shadow-md);
 }
 
 .panel + .panel {
-  margin-top: 16px;
+  margin-top: 12px;
 }
 
 .panel-title {
@@ -82,12 +155,15 @@ body {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--his-card-border);
 }
 
 .panel-title h3 {
   margin: 0;
   font-size: 15px;
   font-weight: 600;
+  color: #134b77;
 }
 
 .toolbar {
@@ -99,32 +175,17 @@ body {
 
 .grid {
   display: grid;
-  gap: 16px;
+  gap: 12px;
 }
 
 .hint {
-  color: var(--muted);
+  color: var(--his-muted);
   font-size: 12px;
   line-height: 1.7;
 }
 
-.el-table {
-  --el-table-border-color: var(--line);
-  --el-table-header-bg-color: #fbfcfe;
-  --el-table-header-text-color: #475467;
-  font-size: 13px;
-}
-
-.el-table th.el-table__cell {
-  font-weight: 600;
-}
-
-.el-tag {
-  border-radius: 4px;
-}
-
 .timeline-note {
-  color: var(--muted);
+  color: var(--his-muted);
   font-size: 12px;
 }
 
@@ -136,7 +197,7 @@ body {
 }
 
 .kv dt {
-  color: var(--muted);
+  color: var(--his-muted);
 }
 
 .kv dd {
@@ -145,11 +206,309 @@ body {
 }
 
 .balance-ok {
-  color: var(--ok);
+  color: var(--his-ok);
   font-weight: 600;
 }
 
 .balance-bad {
-  color: var(--bad);
+  color: var(--his-bad);
   font-weight: 600;
+}
+
+/* ---------------------------------------------------------------- 卡片 */
+
+.el-card {
+  border: 1px solid var(--his-card-border);
+  border-radius: var(--his-radius);
+  box-shadow: var(--his-shadow-sm);
+  transition: box-shadow 0.25s ease;
+}
+
+.el-card:hover {
+  box-shadow: var(--his-shadow-md);
+}
+
+.el-card__header {
+  border-bottom: 1px solid var(--his-card-border);
+  background: linear-gradient(180deg, #fafdff, #f4f9fd);
+  border-radius: var(--his-radius) var(--his-radius) 0 0;
+  font-weight: 600;
+  color: #134b77;
+}
+
+/* ---------------------------------------------------------------- 表格 */
+
+.el-table {
+  --el-table-header-bg-color: #eaf3fb;
+  --el-table-header-text-color: #10517f;
+  --el-table-row-hover-bg-color: #f0f7fd;
+  --el-table-border-color: #e4eef7;
+  font-size: 13px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.el-table th.el-table__cell {
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.el-table th.el-table__cell > .cell {
+  line-height: 1.5;
+}
+
+.el-table::before,
+.el-table--border th.el-table__cell:first-child::before {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- 控件 */
+
+.el-button {
+  font-weight: 500;
+  transition: all 0.2s ease;
+}
+
+.el-button--primary {
+  background: linear-gradient(135deg, #1b77c4, #1269b5);
+  border: none;
+}
+
+.el-button--primary:hover,
+.el-button--primary:focus {
+  background: linear-gradient(135deg, #2084d6, #0e528f);
+}
+
+.el-tag {
+  border-radius: 4px;
+  font-weight: 500;
+}
+
+.el-input__wrapper,
+.el-select__wrapper,
+.el-textarea__inner {
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px #d7e4f0 inset;
+}
+
+.el-input__wrapper.is-focus,
+.el-select__wrapper.is-focused {
+  box-shadow: 0 0 0 1px var(--his-primary) inset;
+}
+
+.el-dialog {
+  border-radius: 12px;
+  box-shadow: 0 12px 40px rgba(6, 45, 84, 0.18);
+}
+
+.el-dialog__header {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--his-card-border);
+  margin-right: 0;
+}
+
+.el-dialog__title {
+  font-weight: 600;
+  color: #134b77;
+}
+
+.el-drawer__header {
+  color: #134b77;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.el-descriptions__label {
+  color: #4b6a80 !important;
+}
+
+.el-pagination {
+  --el-pagination-button-bg-color: #f4f9fd;
+}
+
+.el-tabs__item.is-active {
+  font-weight: 600;
+}
+
+.el-switch.is-checked .el-switch__core {
+  background: var(--his-primary);
+  border-color: var(--his-primary);
+}
+
+/* ============================================================
+   标准两卡式列表页（口径与 HIS 一致）
+   查询卡与表格卡分离；表格卡 body 置 0 内边距让表格全幅贴边；
+   分页在流内紧跟表格底，类名全站统一：query-card / table-card / list-footer
+   ============================================================ */
+
+.query-card .el-form-item {
+  margin-bottom: 0;
+}
+
+/* 卡片外观与 HIS 的 el-card 口径一致：细边框 + 10px 圆角 + 极浅投影 */
+.query-card,
+.table-card {
+  border: 1px solid var(--his-card-border);
+  border-radius: var(--his-radius);
+  box-shadow: var(--his-shadow-sm);
+  overflow: hidden;
+}
+
+.query-card .el-card__body {
+  padding: 14px 18px;
+}
+
+.query-card .el-form {
+  row-gap: 10px;
+}
+
+.table-card .el-card__body {
+  padding: 0;
+}
+
+.list-footer {
+  padding: 12px 20px;
+  border-top: 1px solid #eef4fa;
+  background: #fcfdff;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+/* 查询卡内「表单在左、主操作在右」的排布 */
+.query-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.query-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.mb-3 {
+  margin-bottom: 12px;
+}
+
+/* 表格卡标题条：左侧标题，右侧计数/说明 */
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  border-bottom: 1px solid #eef4fa;
+}
+
+.card-head h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--his-text);
+}
+
+.font-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* 带 tab 的卡片：tab 头留白、内容区不做二次内边距 */
+.tabs-card .el-tabs__header {
+  margin: 0;
+  padding: 0 18px;
+}
+
+.tabs-card .el-tabs__content {
+  padding: 0;
+}
+
+.pane-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  border-bottom: 1px solid #f0f6fc;
+  background: #fcfdff;
+}
+
+/* 分页：页码块圆角 + 选中态用医院蓝实底 */
+.el-pagination.is-background .el-pager li,
+.el-pagination.is-background .btn-prev,
+.el-pagination.is-background .btn-next {
+  border-radius: 6px;
+}
+
+.el-pagination.is-background .el-pager li.is-active {
+  background: var(--his-primary);
+}
+
+.el-pagination .el-pagination__total,
+.el-pagination .el-pagination__jump {
+  color: #4b6a80;
+}
+
+/* 表格斑马纹：与 HIS 的 stripe 视觉一致（隔行浅蓝白） */
+.el-table .el-table__row:nth-child(even) > .el-table__cell {
+  background: #fbfdff;
+}
+
+/* 主按钮 / 成功按钮渐变，与 HIS 同一套 */
+.el-button--success {
+  background: linear-gradient(135deg, #16a394, #0e9488);
+  border: none;
+}
+
+.el-button--success:hover,
+.el-button--success:focus {
+  background: linear-gradient(135deg, #1bb5a5, #16a394);
+}
+
+.el-button--success.is-plain {
+  background: var(--el-color-success-light-9);
+  border: 1px solid var(--el-color-success-light-5);
+  box-shadow: none;
+  color: var(--el-color-success);
+}
+
+/* 弹窗：标题条浅蓝底 + 标题左侧蓝绿竖线（HIS 口径） */
+.el-dialog__header {
+  background: #f6fafe;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  padding: 13px 52px 13px 22px;
+  border-radius: 12px 12px 0 0;
+}
+
+.el-dialog__header::before {
+  content: '';
+  width: 4px;
+  height: 15px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--his-primary), var(--his-teal));
+  flex: none;
+  margin-right: 9px;
+}
+
+.el-dialog__title {
+  font-size: 15px;
+  letter-spacing: 0.3px;
+}
+
+.el-dialog__footer {
+  padding: 14px 24px;
+  border-top: 1px solid var(--his-card-border);
+  background: #fafcfe;
+}
+
+/* 抽屉：标题区与 HIS 弹窗同一套浅蓝底 */
+.el-drawer__header {
+  padding: 16px 24px;
+  margin-bottom: 0;
+  background: #f6fafe;
+  border-bottom: 1px solid var(--his-card-border);
 }

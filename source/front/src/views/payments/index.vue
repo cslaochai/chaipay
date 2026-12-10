@@ -1,12 +1,19 @@
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import api from '@/api'
+import { PAGE_SIZES } from '@/lib/pagination'
+import { usePager } from '@/lib/usePager'
 import { amount, money, decimals, statusText, statusType, time, percent } from '@/lib/format'
+
+const route = useRoute()
+const router = useRouter()
 
 const list = ref([])
 const merchants = ref([])
 const loading = ref(false)
-const filter = reactive({ merchantNo: '', status: '', limit: 100 })
+const filter = reactive({ merchantNo: '', status: '', limit: 200 })
+const { page, size, total, rows } = usePager(list)
 
 const drawer = reactive({ open: false, loading: false, detail: null, entries: [] })
 
@@ -37,6 +44,18 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+function search() {
+  page.value = 1
+  load()
+}
+
+function reset() {
+  filter.merchantNo = ''
+  filter.status = ''
+  page.value = 1
+  load()
 }
 
 async function openDetail(row) {
@@ -128,8 +147,42 @@ function timelineType(s) {
 
 onMounted(async () => {
   merchants.value = await api.merchants()
+  if (route.query.merchantNo) filter.merchantNo = String(route.query.merchantNo)
+  if (route.query.status) filter.status = String(route.query.status)
   await load()
+  if (route.query.intentNo) {
+    await openDetail({ intentNo: String(route.query.intentNo) })
+  }
 })
+
+/** 该笔交易已清算时，attempt 上会带批次号，可直接跳到清算批次 */
+const settledBatchNo = computed(() => {
+  const attempts = drawer.detail?.attempts || []
+  return attempts.find(a => a.settlementBatchNo)?.settlementBatchNo || ''
+})
+
+function goMerchant() {
+  const it = drawer.detail?.intent
+  if (!it) return
+  router.push({ path: '/merchants', query: { merchantNo: it.merchantNo } })
+}
+
+function goBatch() {
+  if (!settledBatchNo.value) return
+  router.push({ path: '/settlement', query: { batchNo: settledBatchNo.value } })
+}
+
+function goRecon() {
+  const it = drawer.detail?.intent
+  if (!it) return
+  router.push({ path: '/recon', query: { intentNo: it.intentNo } })
+}
+
+function goDisputes() {
+  const it = drawer.detail?.intent
+  if (!it) return
+  router.push({ path: '/disputes', query: { intentNo: it.intentNo } })
+}
 </script>
 
 <template>
@@ -137,7 +190,6 @@ onMounted(async () => {
     <div class="page-head">
       <div>
         <h2>交易</h2>
-        <div class="sub">intent 与 attempt 分离：重试只追加 attempt，对商户的 intentNo 永远不变</div>
       </div>
       <div class="toolbar">
         <el-button @click="load">刷新</el-button>
@@ -145,26 +197,34 @@ onMounted(async () => {
       </div>
     </div>
 
-    <div class="panel">
-      <div class="toolbar">
-        <el-select v-model="filter.merchantNo" placeholder="全部商户" clearable style="width: 200px" @change="load">
-          <el-option v-for="m in merchants" :key="m.merchantNo" :label="`${m.name} (${m.merchantNo})`" :value="m.merchantNo" />
-        </el-select>
-        <el-select v-model="filter.status" placeholder="全部状态" clearable style="width: 160px" @change="load">
-          <el-option v-for="s in statuses" :key="s" :label="statusText(s)" :value="s" />
-        </el-select>
-        <el-select v-model="filter.limit" style="width: 120px" @change="load">
-          <el-option :value="50" label="最近 50 笔" />
-          <el-option :value="100" label="最近 100 笔" />
-          <el-option :value="200" label="最近 200 笔" />
-        </el-select>
-        <span class="muted">共 {{ list.length }} 笔</span>
+    <el-card class="query-card mb-3" shadow="never">
+      <div class="query-row">
+        <el-form :inline="true" @submit.prevent>
+          <el-form-item label="商户">
+            <el-select v-model="filter.merchantNo" clearable placeholder="全部商户" style="width: 210px" @change="search">
+              <el-option v-for="m in merchants" :key="m.merchantNo" :label="`${m.name} (${m.merchantNo})`" :value="m.merchantNo" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="状态">
+            <el-select v-model="filter.status" clearable placeholder="全部状态" style="width: 150px" @change="search">
+              <el-option v-for="s in statuses" :key="s" :label="statusText(s)" :value="s" />
+            </el-select>
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" :loading="loading" @click="search">查询</el-button>
+            <el-button @click="reset">重置</el-button>
+          </el-form-item>
+        </el-form>
       </div>
-    </div>
+    </el-card>
 
-    <div class="panel">
-      <el-table v-loading="loading" :data="list" size="small" @row-click="openDetail">
-        <el-table-column prop="intentNo" label="intentNo" min-width="190" />
+    <el-card class="table-card" shadow="never">
+      <div class="card-head">
+        <h3>交易流水</h3>
+        <span class="hint">共 {{ total }} 笔</span>
+      </div>
+      <el-table v-loading="loading" :data="rows" size="small" stripe @row-click="openDetail">
+        <el-table-column class-name="font-mono" prop="intentNo" label="平台单号" min-width="190" />
         <el-table-column prop="orderNo" label="订单号" min-width="170" show-overflow-tooltip />
         <el-table-column label="金额" width="150" align="right">
           <template #default="{ row }">
@@ -194,7 +254,17 @@ onMounted(async () => {
           <template #default="{ row }"><span class="muted">{{ time(row.createdAt) }}</span></template>
         </el-table-column>
       </el-table>
-    </div>
+      <div class="list-footer">
+        <el-pagination
+          v-model:current-page="page"
+          v-model:page-size="size"
+          :page-sizes="PAGE_SIZES"
+          :total="total"
+          background
+          layout="total, sizes, prev, pager, next, jumper"
+        />
+      </div>
+    </el-card>
 
     <el-drawer v-model="drawer.open" size="56%" :with-header="false">
       <div v-if="drawer.loading" style="padding: 20px"><el-skeleton :rows="8" animated /></div>
@@ -220,7 +290,7 @@ onMounted(async () => {
             <dt>商户实收</dt><dd class="num">
               {{ money(drawer.detail.intent.settleAmountMinor - drawer.detail.intent.feeMinor, drawer.detail.intent.settleCurrency) }}
             </dd>
-            <dt>风控</dt><dd>{{ drawer.detail.intent.riskDecision }} · {{ drawer.detail.intent.riskReason }}</dd>
+            <dt>风控</dt><dd>{{ statusText(drawer.detail.intent.riskDecision) }} · {{ drawer.detail.intent.riskReason }}</dd>
             <dt>已退款</dt><dd class="num">{{ money(drawer.detail.intent.refundedAmountMinor, drawer.detail.intent.currency) }}</dd>
           </div>
         </div>
@@ -243,7 +313,7 @@ onMounted(async () => {
         </div>
 
         <div class="panel flat" style="margin-top: 12px">
-          <div class="panel-title"><h3>账务分录</h3><span class="hint">同一笔交易的借贷必须相等</span></div>
+          <div class="panel-title"><h3>账务分录</h3></div>
           <el-table :data="drawer.entries" size="small">
             <el-table-column prop="accountName" label="账户" min-width="180" />
             <el-table-column prop="direction" label="方向" width="70">
@@ -260,6 +330,18 @@ onMounted(async () => {
             </el-table-column>
             <el-table-column prop="remark" label="摘要" min-width="140" />
           </el-table>
+        </div>
+
+        <div class="panel flat" style="margin-top: 12px">
+          <div class="panel-title"><h3>关联单据</h3></div>
+          <div class="toolbar">
+            <el-button size="small" @click="goMerchant">商户资料</el-button>
+            <el-button size="small" :disabled="!settledBatchNo" @click="goBatch">
+              清算批次{{ settledBatchNo ? ' ' + settledBatchNo : '' }}
+            </el-button>
+            <el-button size="small" @click="goRecon">对账记录</el-button>
+            <el-button size="small" @click="goDisputes">拒付与争议</el-button>
+          </div>
         </div>
 
         <div class="panel flat" style="margin-top: 12px">
