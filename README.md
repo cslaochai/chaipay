@@ -132,7 +132,7 @@ chaipay/
 
 ## 快速开始
 
-环境：JDK 21、Node 18+、MySQL 8。打包用 IDEA 自带的 Maven 3.9.9（Maven 面板 `clean → package`）。
+环境：JDK 21、Maven 3.6+、Node 18+、MySQL 8。
 
 ```powershell
 # 1. 建库建表：空库按 docs/01-初始化DDL 下文件编号顺序执行（00 建库，01 → 14、20 → 34 建表）
