@@ -4,7 +4,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import chaipayApi from '@/api/chaipay'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
-import { amount, decimals, statusText, statusType, time, currencyText, currencyFull, intentTail } from '@/lib/format'
+import { amount, decimals, statusText, statusType, time, currencyText, currencyFull } from '@/lib/format'
 
 const list = ref([])
 const loading = ref(false)
@@ -225,18 +225,14 @@ onMounted(load)
             <span class="hint">共 {{ total }} 笔</span>
           </div>
           <el-table :data="rows" :highlight-current-row="true" size="small" stripe>
-            <el-table-column class-name="font-mono" label="平台单号" width="150">
+            <el-table-column class-name="font-mono" label="平台单号" min-width="200">
               <template #default="{ row }">
-                <el-tooltip :content="row.intentNo" placement="top">
-                  <span class="mono">{{ intentTail(row.intentNo) }}</span>
-                </el-tooltip>
+                <span class="mono">{{ row.intentNo }}</span>
               </template>
             </el-table-column>
-            <el-table-column class-name="font-mono" label="网关交易号" width="150">
+            <el-table-column class-name="font-mono" label="网关交易号" min-width="200">
               <template #default="{ row }">
-                <el-tooltip :content="row.tradeNo" placement="top">
-                  <span class="mono">{{ intentTail(row.tradeNo) }}</span>
-                </el-tooltip>
+                <span class="mono">{{ row.tradeNo }}</span>
               </template>
             </el-table-column>
             <el-table-column label="状态" width="110">
@@ -289,6 +285,11 @@ onMounted(load)
 </template>
 
 <style scoped>
+:deep(.el-table .cell) {
+  white-space: normal;
+  word-break: break-all;
+}
+
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;

@@ -22,8 +22,8 @@ public interface MerchantRepository extends JpaRepository<Merchant, Long> {
     /** 批量按商户号取，用于列表补商户名称。 */
     List<Merchant> findAllByMerchantNoIn(Collection<String> merchantNos);
 
-    /** 后台列表：新进件排前面。 */
-    List<Merchant> findAllByOrderByIdDesc();
+    /** 后台列表：按进件时间倒序，同一时刻的再按主键倒序。 */
+    List<Merchant> findAllByOrderByCreatedAtDescIdDesc();
 
     /**
      * 后台分页检索：关键字同时匹配商户号、名称、MCC。
@@ -37,7 +37,7 @@ public interface MerchantRepository extends JpaRepository<Merchant, Long> {
                    OR m.mcc LIKE :keyword)
               AND (:country IS NULL OR m.country = :country)
               AND (:status IS NULL OR m.status = :status)
-            ORDER BY m.id DESC
+            ORDER BY m.created_at DESC, m.id DESC
             """)
     Page<Merchant> search(@Param("keyword") String keyword,
                           @Param("country") String country,
@@ -50,7 +50,7 @@ public interface MerchantRepository extends JpaRepository<Merchant, Long> {
             WHERE (:keyword IS NULL
                    OR LOWER(m.merchantNo) LIKE :keyword
                    OR LOWER(m.name) LIKE :keyword)
-            ORDER BY m.id DESC
+            ORDER BY m.merchant_no ASC
             """)
     List<Merchant> searchOptions(@Param("keyword") String keyword, Pageable pageable);
 

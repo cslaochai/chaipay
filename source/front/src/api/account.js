@@ -31,6 +31,5 @@ export default {
   settleWithdraw: (withdrawNo) => request.post(`/chaipay/withdraws/${withdrawNo}/settle`, {}),
   failWithdraw: (withdrawNo, reason) => request.post(`/chaipay/withdraws/${withdrawNo}/fail`, {}, { params: { reason } }),
 
-  recon: () => request.get('/chaipay/account-tools/recon'),
-  sim: (scene, params = {}) => request.post('/chaipay/account-tools/sim', null, { params: { scene, ...params } })
+  recon: () => request.get('/chaipay/account-tools/recon')
 }

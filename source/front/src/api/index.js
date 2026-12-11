@@ -83,9 +83,7 @@ export const api = {
   entries: ledger.entries,
 
   chaipay,
-  mapflow,
-
-  simulate: (count) => request.post('/simulation/traffic', { count })
+  mapflow
 }
 
 export default api

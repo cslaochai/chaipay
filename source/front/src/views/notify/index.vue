@@ -196,7 +196,7 @@ onMounted(load)
         <el-tab-pane :label="`通知任务（${taskList.length}）`" name="tasks">
           <el-table v-loading="loading" :data="taskRows" size="small" stripe>
             <el-table-column prop="id" label="任务ID" width="90" />
-            <el-table-column prop="tradeNo" label="网关交易号" min-width="190" show-overflow-tooltip />
+            <el-table-column class-name="font-mono no-cell" prop="tradeNo" label="网关交易号" min-width="220" />
             <el-table-column label="状态" width="100">
               <template #default="{ row }">
                 <el-tag size="small" :type="statusType(row.state)">{{ statusText(row.state) }}</el-tag>
@@ -231,7 +231,7 @@ onMounted(load)
 
         <el-tab-pane :label="`事件投递（${eventList.length}）`" name="outbox">
           <el-table v-loading="loading" :data="eventRows" size="small" stripe>
-            <el-table-column class-name="font-mono" prop="eventId" label="事件ID" min-width="180" show-overflow-tooltip />
+            <el-table-column class-name="font-mono no-cell" prop="eventId" label="事件ID" min-width="220" />
             <el-table-column prop="eventType" label="事件类型" width="180" />
             <el-table-column label="关联单号" min-width="190">
               <template #default="{ row }">
@@ -275,7 +275,7 @@ onMounted(load)
         <el-tab-pane :label="`幂等记录（${idemList.length}）`" name="idem">
           <el-table v-loading="loading" :data="idemRows" size="small" stripe>
             <el-table-column prop="merchantNo" label="商户号" width="150" />
-            <el-table-column prop="idemKey" label="幂等键" min-width="200" show-overflow-tooltip />
+            <el-table-column class-name="font-mono no-cell" prop="idemKey" label="幂等键" min-width="230" />
             <el-table-column label="状态" width="110">
               <template #default="{ row }">
                 <el-tag size="small" :type="statusType(row.status)">{{ statusText(row.status) }}</el-tag>

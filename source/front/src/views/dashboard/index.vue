@@ -3,7 +3,7 @@ import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '@/api'
 import PaymentDetailDialog from '@/components/PaymentDetailDialog.vue'
-import { amount, percent, statusText, statusType, time, channelName, currencyText, intentTail } from '@/lib/format'
+import { amount, percent, statusText, statusType, time, channelName, currencyText } from '@/lib/format'
 
 const router = useRouter()
 const payDialog = reactive({ open: false, intentNo: '' })
@@ -80,11 +80,9 @@ onUnmounted(() => timer && clearInterval(timer))
             <el-button text type="primary" @click="router.push('/payments')">全部交易</el-button>
           </div>
           <el-table :data="data.recentIntents" size="small">
-            <el-table-column label="支付单号" min-width="150">
+            <el-table-column label="支付单号" min-width="210">
               <template #default="{ row }">
-                <el-tooltip :content="row.intentNo" placement="top">
-                  <span class="font-mono">{{ intentTail(row.intentNo) }}</span>
-                </el-tooltip>
+                <span class="font-mono">{{ row.intentNo }}</span>
               </template>
             </el-table-column>
             <el-table-column prop="merchantName" label="商户" min-width="130" />
@@ -151,6 +149,11 @@ onUnmounted(() => timer && clearInterval(timer))
 </template>
 
 <style scoped>
+:deep(.el-table .cell) {
+  white-space: normal;
+  word-break: break-all;
+}
+
 .kpis {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

@@ -6,7 +6,7 @@ import api from '@/api'
 import DetailDialog from '@/components/DetailDialog.vue'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
-import { amount, money, statusText, statusType, time, currencyText, currencyFull, channelName, intentTail } from '@/lib/format'
+import { amount, money, statusText, statusType, time, currencyText, currencyFull, channelName } from '@/lib/format'
 
 const route = useRoute()
 const router = useRouter()
@@ -308,6 +308,11 @@ function openBatchByNo(batchNo) {
   if (target) openBatch(target)
 }
 
+/** 批次跑完后到保证金页按这批计提，链路继续往下走 */
+function toReserve(batch) {
+  router.push({ path: '/settlement/reserve', query: { batchNo: batch.batchNo } })
+}
+
 async function onTabChange() {
   if (tab.value === 'payables') await loadPayables()
   else if (tab.value === 'statements') await loadStatements()
@@ -343,7 +348,7 @@ onMounted(async () => {
       <el-tabs v-model="tab" @tab-change="onTabChange">
         <el-tab-pane :label="`清算批次（${batchTotal}）`" name="batches">
           <el-table v-loading="loading" :data="batchRows" size="small" stripe>
-            <el-table-column class-name="font-mono" prop="batchNo" label="批次号" min-width="220" show-overflow-tooltip />
+            <el-table-column class-name="font-mono no-cell" prop="batchNo" label="批次号" min-width="240" />
             <el-table-column label="渠道" min-width="150">
               <template #default="{ row }">{{ channelName(row.channelCode, row.channelName) }}</template>
             </el-table-column>
@@ -373,9 +378,10 @@ onMounted(async () => {
             <el-table-column label="生成时间" width="160">
               <template #default="{ row }"><span class="muted">{{ time(row.createdAt) }}</span></template>
             </el-table-column>
-            <el-table-column fixed="right" label="操作" width="80">
+            <el-table-column fixed="right" label="操作" width="180">
               <template #default="{ row }">
                 <el-button link type="primary" size="small" @click="openBatch(row)">详情</el-button>
+                <el-button link type="primary" size="small" @click="toReserve(row)">计提保证金</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -653,18 +659,14 @@ onMounted(async () => {
 
         <el-skeleton v-if="drawer.loading" :rows="5" animated />
         <el-table v-else :data="drawer.items" size="small">
-          <el-table-column label="支付单号" min-width="140">
+          <el-table-column label="支付单号" min-width="200">
             <template #default="{ row }">
-              <el-tooltip :content="row.intentNo" placement="top">
-                <span class="font-mono">{{ intentTail(row.intentNo) }}</span>
-              </el-tooltip>
+              <span class="font-mono">{{ row.intentNo }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="通道尝试号" min-width="140">
+          <el-table-column label="通道尝试号" min-width="200">
             <template #default="{ row }">
-              <el-tooltip :content="row.attemptNo" placement="top">
-                <span class="font-mono">{{ intentTail(row.attemptNo) }}</span>
-              </el-tooltip>
+              <span class="font-mono">{{ row.attemptNo }}</span>
             </template>
           </el-table-column>
           <el-table-column label="交易额" width="140" align="right">
@@ -823,6 +825,11 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+:deep(.el-table .cell) {
+  white-space: normal;
+  word-break: break-all;
+}
+
 /* 弹窗正文留白由全局 .el-dialog__body 统一给，这里只补底部收边 */
 .drawer-body {
   padding: 0 0 12px;

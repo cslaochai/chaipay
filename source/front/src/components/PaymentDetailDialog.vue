@@ -5,7 +5,7 @@ import refundApi from '@/api/refund'
 import api from '@/api'
 import {
   amount, statusText, statusType, time, channelName, currencyText,
-  accountName, accountHint, bizTypeText, reasonText, orderText, intentTail, refText
+  accountName, accountHint, bizTypeText, reasonText, orderText, refText
 } from '@/lib/format'
 
 /**
@@ -126,10 +126,10 @@ watch(
     <div v-else-if="detail" class="drawer-body">
       <div class="drawer-head">
         <div>
-          <div class="drawer-title">订单 {{ orderText(intent.orderNo) }}</div>
+          <div class="drawer-title">订单 {{ intent.orderNo || '-' }}</div>
           <div class="drawer-sub">
             <span>{{ intent.merchantName }}</span>
-            <span class="muted">· 平台单号 {{ intentTail(intent.intentNo) }}</span>
+            <span class="muted">· 平台单号 {{ intent.intentNo }}</span>
           </div>
         </div>
         <el-tag :type="statusType(intent.status)" effect="dark">{{ statusText(intent.status) }}</el-tag>
@@ -226,9 +226,9 @@ watch(
 
     <el-dialog v-model="sub.open" :title="sub.title" width="820px" top="12vh" append-to-body>
       <el-table v-if="sub.kind === 'batch'" v-loading="sub.loading" :data="sub.rows" size="small" stripe max-height="420">
-        <el-table-column label="支付单号" min-width="150">
+        <el-table-column label="支付单号" min-width="210">
           <template #default="{ row }">
-            <el-tooltip :content="row.intentNo" placement="top"><span class="font-mono">{{ intentTail(row.intentNo) }}</span></el-tooltip>
+            <span class="font-mono">{{ row.intentNo }}</span>
           </template>
         </el-table-column>
         <el-table-column label="交易额" width="140" align="right">
@@ -320,7 +320,9 @@ watch(
 .drawer-sub {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
+  word-break: break-all;
   margin-top: 2px;
   font-size: 12px;
 }
@@ -341,6 +343,12 @@ watch(
   font-size: 11px;
   font-weight: 400;
   color: #9bb0c2;
+}
+
+/* 单号完整展示，不截断 */
+:deep(.el-table .cell) {
+  white-space: normal;
+  word-break: break-all;
 }
 
 .tl-row {

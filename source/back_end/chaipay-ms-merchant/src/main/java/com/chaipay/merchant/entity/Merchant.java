@@ -70,6 +70,14 @@ public class Merchant {
     @Column(nullable = false, length = 12)
     private Enums.MerchantStatus status = Enums.MerchantStatus.ACTIVE;
 
+    /** 结算保证金留存比例，万分比，500 = 5%；0 表示不留存。 */
+    @Column(name = "reserve_rate_bps", nullable = false)
+    private int reserveRateBps = 0;
+
+    /** 保证金观察天数，到期自动释放回待结算。 */
+    @Column(name = "reserve_hold_days", nullable = false)
+    private int reserveHoldDays = 90;
+
     /** 进件时间。 */
     @Column(nullable = false)
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")

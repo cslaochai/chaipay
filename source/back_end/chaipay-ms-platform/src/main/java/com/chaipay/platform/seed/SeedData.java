@@ -24,7 +24,7 @@ import java.util.Set;
 
 /**
  * 铺底数据：商户与通道。
- * 商户清单在 resources/seed/merchants.csv（12000 家，覆盖 38 个国家/地区），
+ * 商户清单在 resources/seed/merchants.csv（20000 家，覆盖 38 个国家/地区），
  * CSV 与 docs/02-铺底基础数据/02-商户铺底.sql 同源，改数据只改 CSV 一处。
  */
 @Component

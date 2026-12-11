@@ -563,6 +563,14 @@ body {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
+/* 单号列：完整显示，不省略、不断词 */
+.el-table .no-cell .cell {
+  white-space: normal;
+  word-break: break-all;
+  line-height: 1.4;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
 /* 带 tab 的卡片：tab 头留白、内容区不做二次内边距 */
 .tabs-card .el-tabs__header {
   margin: 0;

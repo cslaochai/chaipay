@@ -71,6 +71,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(WHITE_LIST).permitAll()
+                        // 交易发起只走 /openapi，运营台下单入口已下线；这条必须排在 /** 之前才生效
+                        .requestMatchers(HttpMethod.POST, "/api/payments").denyAll()
                         // 业务写操作按权限点收口，读接口只要登录即可（行级数据权限在服务层）
                         .requestMatchers(HttpMethod.POST, "/api/payments/*/refund").hasAuthority("refund:create")
                         .requestMatchers(HttpMethod.POST, "/api/payments/**").hasAuthority("payment:operate")
@@ -84,6 +86,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/settlements/payout").hasAuthority("settlement:payout")
                         .requestMatchers(HttpMethod.POST, "/api/settlements/payout-orders/**").hasAuthority("settlement:payout")
                         .requestMatchers(HttpMethod.POST, "/api/settlements/schedules/**").hasAuthority("settlement:run")
+                        // 保证金释放会动商户可打款余额，按资金岗权限收口
+                        .requestMatchers(HttpMethod.POST, "/api/settlements/reserves/**").hasAuthority("settlement:payout")
+                        .requestMatchers(HttpMethod.POST, "/api/risk/rules/**").hasAuthority("risk:rule")
+                        .requestMatchers(HttpMethod.POST, "/api/reports/generate").hasAuthority("report:export")
                         .requestMatchers(HttpMethod.POST, "/api/recon/run").hasAuthority("recon:run")
                         .requestMatchers(HttpMethod.POST, "/api/recon/*/resolve").hasAuthority("recon:resolve")
                         .requestMatchers(HttpMethod.POST, "/api/disputes/**").hasAuthority("dispute:operate")
@@ -96,7 +102,6 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/chaipay/*/close").hasAuthority("chaipay:operate")
                         .requestMatchers(HttpMethod.POST, "/api/chaipay/*/refund").hasAuthority("chaipay:operate")
                         .requestMatchers(HttpMethod.POST, "/api/notify/**").hasAuthority("notify:retry")
-                        .requestMatchers(HttpMethod.POST, "/api/simulation/**").hasAuthority("simulation:run")
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((request, response, e) ->

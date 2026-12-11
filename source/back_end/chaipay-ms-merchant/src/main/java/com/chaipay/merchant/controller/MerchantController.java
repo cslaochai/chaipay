@@ -141,6 +141,21 @@ public class MerchantController {
     }
 
     /**
+     * 维护结算保证金：留存比例（万分比）与观察天数，到期由结算侧自动释放。
+     *
+     * @param merchantNo 商户号
+     * @param rateBps    留存比例，万分比，可空
+     * @param holdDays   观察天数，可空
+     * @return 更新后的商户
+     */
+    @PatchMapping("/{merchantNo}/reserve")
+    public ApiResult<Merchant> updateReserve(@PathVariable String merchantNo,
+                                             @RequestParam(required = false) Integer rateBps,
+                                             @RequestParam(required = false) Integer holdDays) {
+        return ApiResult.ok(service.updateReserve(merchantNo, rateBps, holdDays));
+    }
+
+    /**
      * 提交费率变更申请。提交后不立即生效，需审核通过。
      *
      * @param merchantNo 商户号

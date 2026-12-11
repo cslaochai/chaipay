@@ -83,7 +83,6 @@ public class AuthSeedData implements CommandLineRunner {
             new Perm("channel:view", "通道与路由", "MENU", "channel", 160),
             new Perm("channel:edit", "通道状态与熔断", "BUTTON", "channel", 161),
             new Perm("channel:credential", "通道凭证轮换", "BUTTON", "channel", 162),
-            new Perm("simulation:run", "流量仿真", "BUTTON", "simulation", 170),
             new Perm("ticket:view", "客服工单", "MENU", "ticket", 180),
                      new Perm("ticket:handle", "工单处理", "BUTTON", "ticket", 181),
             new Perm("ticket:close", "工单归档", "BUTTON", "ticket", 182),
@@ -118,6 +117,7 @@ public class AuthSeedData implements CommandLineRunner {
             new MenuSeed("G_FUND", "资金", "", null, "Money", null, 40),
             new MenuSeed("G_RECON", "核对", "", null, "DocumentChecked", null, 50),
             new MenuSeed("G_RISK", "风险与争议", "", null, "Aim", null, 60),
+            new MenuSeed("G_REPORT", "报表", "", null, "DataLine", null, 65),
             new MenuSeed("G_ACCESS", "接入与配置", "", null, "Message", null, 70),
             new MenuSeed("G_SYSTEM", "系统管理", "", null, "Setting", null, 80),
             new MenuSeed("dashboard", "运行总览", "/dashboard", "G_OVERVIEW", "Odometer", "dashboard:view", 10),
@@ -129,12 +129,15 @@ public class AuthSeedData implements CommandLineRunner {
             new MenuSeed("chaipay", "财付宝交易", "/chaipay", "G_TRADE", "Wallet", "chaipay:view", 40),
             new MenuSeed("merchants", "商户管理", "/merchants", "G_MERCHANT", "Shop", "merchant:view", 10),
             new MenuSeed("settlement", "清算与结算", "/settlement", "G_FUND", "Money", "settlement:view", 10),
+            new MenuSeed("settlement-reserve", "结算保证金", "/settlement/reserve", "G_FUND", "Lock", "settlement:view", 15),
             new MenuSeed("accounts", "支付账户", "/accounts", "G_FUND", "Wallet", "account:view", 20),
             new MenuSeed("fx", "汇率与锁汇", "/fx", "G_FUND", "Coin", "fx:view", 30),
             new MenuSeed("recon", "对账", "/recon", "G_RECON", "DocumentChecked", "recon:view", 10),
             new MenuSeed("ledger", "账本", "/ledger", "G_RECON", "Notebook", "ledger:view", 20),
             new MenuSeed("risk", "风控事件", "/risk", "G_RISK", "Aim", "risk:view", 10),
+            new MenuSeed("risk-rules", "风控规则", "/risk/rules", "G_RISK", "Operation", "risk:view", 15),
             new MenuSeed("disputes", "拒付与争议", "/disputes", "G_RISK", "ChatDotSquare", "dispute:view", 20),
+            new MenuSeed("reports", "报表中心", "/reports", "G_REPORT", "DataLine", "report:view", 10),
             new MenuSeed("notify", "通知与日志", "/notify", "G_ACCESS", "Message", "notify:view", 10),
             new MenuSeed("channels", "通道与路由", "/channels", "G_ACCESS", "Connection", "channel:view", 20),
             new MenuSeed("users", "用户管理", "/system/users", "G_SYSTEM", "User", "system:user:view", 10),
@@ -152,7 +155,7 @@ public class AuthSeedData implements CommandLineRunner {
                 "chaipay:operate", "merchant:view", "merchant:create", "merchant:edit",
                 "settlement:view", "account:view", "fx:view", "recon:view",
                 "ledger:view", "risk:view", "dispute:view", "dispute:operate",
-                "notify:view", "notify:retry", "channel:view", "simulation:run"
+                "notify:view", "notify:retry", "channel:view"
         ));
         ROLE_PERMS.put("10003", List.of(
                 "dashboard:view", "flow:view", "payment:view", "refund:view",
@@ -222,7 +225,7 @@ public class AuthSeedData implements CommandLineRunner {
 
     private static final List<RoleSeed> ROLES = List.of(
             new RoleSeed("10001", "超级管理员", "PLATFORM", "平台全部功能，含用户、角色、参数与凭证维护"),
-                         new RoleSeed("10002", "运营专员", "PLATFORM", "交易、商户、通知与仿真；不含资金出款与系统管理"),
+                         new RoleSeed("10002", "运营专员", "PLATFORM", "交易、商户、通知；不含资金出款与系统管理"),
             new RoleSeed("10003", "财务专员", "PLATFORM", "清算、发起出款、对账、账户与锁汇；出款需资金复核第二签"),
                          new RoleSeed("10004", "风控专员", "PLATFORM", "风控规则与案件处置、拒付举证、异常交易处置"),
             new RoleSeed("10005", "商户运营", "PLATFORM", "商户进件、资质审核、费率与冻结；只看交易，不碰资金"),

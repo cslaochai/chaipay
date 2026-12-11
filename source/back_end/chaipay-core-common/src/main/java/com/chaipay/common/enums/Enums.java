@@ -61,7 +61,11 @@ public final class Enums {
         /** 余额支付：用户负债转商户待清算负债 */
         ACCOUNT_PAY,
         /** 提现出款：负债减少，手续费确认收入 */
-        ACCOUNT_WITHDRAW
+        ACCOUNT_WITHDRAW,
+        /** 保证金留存：商户待结算转入保证金，可打款减少但债务仍在 */
+        RESERVE_HOLD,
+        /** 保证金释放：留存到期或人工解冻，转回商户待结算 */
+        RESERVE_RELEASE
     }
 
     /** 账户主体：买家钱包、商户结算、平台待清算 */
@@ -172,5 +176,40 @@ public final class Enums {
     /** 幂等记录状态。 */
     public enum IdempotencyStatus {
         IN_PROGRESS, COMPLETED, FAILED
+    }
+
+    /** 结算暂扣类型：风险冻结、拒付冻结、滚动保证金、人工冻结。 */
+    public enum HoldType {
+        RISK, DISPUTE, RESERVE, MANUAL
+    }
+
+    /** 暂扣状态：在扣 / 已释放。 */
+    public enum HoldStatus {
+        HOLDING, RELEASED
+    }
+
+    /** 报表分类：交易、结算、手续费、风控、合规。 */
+    public enum ReportCategory {
+        TRADE, SETTLE, FEE, RISK, COMPLIANCE
+    }
+
+    /** 报表模板状态。 */
+    public enum TemplateStatus {
+        ENABLED, DISABLED
+    }
+
+    /** 报表实例状态：生成中、可下载、失败。 */
+    public enum ReportInstanceStatus {
+        GENERATING, READY, FAILED
+    }
+
+    /** 风控规则分组：欺诈、反洗钱、信用、限额、名单。 */
+    public enum RiskRuleGroup {
+        FRAUD, AML, CREDIT, LIMIT, LIST
+    }
+
+    /** 规则命中动作：放行、人工复核、拒绝、强制 3DS。 */
+    public enum RiskAction {
+        PASS, REVIEW, REJECT, CHALLENGE_3DS
     }
 }

@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import merchantApi from '@/api/merchant'
@@ -7,9 +7,10 @@ import api from '@/api'
 import refundApi from '@/api/refund'
 import PaymentDetailDialog from '@/components/PaymentDetailDialog.vue'
 import { PAGE_SIZES } from '@/lib/pagination'
+import { hasPerm } from '@/lib/auth'
 import {
   money, statusText, statusType, time, decimals, riskText, riskType, mccText,
-  countryText, currencyFull, percent, intentTail
+  countryText, currencyFull, percent
 } from '@/lib/format'
 
 const route = useRoute()
@@ -31,6 +32,9 @@ const statusOptions = [
 ]
 
 const filter = reactive({ country: '', status: '' })
+
+/** 操作列「更多」里的费率/启停按钮，按权限显示 */
+const canEditMerchant = computed(() => hasPerm('merchant:edit'))
 
 function query() {
   return {
@@ -93,6 +97,10 @@ const feeForm = reactive({
 const drawer = reactive({ open: false, loading: false, merchant: null, payments: [], refunds: [], disputes: [] })
 const drawerRatePage = reactive({ list: [], total: 0, pageNum: 1, pageSize: 10, loading: false })
 const payDialog = reactive({ open: false, intentNo: '' })
+
+/** 详情页签里的汇总：金额按结算币种累计，最近交易取列表第一笔 */
+const detailPaySum = computed(() => drawer.payments.reduce((s, p) => s + Number(p.amountMinor || 0), 0))
+const detailLastTrade = computed(() => (drawer.payments[0] ? time(drawer.payments[0].createdAt) : '-'))
 
 /** 费率审核工作台 */
 const review = reactive({
@@ -391,16 +399,22 @@ onMounted(async () => {
         <el-table-column label="进件时间" width="160">
           <template #default="{ row }"><span class="muted">{{ time(row.createdAt) }}</span></template>
         </el-table-column>
-        <el-table-column fixed="right" label="操作" width="265">
+        <el-table-column fixed="right" label="操作" width="150">
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click.stop="openDetail(row)">详情</el-button>
-            <el-button link type="primary" size="small" @click.stop="openDetail(row, 'payments')">交易</el-button>
-            <el-button link type="primary" size="small" @click.stop="openDetail(row, 'refunds')">退款</el-button>
-            <el-button v-perm="'merchant:edit'" link type="primary" size="small" @click.stop="openFee(row)">费率</el-button>
-            <el-button v-perm="'merchant:edit'" link :type="row.status === 'ACTIVE' ? 'danger' : 'success'" size="small"
-              @click.stop="toggleStatus(row)">
-              {{ row.status === 'ACTIVE' ? '停用' : '启用' }}
-            </el-button>
+            <el-dropdown trigger="click" @click.stop>
+              <el-button link type="primary" size="small">更多</el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item @click="openDetail(row, 'payments')">交易明细</el-dropdown-item>
+                  <el-dropdown-item @click="openDetail(row, 'refunds')">退款记录</el-dropdown-item>
+                  <el-dropdown-item v-if="canEditMerchant" divided @click="openFee(row)">调整费率</el-dropdown-item>
+                  <el-dropdown-item v-if="canEditMerchant" @click="toggleStatus(row)">
+                    {{ row.status === 'ACTIVE' ? '停用商户' : '启用商户' }}
+                  </el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
           </template>
         </el-table-column>
       </el-table>
@@ -434,14 +448,14 @@ onMounted(async () => {
 
         <div class="panel flat">
           <div class="kv">
-            <dt>商户号</dt><dd>{{ drawer.merchant.merchantNo }}</dd>
             <dt>注册国家</dt><dd>{{ countryText(drawer.merchant.country) }}（{{ drawer.merchant.country }}）</dd>
-            <dt>结算币种</dt><dd>{{ currencyFull(drawer.merchant.settlementCurrency) }}</dd>
             <dt>行业类别</dt><dd>{{ mccText(drawer.merchant.mcc) }}<span class="muted"> {{ drawer.merchant.mcc || '' }}</span></dd>
+            <dt>结算币种</dt><dd>{{ currencyFull(drawer.merchant.settlementCurrency) }}</dd>
             <dt>手续费率</dt><dd>{{ percent(drawer.merchant.feeRateBps / 10000) }} + {{ money(drawer.merchant.fixedFeeMinor, drawer.merchant.settlementCurrency) }}/笔<span class="muted">（{{ drawer.merchant.feeRateBps }} bps）</span></dd>
             <dt>风险等级</dt><dd>{{ riskText(drawer.merchant.riskLevel) }}</dd>
             <dt>进件时间</dt><dd>{{ time(drawer.merchant.createdAt) }}</dd>
-            <dt>近 50 笔交易</dt><dd>{{ drawer.payments.length }} 笔</dd>
+            <dt>近 50 笔合计</dt><dd>{{ money(detailPaySum, drawer.merchant.settlementCurrency) }}</dd>
+            <dt>最近交易</dt><dd>{{ detailLastTrade }}</dd>
             <dt>拒付记录</dt><dd>{{ drawer.disputes.length }} 笔</dd>
           </div>
         </div>
@@ -449,10 +463,8 @@ onMounted(async () => {
         <el-tabs v-model="tab" style="margin-top: 12px">
           <el-tab-pane :label="`交易 ${drawer.payments.length}`" name="payments">
             <el-table :data="drawer.payments" size="small" stripe max-height="340">
-              <el-table-column class-name="font-mono" label="交易单号" min-width="150">
-                <template #default="{ row }">
-                  <el-tooltip :content="row.intentNo" placement="top"><span>{{ intentTail(row.intentNo) }}</span></el-tooltip>
-                </template>
+              <el-table-column class-name="font-mono" label="交易单号" min-width="200">
+                <template #default="{ row }">{{ row.intentNo }}</template>
               </el-table-column>
               <el-table-column label="金额" width="130" align="right">
                 <template #default="{ row }"><span class="num">{{ money(row.amountMinor, row.currency) }}</span></template>
@@ -475,10 +487,8 @@ onMounted(async () => {
           <el-tab-pane :label="`退款 ${drawer.refunds.length}`" name="refunds">
             <el-table :data="drawer.refunds" size="small" stripe max-height="340">
               <el-table-column class-name="font-mono" prop="refundNo" label="退款单号" min-width="190" />
-              <el-table-column class-name="font-mono" label="原交易号" min-width="150">
-                <template #default="{ row }">
-                  <el-tooltip :content="row.intentNo" placement="top"><span>{{ intentTail(row.intentNo) }}</span></el-tooltip>
-                </template>
+              <el-table-column class-name="font-mono" label="原交易号" min-width="200">
+                <template #default="{ row }">{{ row.intentNo }}</template>
               </el-table-column>
               <el-table-column label="金额" width="130" align="right">
                 <template #default="{ row }"><span class="num">{{ money(row.amountMinor, row.currency) }}</span></template>
@@ -496,10 +506,8 @@ onMounted(async () => {
           <el-tab-pane :label="`拒付 ${drawer.disputes.length}`" name="disputes">
             <el-table :data="drawer.disputes" size="small" stripe max-height="340">
               <el-table-column class-name="font-mono" prop="disputeNo" label="争议号" min-width="190" />
-              <el-table-column class-name="font-mono" label="交易单号" min-width="150">
-                <template #default="{ row }">
-                  <el-tooltip :content="row.intentNo" placement="top"><span>{{ intentTail(row.intentNo) }}</span></el-tooltip>
-                </template>
+              <el-table-column class-name="font-mono" label="交易单号" min-width="200">
+                <template #default="{ row }">{{ row.intentNo }}</template>
               </el-table-column>
               <el-table-column prop="reasonCode" label="原因码" width="90" />
               <el-table-column label="金额" width="130" align="right">
@@ -711,6 +719,12 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+/* 单号列不省略：内容长了就换行，保证完整可读 */
+:deep(.el-table .cell) {
+  white-space: normal;
+  word-break: break-all;
+}
+
 .drawer-body {
   padding: 4px 0;
 }

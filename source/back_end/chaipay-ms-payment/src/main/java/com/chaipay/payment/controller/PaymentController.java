@@ -1,7 +1,6 @@
 package com.chaipay.payment.controller;
 
 import com.chaipay.common.base.ApiResult;
-import com.chaipay.payment.dto.CreatePaymentDTO;
 import com.chaipay.payment.dto.PaymentConfirmDTO;
 import com.chaipay.payment.dto.PaymentRefundDTO;
 import com.chaipay.payment.dto.PaymentRetryDTO;
@@ -16,7 +15,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -24,7 +22,10 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 支付主流程接口：下单、查询、请款、撤销、退款、3DS 确认、异常查证与重试。
+ * 支付主流程的运营侧接口：查询、请款、撤销、退款、3DS 确认、异常查证与重试。
+ *
+ * <p>下单不在这里。交易发起只走开放平台网关 /openapi/chaipay/trade/*，
+ * 由验签、幂等和费率取价统一把关，运营台不再保留第二条下单入口。
  */
 @Validated
 @RestController
@@ -35,14 +36,6 @@ public class PaymentController {
 
     public PaymentController(PaymentService paymentService) {
         this.paymentService = paymentService;
-    }
-
-    /** 下单。Idempotency-Key 可由商户自带；不传则退化为按订单号幂等 */
-    @PostMapping
-    public ApiResult<PaymentDetailVO> create(
-            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
-            @Valid @RequestBody CreatePaymentDTO request) {
-        return ApiResult.ok(paymentService.create(request, idempotencyKey));
     }
 
     /**

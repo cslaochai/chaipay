@@ -21,9 +21,11 @@ public class RiskService {
     private static final Set<String> HIGH_RISK_BINS = Set.of("400000", "555555");
 
     private final RiskEventRepository eventRepository;
+    private final RiskRuleService ruleService;
 
-    public RiskService(RiskEventRepository eventRepository) {
+    public RiskService(RiskEventRepository eventRepository, RiskRuleService ruleService) {
         this.eventRepository = eventRepository;
+        this.ruleService = ruleService;
     }
 
     /**
@@ -39,6 +41,22 @@ public class RiskService {
      */
     public Result evaluate(Merchant merchant, String intentNo, long amountMinor, String currency,
                            String country, String cardBin) {
+        // 运营配的规则优先：命中即按规则动作出结果，不再走下面的兜底阈值
+        RiskRuleService.Hit hit = ruleService.evaluate(
+                new RiskRuleService.Ctx(amountMinor, currency, country, cardBin, merchant.getRiskLevel()));
+        if (hit != null) {
+            Enums.RiskDecision decision = switch (hit.action()) {
+                case PASS -> Enums.RiskDecision.PASS;
+                case REJECT -> Enums.RiskDecision.REJECT;
+                case REVIEW, CHALLENGE_3DS -> Enums.RiskDecision.STEP_UP;
+            };
+            String reason = "规则命中[" + hit.ruleName() + "] " + hit.expression();
+            if (decision == Enums.RiskDecision.PASS) {
+                return new Result(decision, hit.score(), reason);
+            }
+            return record(merchant, intentNo, decision, hit.score(), reason);
+        }
+
         int score = 0;
         String reason = "规则通过";
 
@@ -77,25 +95,24 @@ public class RiskService {
     }
 
     private Result reject(Merchant merchant, String intentNo, int score, String reason) {
-        RiskEvent event = new RiskEvent();
-        event.setMerchantNo(merchant.getMerchantNo());
-        event.setIntentNo(intentNo);
-        event.setDecision(Enums.RiskDecision.REJECT);
-        event.setReason(reason);
-        event.setScore(score);
-        eventRepository.save(event);
-        return new Result(Enums.RiskDecision.REJECT, score, reason);
+        return record(merchant, intentNo, Enums.RiskDecision.REJECT, score, reason);
     }
 
     private Result stepUp(Merchant merchant, String intentNo, int score, String reason) {
+        return record(merchant, intentNo, Enums.RiskDecision.STEP_UP, score, reason);
+    }
+
+    /** 命中即落一条风险事件：放行不落库，升验与拒绝都要留痕 */
+    private Result record(Merchant merchant, String intentNo, Enums.RiskDecision decision,
+                          int score, String reason) {
         RiskEvent event = new RiskEvent();
         event.setMerchantNo(merchant.getMerchantNo());
         event.setIntentNo(intentNo);
-        event.setDecision(Enums.RiskDecision.STEP_UP);
+        event.setDecision(decision);
         event.setReason(reason);
         event.setScore(score);
         eventRepository.save(event);
-        return new Result(Enums.RiskDecision.STEP_UP, score, reason);
+        return new Result(decision, score, reason);
     }
 
     /** 最近 50 条风控事件。 */

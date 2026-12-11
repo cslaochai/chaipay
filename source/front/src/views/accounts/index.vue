@@ -17,7 +17,6 @@ const tab = ref('accounts')
 const accountDialog = reactive({ open: false, form: { ownerType: 'BUYER', ownerId: '', ownerName: '', currency: 'CNY' } })
 const rechargeDialog = reactive({ open: false, form: { amount: 50, channel: 'BANK_SIM' } })
 const withdrawDialog = reactive({ open: false, form: { amount: 20, bankCardNo: '6222020200123456' } })
-const simDialog = reactive({ open: false, title: '', result: null })
 
 /** 金额输入一律按「元」收，提交时统一换算成分，避免各处各自 Math.round */
 function toMinor(yuan, currency = 'CNY') {
@@ -207,23 +206,6 @@ async function failWithdraw(row) {
   }
 }
 
-/** 快捷操作：结果用弹窗展示关键数字，便于对照 */
-async function runScene(scene, title) {
-  busy.value = true
-  try {
-    const result = await accountApi.sim(scene, scene === 'seed' ? { count: 5, amountMinor: 5000 } : {})
-    simDialog.title = title
-    simDialog.result = result
-    simDialog.open = true
-    await Promise.all([loadAccounts(), loadRecon()])
-    if (selected.value) await Promise.all([loadTxns(), loadOrders()])
-  } catch (e) {
-    // 拦截器已提示
-  } finally {
-    busy.value = false
-  }
-}
-
 onMounted(async () => {
   await loadAccounts()
   await loadRecon()
@@ -237,18 +219,6 @@ onMounted(async () => {
         <h2>支付账户</h2>
       </div>
       <div class="toolbar">
-        <el-dropdown v-perm="'account:operate'" size="small" trigger="click">
-          <el-button size="small" type="primary" plain :loading="busy">快捷操作</el-button>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item @click="runScene('seed', '批量开户并充值')">批量开户并充值</el-dropdown-item>
-              <el-dropdown-item @click="runScene('race', '并发扣款：余额只够 10 笔，同时发 12 笔')">并发扣款</el-dropdown-item>
-              <el-dropdown-item @click="runScene('replay', '回调重放：同一笔充值确认 5 次，同一订单支付 3 次')">回调重放</el-dropdown-item>
-              <el-dropdown-item @click="runScene('withdraw-fail', '提现失败：银行退票，本金与手续费回退')">提现失败退回</el-dropdown-item>
-              <el-dropdown-item @click="runScene('withdraw-ok', '提现成功：受理后出款销账')">提现出款成功</el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
         <el-button v-perm="'account:operate'" size="small" @click="accountDialog.open = true">开户</el-button>
         <el-button size="small" :loading="loading.accounts" @click="loadAccounts">刷新</el-button>
       </div>
@@ -555,13 +525,6 @@ onMounted(async () => {
         <el-button size="small" type="primary" :loading="busy" @click="doWithdraw">受理提现</el-button>
       </template>
     </el-dialog>
-
-    <el-dialog v-model="simDialog.open" :title="simDialog.title" width="560px">
-      <pre class="sim-result">{{ JSON.stringify(simDialog.result, null, 2) }}</pre>
-      <template #footer>
-        <el-button size="small" type="primary" @click="simDialog.open = false">知道了</el-button>
-      </template>
-    </el-dialog>
   </div>
 </template>
 
@@ -618,16 +581,5 @@ onMounted(async () => {
   margin-top: 4px;
   font-size: 16px;
   font-weight: 600;
-}
-
-.sim-result {
-  margin: 0;
-  padding: 12px;
-  background: #0b1220;
-  color: #c9d6ea;
-  border-radius: 6px;
-  font-size: 12px;
-  max-height: 420px;
-  overflow: auto;
 }
 </style>

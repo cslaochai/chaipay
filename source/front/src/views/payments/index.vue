@@ -6,7 +6,7 @@ import merchantApi from '@/api/merchant'
 import PaymentDetailDialog from '@/components/PaymentDetailDialog.vue'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
-import { amount, statusText, statusType, time, channelName, currencyText, orderText, intentTail } from '@/lib/format'
+import { amount, statusText, statusType, time, channelName, currencyText } from '@/lib/format'
 
 const route = useRoute()
 
@@ -109,10 +109,10 @@ onMounted(async () => {
         <span class="hint">共 {{ total }} 笔</span>
       </div>
       <el-table v-loading="loading" :data="rows" size="small" stripe>
-        <el-table-column label="交易单号" min-width="240">
+        <el-table-column label="交易单号" min-width="270" class-name="no-cell">
           <template #default="{ row }">
-            <div class="no">{{ orderText(row.orderNo) }}</div>
-            <div class="no sub">平台单号 {{ intentTail(row.intentNo) }}</div>
+            <div class="no">{{ row.orderNo || '-' }}</div>
+            <div class="no sub">平台单号 {{ row.intentNo || '-' }}</div>
           </template>
         </el-table-column>
         <el-table-column label="金额" width="160" align="right">
@@ -171,6 +171,12 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+/* 单号一律完整展示，宽了就换行，不省略号 */
+:deep(.no-cell .cell) {
+  white-space: normal;
+  word-break: break-all;
+}
+
 .no {
   font-size: 13px;
   font-weight: 600;

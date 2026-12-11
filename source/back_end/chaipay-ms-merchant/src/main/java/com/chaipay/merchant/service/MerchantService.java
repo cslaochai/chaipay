@@ -115,9 +115,36 @@ public class MerchantService {
         return repository.save(merchant);
     }
 
-    /** 商户列表，新进件的排前面。 */
+    /**
+     * 维护结算保证金口径：留存比例与观察天数。
+     * 跑批计提与到期释放都读这两个字段，改完下一个结算周期生效。
+     *
+     * @param merchantNo 商户号
+     * @param rateBps    留存比例，万分比，可空表示不变
+     * @param holdDays   观察天数，可空表示不变
+     * @return 更新后的商户
+     */
+    @Transactional
+    public Merchant updateReserve(String merchantNo, Integer rateBps, Integer holdDays) {
+        Merchant merchant = require(merchantNo);
+        if (rateBps != null) {
+            if (rateBps < 0 || rateBps > 10000) {
+                throw new BizException("留存比例需在 0～10000 个万分点之间：" + rateBps);
+            }
+            merchant.setReserveRateBps(rateBps);
+        }
+        if (holdDays != null) {
+            if (holdDays < 0 || holdDays > 365) {
+                throw new BizException("保证金观察天数需在 0～365 之间：" + holdDays);
+            }
+            merchant.setReserveHoldDays(holdDays);
+        }
+        return repository.save(merchant);
+    }
+
+    /** 商户列表，按进件时间倒序。 */
     public List<Merchant> list() {
-        return repository.findAllByOrderByIdDesc();
+        return repository.findAllByOrderByCreatedAtDescIdDesc();
     }
 
     /**

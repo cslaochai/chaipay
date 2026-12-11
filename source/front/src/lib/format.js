@@ -129,6 +129,11 @@ export const STATUS = {
   PASS: { text: '放行', type: 'success' },
   STEP_UP: { text: '升验', type: 'warning' },
   REJECT: { text: '拒绝', type: 'danger' },
+  // 结算暂扣与报表实例
+  HOLDING: { text: '在扣', type: 'warning' },
+  RELEASED: { text: '已释放', type: 'info' },
+  GENERATING: { text: '生成中', type: 'warning' },
+  READY: { text: '可下载', type: 'success' },
   // 对账异常类型
   FEE_MISMATCH: { text: '费用不符', type: 'danger' },
   ERROR: { text: '异常', type: 'danger' },
@@ -342,6 +347,46 @@ export function bizTypeText(v) {
 /** 路由策略 */
 export const STRATEGY = {
   BALANCED: '均衡', COST_FIRST: '成本优先', SUCCESS_RATE_FIRST: '成功率优先', PRIORITY_FIRST: '优先级优先'
+}
+
+/** 结算暂扣类型 */
+export const HOLD_TYPE = { RISK: '风控冻结', DISPUTE: '拒付冻结', RESERVE: '滚动保证金', MANUAL: '人工留存' }
+
+export function holdTypeText(v) {
+  return HOLD_TYPE[v] || v || '-'
+}
+
+/** 风控规则分组 */
+export const RISK_RULE_GROUP = {
+  FRAUD: '欺诈', AML: '反洗钱', CREDIT: '信用', LIMIT: '限额', LIST: '名单'
+}
+
+export function riskRuleGroupText(v) {
+  return RISK_RULE_GROUP[v] || v || '-'
+}
+
+/** 风控命中动作 */
+export const RISK_ACTION = {
+  PASS: '放行', REVIEW: '人工复核', REJECT: '拒绝', CHALLENGE_3DS: '强制 3DS'
+}
+
+export function riskActionText(v) {
+  return RISK_ACTION[v] || v || '-'
+}
+
+export function riskActionType(v) {
+  if (v === 'PASS') return 'success'
+  if (v === 'REJECT') return 'danger'
+  return 'warning'
+}
+
+/** 报表分类 */
+export const REPORT_CATEGORY = {
+  TRADE: '交易', SETTLE: '结算', FEE: '手续费', RISK: '风控', COMPLIANCE: '合规'
+}
+
+export function reportCategoryText(v) {
+  return REPORT_CATEGORY[v] || v || '-'
 }
 
 export function strategyText(v) {

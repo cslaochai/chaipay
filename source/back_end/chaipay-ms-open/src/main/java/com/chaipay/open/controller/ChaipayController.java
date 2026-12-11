@@ -1,6 +1,7 @@
 package com.chaipay.open.controller;
 
 import com.chaipay.common.base.ApiResult;
+import com.chaipay.common.security.CurrentOperator;
 import com.chaipay.open.dto.ChaipayPrecreateDTO;
 import com.chaipay.open.dto.ChaipayRefundDTO;
 import com.chaipay.open.service.ChaipayService;
@@ -8,12 +9,17 @@ import com.chaipay.open.vo.ChaipayTradeVO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -31,6 +37,8 @@ import java.util.Map;
 @RequestMapping("/api/chaipay")
 public class ChaipayController {
 
+    private static final Logger log = LoggerFactory.getLogger(ChaipayController.class);
+
     private final ChaipayService chaipay;
 
     public ChaipayController(ChaipayService chaipay) {
@@ -38,13 +46,22 @@ public class ChaipayController {
     }
 
     /**
-     * 预下单：生成待支付交易并返回收银台地址。
+     * 运营代客下单：生成待支付交易并返回收银台地址。
+     *
+     * <p>这个入口只服务运营补偿和直连联调，必须说明人工原因，事后可追。
+     * 商户下单走 /openapi/chaipay/trade/precreate，不经过这里。
      *
      * @param request 下单参数
+     * @param reason  人工下单原因
      * @return 交易信息
      */
     @PostMapping("/precreate")
-    public ApiResult<ChaipayTradeVO> precreate(@Valid @RequestBody ChaipayPrecreateDTO request) {
+    public ApiResult<ChaipayTradeVO> precreate(@Valid @RequestBody ChaipayPrecreateDTO request,
+                                               @RequestHeader("X-Ops-Reason")
+                                               @NotBlank(message = "人工下单必须填写原因")
+                                               @Size(max = 200, message = "原因不超过 200 字") String reason) {
+        log.warn("运营代客下单 orderNo={} amountMinor={} operator={} reason={}",
+                request.orderNo(), request.amountMinor(), CurrentOperator.username(), reason);
         return ApiResult.ok(chaipay.precreate(request));
     }
 

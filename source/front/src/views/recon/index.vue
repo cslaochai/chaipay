@@ -6,7 +6,7 @@ import api from '@/api'
 import DetailDialog from '@/components/DetailDialog.vue'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
-import { amount, statusText, statusType, time, channelName, currencyText, currencyFull, intentTail } from '@/lib/format'
+import { amount, statusText, statusType, time, channelName, currencyText, currencyFull } from '@/lib/format'
 
 const route = useRoute()
 const records = ref([])
@@ -160,11 +160,9 @@ onMounted(() => {
                 </el-tooltip>
               </template>
             </el-table-column>
-            <el-table-column class-name="font-mono" label="交易单号" min-width="150">
+            <el-table-column class-name="font-mono" label="交易单号" min-width="200">
               <template #default="{ row }">
-                <el-tooltip :content="row.intentNo" placement="top">
-                  <span>{{ intentTail(row.intentNo) }}</span>
-                </el-tooltip>
+                <span>{{ row.intentNo }}</span>
               </template>
             </el-table-column>
             <el-table-column label="内部金额" width="130" align="right">
@@ -258,6 +256,11 @@ onMounted(() => {
 </template>
 
 <style scoped>
+:deep(.el-table .cell) {
+  white-space: normal;
+  word-break: break-all;
+}
+
 .summary {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
