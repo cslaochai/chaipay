@@ -1,5 +1,6 @@
 package com.chaipay.open.controller;
 
+import com.chaipay.common.enums.Enums;
 import com.chaipay.common.base.ApiResult;
 import com.chaipay.common.exception.BizException;
 import com.chaipay.open.entity.ChaipayNotifyTask;
@@ -46,7 +47,8 @@ public class NotifyController {
                                                     @RequestParam(defaultValue = "100") int limit) {
         List<ChaipayNotifyTask> source = (state == null || state.isBlank())
                 ? tasks.findAllByOrderByIdDesc()
-                : tasks.findByStateOrderByNextRetryAtAsc(state.trim().toUpperCase());
+                : tasks.findByStateOrderByNextRetryAtAsc(
+                        Enums.ChaipayNotifyStatus.valueOf(state.trim().toUpperCase()));
         return ApiResult.ok(source.stream().limit(Math.max(1, Math.min(500, limit))).toList());
     }
 
@@ -74,7 +76,7 @@ public class NotifyController {
                                                @RequestParam(defaultValue = "100") int limit) {
         List<OutboxEvent> source = outbox.findTop50ByOrderByIdDesc();
         return ApiResult.ok(source.stream()
-                .filter(e -> status == null || status.isBlank() || e.getStatus().equalsIgnoreCase(status))
+                .filter(e -> status == null || status.isBlank() || e.getStatus().name().equalsIgnoreCase(status))
                 .limit(Math.max(1, Math.min(500, limit)))
                 .toList());
     }
@@ -84,7 +86,7 @@ public class NotifyController {
     public ApiResult<OutboxEvent> retryOutbox(@PathVariable String eventId) {
         OutboxEvent event = outbox.findByEventId(eventId)
                 .orElseThrow(() -> new BizException(HttpStatus.NOT_FOUND, "事件不存在：" + eventId));
-        event.setStatus("PENDING");
+        event.setStatus(Enums.OutboxStatus.PENDING);
         event.setSentAt(null);
         return ApiResult.ok(outbox.save(event));
     }

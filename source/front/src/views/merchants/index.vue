@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, reactive, ref, computed } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import merchantApi from '@/api/merchant'
@@ -7,7 +7,6 @@ import api from '@/api'
 import refundApi from '@/api/refund'
 import PaymentDetailDialog from '@/components/PaymentDetailDialog.vue'
 import { PAGE_SIZES } from '@/lib/pagination'
-import { usePager } from '@/lib/usePager'
 import {
   money, statusText, statusType, time, decimals, riskText, riskType, mccText,
   countryText, currencyFull, percent, intentTail
@@ -16,53 +15,60 @@ import {
 const route = useRoute()
 const loading = ref(false)
 const list = ref([])
+const total = ref(0)
+const pageNum = ref(1)
+const pageSize = ref(20)
 const keyword = ref('')
 const tab = ref('payments')
 
-const filter = reactive({ merchantNo: '', country: '', status: '' })
+/** 注册地固定字典：商户上万条后不能再从列表里推国家，否则第一页只能看到一个国家 */
+const COUNTRY_CODES = ['AE', 'AT', 'AU', 'BE', 'BR', 'CA', 'CH', 'CN', 'DE', 'DK', 'ES', 'FI', 'FR', 'GB', 'GR', 'HK', 'ID', 'IE', 'IN', 'IT', 'JP', 'KR', 'MX', 'MY', 'NL', 'NO', 'PH', 'PL', 'PT', 'SA', 'SE', 'SG', 'TH', 'TR', 'TW', 'US', 'VN', 'ZA']
+const countryOptions = COUNTRY_CODES.map(c => ({ value: c, label: `${countryText(c)} ${c}` }))
+const statusOptions = [
+  { value: 'ACTIVE', label: '启用' },
+  { value: 'SUSPENDED', label: '已停用' },
+  { value: 'CLOSED', label: '已关闭' }
+]
 
-/** 注册地下拉：只列出库里实际有的国家，避免选了查不到 */
-const countryOptions = computed(() => {
-  const set = new Set(list.value.map(m => m.country).filter(Boolean))
-  return [...set].sort().map(c => ({ value: c, label: `${countryText(c)} ${c}` }))
-})
+const filter = reactive({ country: '', status: '' })
 
-const statusOptions = computed(() => {
-  const count = s => list.value.filter(m => m.status === s).length
-  return [
-    { value: 'ACTIVE', label: `启用（${count('ACTIVE')}）` },
-    { value: 'SUSPENDED', label: `已停用（${count('SUSPENDED')}）` },
-    { value: 'CLOSED', label: `已关闭（${count('CLOSED')}）` }
-  ]
-})
+function query() {
+  return {
+    keyword: keyword.value.trim() || undefined,
+    country: filter.country || undefined,
+    status: filter.status || undefined,
+    pageNum: pageNum.value,
+    pageSize: pageSize.value
+  }
+}
 
-const listView = computed(() => {
-  const kw = keyword.value.trim().toLowerCase()
-  return list.value.filter(m => {
-    if (filter.merchantNo && m.merchantNo !== filter.merchantNo) return false
-    if (filter.country && m.country !== filter.country) return false
-    if (filter.status && m.status !== filter.status) return false
-    if (!kw) return true
-    return m.merchantNo.toLowerCase().includes(kw)
-      || (m.name || '').toLowerCase().includes(kw)
-      || String(m.mcc || '').includes(kw)
-      || mccText(m.mcc).includes(kw)
-  })
-})
-
-const { page, size, total, rows } = usePager(listView)
+async function load() {
+  loading.value = true
+  try {
+    const data = await merchantApi.page(query())
+    list.value = data.list || []
+    total.value = Number(data.total || 0)
+  } finally {
+    loading.value = false
+  }
+}
 
 function search() {
-  page.value = 1
+  pageNum.value = 1
   load()
 }
 
 function reset() {
   keyword.value = ''
-  filter.merchantNo = ''
   filter.country = ''
   filter.status = ''
   search()
+}
+
+function onSizeChange(size) {
+  pageSize.value = size
+  pageNum.value = 1
+  load()
 }
 
 const createDialog = reactive({ open: false, submitting: false })
@@ -76,22 +82,29 @@ const createForm = reactive({
   riskLevel: 'NORMAL'
 })
 
-const feeDialog = reactive({ open: false, submitting: false })
-const feeForm = reactive({ merchantNo: '', name: '', feeRateBps: 0, fixedFeeAmount: 0, currency: 'USD' })
+/** 费率申请：只提交申请，审核通过后才写回商户 */
+const feeDialog = reactive({ open: false, submitting: false, reason: '' })
+const feeForm = reactive({
+  merchantNo: '', name: '', currency: 'USD',
+  currentRateBps: 0, currentFixedMinor: 0,
+  feeRateBps: 0, fixedFeeAmount: 0
+})
 
 const drawer = reactive({ open: false, loading: false, merchant: null, payments: [], refunds: [], disputes: [] })
+const drawerRatePage = reactive({ list: [], total: 0, pageNum: 1, pageSize: 10, loading: false })
 const payDialog = reactive({ open: false, intentNo: '' })
 
-async function load() {
-  loading.value = true
+/** 费率审核工作台 */
+const review = reactive({
+  open: false, loading: false, status: 'PENDING', list: [], total: 0, pageNum: 1, pageSize: 10
+})
+const pendingCount = ref(0)
+
+async function loadPendingCount() {
   try {
-    let data = await merchantApi.list()
-    if (filter.merchantNo) {
-      data = data.filter(m => m.merchantNo === filter.merchantNo)
-    }
-    list.value = data
-  } finally {
-    loading.value = false
+    pendingCount.value = Number(await merchantApi.pendingRateChangeCount()) || 0
+  } catch {
+    pendingCount.value = 0
   }
 }
 
@@ -114,7 +127,7 @@ async function submitCreate() {
   createDialog.submitting = true
   try {
     const fixedMinor = Math.round(Number(createForm.fixedFeeAmount || 0) * Math.pow(10, decimals(createForm.settlementCurrency)))
-    await merchantApi.create({
+    const created = await merchantApi.create({
       name: createForm.name,
       country: createForm.country,
       settlementCurrency: createForm.settlementCurrency,
@@ -123,8 +136,9 @@ async function submitCreate() {
       fixedFeeMinor: fixedMinor,
       riskLevel: createForm.riskLevel
     })
-    ElMessage.success('进件成功，商户已启用')
+    ElMessage.success(`进件成功，商户号 ${created?.merchantNo || ''}`)
     createDialog.open = false
+    pageNum.value = 1
     await load()
   } finally {
     createDialog.submitting = false
@@ -134,22 +148,38 @@ async function submitCreate() {
 function openFee(row) {
   feeForm.merchantNo = row.merchantNo
   feeForm.name = row.name
-  feeForm.currency = row.settlementCurrency
+  feeForm.currency = row.settlementCurrency || 'USD'
+  feeForm.currentRateBps = row.feeRateBps
+  feeForm.currentFixedMinor = row.fixedFeeMinor
   feeForm.feeRateBps = row.feeRateBps
   feeForm.fixedFeeAmount = Number(row.fixedFeeMinor || 0) / Math.pow(10, decimals(row.settlementCurrency))
+  feeDialog.reason = ''
   feeDialog.open = true
 }
 
 async function submitFee() {
+  const reason = feeDialog.reason.trim()
+  if (!reason) {
+    ElMessage.warning('请填写调整原因，审核时要看')
+    return
+  }
+  const fixedMinor = Math.round(Number(feeForm.fixedFeeAmount || 0) * Math.pow(10, decimals(feeForm.currency)))
+  if (Number(feeForm.feeRateBps) === feeForm.currentRateBps && fixedMinor === feeForm.currentFixedMinor) {
+    ElMessage.warning('新费率与当前一致，无需提交')
+    return
+  }
   feeDialog.submitting = true
   try {
-    const fixedMinor = Math.round(Number(feeForm.fixedFeeAmount || 0) * Math.pow(10, decimals(feeForm.currency)))
-    await merchantApi.updateFee(feeForm.merchantNo, Number(feeForm.feeRateBps), fixedMinor)
-    ElMessage.success('费率已更新，新交易按新费率计费')
+    await merchantApi.submitRateChange(feeForm.merchantNo, {
+      feeRateBps: Number(feeForm.feeRateBps),
+      fixedFeeMinor: fixedMinor,
+      reason
+    })
+    ElMessage.success('已提交，待风控审核通过后生效')
     feeDialog.open = false
-    await load()
+    await Promise.all([load(), loadPendingCount()])
     if (drawer.open && drawer.merchant) {
-      drawer.merchant = await merchantApi.detail(feeForm.merchantNo)
+      await Promise.all([refreshMerchant(), loadDrawerRates()])
     }
   } finally {
     feeDialog.submitting = false
@@ -167,8 +197,12 @@ async function toggleStatus(row) {
   await load()
 }
 
-/** 列表上的「交易 / 退款」不再跳页，直接在详情弹框里切到对应页签 */
-async function openDetail(row, initialTab = 'payments') {
+async function refreshMerchant() {
+  drawer.merchant = await merchantApi.detail(drawer.merchant.merchantNo)
+}
+
+/** 详情在弹框里看，交易/退款/费率都在页签里切，不再跳路由 */
+async function openDetail(row, initialTab = 'payments', page = 1) {
   tab.value = initialTab
   drawer.open = true
   drawer.loading = true
@@ -176,6 +210,9 @@ async function openDetail(row, initialTab = 'payments') {
   drawer.payments = []
   drawer.refunds = []
   drawer.disputes = []
+  drawerRatePage.list = []
+  drawerRatePage.total = 0
+  drawerRatePage.pageNum = page
   try {
     const [m, payments, refunds, disputes] = await Promise.all([
       merchantApi.detail(row.merchantNo),
@@ -187,8 +224,24 @@ async function openDetail(row, initialTab = 'payments') {
     drawer.payments = payments || []
     drawer.refunds = refunds || []
     drawer.disputes = (disputes || []).filter(d => d.merchantNo === row.merchantNo)
+    await loadDrawerRates(page)
   } finally {
     drawer.loading = false
+  }
+}
+
+async function loadDrawerRates(page = drawerRatePage.pageNum) {
+  if (!drawer.merchant) return
+  drawerRatePage.loading = true
+  drawerRatePage.pageNum = page
+  try {
+    const data = await merchantApi.merchantRateChanges(drawer.merchant.merchantNo, {
+      pageNum: page, pageSize: drawerRatePage.pageSize
+    })
+    drawerRatePage.list = data.list || []
+    drawerRatePage.total = Number(data.total || 0)
+  } finally {
+    drawerRatePage.loading = false
   }
 }
 
@@ -197,12 +250,69 @@ function openPayment(row) {
   payDialog.open = true
 }
 
+function openReview() {
+  review.status = 'PENDING'
+  review.pageNum = 1
+  review.open = true
+  loadReview()
+}
+
+async function loadReview() {
+  review.loading = true
+  try {
+    const data = await merchantApi.rateChanges({
+      status: review.status || undefined,
+      pageNum: review.pageNum,
+      pageSize: review.pageSize
+    })
+    review.list = data.list || []
+    review.total = Number(data.total || 0)
+  } finally {
+    review.loading = false
+  }
+}
+
+function reviewSizeChange(size) {
+  review.pageSize = size
+  review.pageNum = 1
+  loadReview()
+}
+
+async function approve(row) {
+  const { value } = await ElMessageBox.prompt(
+    `通过后「${row.merchantName}」费率立即切到 ${percent(row.afterRateBps / 10000)}，审核意见可空`,
+    '审核通过', { confirmButtonText: '通过', cancelButtonText: '取消', inputPlaceholder: '审核意见（可空）', inputValue: '' }
+  )
+  await merchantApi.approveRateChange(row.changeNo, { remark: value || '' })
+  ElMessage.success('已通过，新费率立即生效')
+  await afterReview()
+}
+
+async function reject(row) {
+  const { value } = await ElMessageBox.prompt(
+    `驳回后「${row.merchantName}」保持原费率 ${percent(row.beforeRateBps / 10000)}，请填写驳回原因`,
+    '驳回申请', {
+      confirmButtonText: '驳回', cancelButtonText: '取消', type: 'warning',
+      inputPlaceholder: '驳回原因', inputValidator: v => (v && v.trim() ? true : '驳回原因必填')
+    }
+  )
+  await merchantApi.rejectRateChange(row.changeNo, { remark: value.trim() })
+  ElMessage.success('已驳回')
+  await afterReview()
+}
+
+async function afterReview() {
+  await Promise.all([loadReview(), loadPendingCount(), load()])
+  if (drawer.open && drawer.merchant) {
+    await Promise.all([refreshMerchant(), loadDrawerRates()])
+  }
+}
+
 onMounted(async () => {
   if (route.query.merchantNo) {
-    filter.merchantNo = String(route.query.merchantNo)
-    keyword.value = filter.merchantNo
+    keyword.value = String(route.query.merchantNo)
   }
-  await load()
+  await Promise.all([load(), loadPendingCount()])
 })
 </script>
 
@@ -213,6 +323,9 @@ onMounted(async () => {
         <h2>商户管理</h2>
       </div>
       <div class="toolbar">
+        <el-badge :value="pendingCount" :hidden="!pendingCount" :max="99">
+          <el-button v-perm="'merchant:rate:approve'" @click="openReview">费率审核</el-button>
+        </el-badge>
         <el-button :loading="loading" @click="load">刷新</el-button>
         <el-button v-perm="'merchant:create'" type="primary" @click="openCreate">新增商户</el-button>
       </div>
@@ -225,12 +338,12 @@ onMounted(async () => {
             <el-input v-model="keyword" clearable placeholder="商户号 / 名称 / 行业" style="width: 220px" @keyup.enter="search" />
           </el-form-item>
           <el-form-item label="注册地">
-            <el-select v-model="filter.country" clearable placeholder="全部" style="width: 150px">
+            <el-select v-model="filter.country" clearable filterable placeholder="全部" style="width: 150px">
               <el-option v-for="c in countryOptions" :key="c.value" :label="c.label" :value="c.value" />
             </el-select>
           </el-form-item>
           <el-form-item label="状态">
-            <el-select v-model="filter.status" clearable placeholder="全部" style="width: 140px">
+            <el-select v-model="filter.status" clearable placeholder="全部" style="width: 130px">
               <el-option v-for="s in statusOptions" :key="s.value" :label="s.label" :value="s.value" />
             </el-select>
           </el-form-item>
@@ -243,8 +356,8 @@ onMounted(async () => {
     </el-card>
 
     <el-card class="table-card" shadow="never">
-      <el-table v-loading="loading" :data="rows" size="small" stripe>
-        <el-table-column class-name="font-mono" prop="merchantNo" label="商户号" width="150" />
+      <el-table v-loading="loading" :data="list" size="small" stripe>
+        <el-table-column class-name="font-mono" prop="merchantNo" label="商户号" width="140" />
         <el-table-column prop="name" label="商户名称" min-width="200" show-overflow-tooltip />
         <el-table-column label="注册地" width="110">
           <template #default="{ row }">
@@ -256,10 +369,10 @@ onMounted(async () => {
             {{ mccText(row.mcc) }}<span class="muted"> {{ row.mcc }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="结算币种" width="115">
+        <el-table-column label="结算币种" width="110">
           <template #default="{ row }"><span>{{ currencyFull(row.settlementCurrency) }}</span></template>
         </el-table-column>
-        <el-table-column label="手续费率" width="175" align="right">
+        <el-table-column label="手续费率" width="170" align="right">
           <template #default="{ row }">
             <span class="num" :title="`${row.feeRateBps} bps`">{{ percent(row.feeRateBps / 10000) }}</span>
             <span class="muted"> + {{ money(row.fixedFeeMinor, row.settlementCurrency) }}/笔</span>
@@ -293,17 +406,19 @@ onMounted(async () => {
       </el-table>
       <div class="list-footer">
         <el-pagination
-          v-model:current-page="page"
-          v-model:page-size="size"
+          v-model:current-page="pageNum"
+          :page-size="pageSize"
           :page-sizes="PAGE_SIZES"
           :total="total"
           background
           layout="total, sizes, prev, pager, next, jumper"
+          @current-change="load"
+          @size-change="onSizeChange"
         />
       </div>
     </el-card>
 
-    <el-dialog v-model="drawer.open" title="商户详情" width="820px" top="8vh" destroy-on-close>
+    <el-dialog v-model="drawer.open" title="商户详情" width="900px" top="6vh" destroy-on-close>
       <div v-if="drawer.loading" style="padding: 20px"><el-skeleton :rows="8" animated /></div>
       <div v-else-if="drawer.merchant" class="drawer-body">
         <div class="drawer-head">
@@ -397,12 +512,60 @@ onMounted(async () => {
               </el-table-column>
             </el-table>
           </el-tab-pane>
+          <el-tab-pane :label="`费率变更 ${drawerRatePage.total}`" name="rates">
+            <el-table v-loading="drawerRatePage.loading" :data="drawerRatePage.list" size="small" stripe max-height="300">
+              <el-table-column class-name="font-mono" prop="changeNo" label="变更单号" min-width="170" />
+              <el-table-column label="费率" width="180" align="right">
+                <template #default="{ row }">
+                  <span class="muted">{{ percent(row.beforeRateBps / 10000) }}</span>
+                  <span> → </span>
+                  <span class="num">{{ percent(row.afterRateBps / 10000) }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column label="固定费" width="150" align="right">
+                <template #default="{ row }">
+                  <span class="muted">{{ money(row.beforeFixedFeeMinor, row.currency) }}</span> →
+                  <span class="num">{{ money(row.afterFixedFeeMinor, row.currency) }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column prop="reason" label="原因" min-width="150" show-overflow-tooltip />
+              <el-table-column label="状态" width="90">
+                <template #default="{ row }">
+                  <el-tag size="small" :type="statusType(row.status)">{{ statusText(row.status) }}</el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column label="申请" width="150">
+                <template #default="{ row }">
+                  <span>{{ row.requestedBy }}</span>
+                  <div class="muted">{{ time(row.requestedAt) }}</div>
+                </template>
+              </el-table-column>
+              <el-table-column label="审核" width="150">
+                <template #default="{ row }">
+                  <span v-if="row.reviewedBy">{{ row.reviewedBy }}</span>
+                  <span v-else class="muted">-</span>
+                  <div class="muted">{{ row.reviewedAt ? time(row.reviewedAt) : '' }}</div>
+                </template>
+              </el-table-column>
+            </el-table>
+            <div class="list-footer" v-if="drawerRatePage.total > drawerRatePage.pageSize">
+              <el-pagination
+                v-model:current-page="drawerRatePage.pageNum"
+                :page-size="drawerRatePage.pageSize"
+                :total="drawerRatePage.total"
+                small
+                background
+                layout="prev, pager, next"
+                @current-change="loadDrawerRates"
+              />
+            </div>
+          </el-tab-pane>
         </el-tabs>
       </div>
 
       <template #footer>
         <div class="dlg-footer">
-          <el-button v-if="drawer.merchant" v-perm="'merchant:edit'" size="small" @click="openFee(drawer.merchant)">改费率</el-button>
+          <el-button v-if="drawer.merchant" v-perm="'merchant:edit'" size="small" @click="openFee(drawer.merchant)">申请调费率</el-button>
           <span v-else />
           <el-button size="small" @click="drawer.open = false">关闭</el-button>
         </div>
@@ -413,12 +576,12 @@ onMounted(async () => {
       <el-form label-width="110px">
         <el-form-item label="商户名称"><el-input v-model="createForm.name" placeholder="如 极光环球百货（美国）" /></el-form-item>
         <el-form-item label="注册国家">
-          <el-select v-model="createForm.country" style="width: 160px">
-            <el-option v-for="c in ['US', 'GB', 'DE', 'FR', 'SG', 'HK', 'JP', 'KR', 'CN', 'TH', 'MY', 'ID', 'PH', 'VN', 'AE', 'AU', 'BR', 'CA']" :key="c" :label="`${countryText(c)} ${c}`" :value="c" />
+          <el-select v-model="createForm.country" filterable style="width: 200px">
+            <el-option v-for="c in countryOptions" :key="c.value" :label="c.label" :value="c.value" />
           </el-select>
         </el-form-item>
         <el-form-item label="结算币种">
-          <el-select v-model="createForm.settlementCurrency" style="width: 160px">
+          <el-select v-model="createForm.settlementCurrency" filterable style="width: 200px">
             <el-option v-for="c in ['USD', 'EUR', 'GBP', 'SGD', 'HKD', 'CNY', 'JPY', 'KRW', 'THB', 'MYR', 'IDR', 'PHP', 'VND', 'AED', 'AUD', 'BRL', 'CAD']" :key="c" :label="currencyFull(c)" :value="c" />
           </el-select>
         </el-form-item>
@@ -438,6 +601,9 @@ onMounted(async () => {
             <el-radio-button value="HIGH">高风险</el-radio-button>
           </el-radio-group>
         </el-form-item>
+        <el-form-item label="商户号">
+          <span class="muted">系统按「MER + 注册国 + 4 位顺序号」自动生成，如 MERUS0001</span>
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="createDialog.open = false">取消</el-button>
@@ -445,26 +611,100 @@ onMounted(async () => {
       </template>
     </el-dialog>
 
-    <el-dialog v-model="feeDialog.open" title="调整费率" width="480px">
+    <el-dialog v-model="feeDialog.open" title="申请调整费率" width="520px">
+      <el-alert type="info" :closable="false" show-icon style="margin-bottom: 14px"
+        title="提交后不立即生效，需风控审核通过；审核通过前仅保留一条待审申请。" />
       <el-form label-width="110px">
         <el-form-item label="商户">
           <span>{{ feeForm.name }}</span>
           <span class="muted" style="margin-left: 8px">{{ feeForm.merchantNo }}</span>
         </el-form-item>
-        <el-form-item label="费率（bps）">
-          <el-input-number v-model="feeForm.feeRateBps" :min="0" :max="10000" :step="10" style="width: 160px" />
+        <el-form-item label="当前费率">
+          <span class="muted">
+            {{ percent(feeForm.currentRateBps / 10000) }} + {{ money(feeForm.currentFixedMinor, feeForm.currency) }}/笔
+          </span>
+        </el-form-item>
+        <el-form-item label="调整后费率">
+          <el-input-number v-model="feeForm.feeRateBps" :min="0" :max="10000" :step="10" style="width: 150px" />
           <span class="muted" style="margin-left: 10px">{{ (Number(feeForm.feeRateBps) / 100).toFixed(2) }}%</span>
         </el-form-item>
         <el-form-item label="固定手续费">
-          <el-input-number v-model="feeForm.fixedFeeAmount" :min="0" :precision="2" :step="0.1" style="width: 160px" />
+          <el-input-number v-model="feeForm.fixedFeeAmount" :min="0" :precision="2" :step="0.1" style="width: 150px" />
           <span class="muted" style="margin-left: 10px">{{ feeForm.currency }} / 笔</span>
+        </el-form-item>
+        <el-form-item label="调整原因">
+          <el-input v-model="feeDialog.reason" type="textarea" :rows="3" maxlength="200" show-word-limit
+            placeholder="如：商户月交易额达标，按协议下调 10bps" />
         </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="feeDialog.open = false">取消</el-button>
-        <el-button type="primary" :loading="feeDialog.submitting" @click="submitFee">保存</el-button>
+        <el-button type="primary" :loading="feeDialog.submitting" @click="submitFee">提交审核</el-button>
       </template>
     </el-dialog>
+
+    <el-drawer v-model="review.open" title="费率变更审核" size="860px" destroy-on-close>
+      <div class="review-bar">
+        <el-radio-group v-model="review.status" size="small" @change="review.pageNum = 1; loadReview()">
+          <el-radio-button value="PENDING">待审核</el-radio-button>
+          <el-radio-button value="APPROVED">已通过</el-radio-button>
+          <el-radio-button value="REJECTED">已驳回</el-radio-button>
+          <el-radio-button value="">全部</el-radio-button>
+        </el-radio-group>
+        <span class="muted">共 {{ review.total }} 条</span>
+      </div>
+      <el-table v-loading="review.loading" :data="review.list" size="small" stripe>
+        <el-table-column class-name="font-mono" prop="changeNo" label="变更单号" width="170" />
+        <el-table-column label="商户" min-width="200">
+          <template #default="{ row }">
+            {{ row.merchantName }}
+            <div class="muted font-mono">{{ row.merchantNo }}</div>
+          </template>
+        </el-table-column>
+        <el-table-column label="费率" width="170" align="right">
+          <template #default="{ row }">
+            <span class="muted">{{ percent(row.beforeRateBps / 10000) }}</span>
+            <span> → </span>
+            <span class="num">{{ percent(row.afterRateBps / 10000) }}</span>
+            <div class="muted">
+              {{ money(row.beforeFixedFeeMinor, row.currency) }} → {{ money(row.afterFixedFeeMinor, row.currency) }}
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column prop="reason" label="原因" min-width="160" show-overflow-tooltip />
+        <el-table-column label="状态" width="90">
+          <template #default="{ row }">
+            <el-tag size="small" :type="statusType(row.status)">{{ statusText(row.status) }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="申请 / 审核" width="180">
+          <template #default="{ row }">
+            <div>{{ row.requestedBy }}<span class="muted"> {{ time(row.requestedAt) }}</span></div>
+            <div v-if="row.reviewedBy" class="muted">{{ row.reviewedBy }} {{ time(row.reviewedAt) }}</div>
+            <div v-if="row.reviewRemark" class="muted ellipsis" :title="row.reviewRemark">{{ row.reviewRemark }}</div>
+          </template>
+        </el-table-column>
+        <el-table-column fixed="right" label="操作" width="110">
+          <template #default="{ row }">
+            <template v-if="row.status === 'PENDING'">
+              <el-button v-perm="'merchant:rate:approve'" link type="success" size="small" @click="approve(row)">通过</el-button>
+              <el-button v-perm="'merchant:rate:approve'" link type="danger" size="small" @click="reject(row)">驳回</el-button>
+            </template>
+            <span v-else class="muted">已处理</span>
+          </template>
+        </el-table-column>
+      </el-table>
+      <div class="list-footer">
+        <el-pagination
+          v-model:current-page="review.pageNum"
+          :page-size="review.pageSize"
+          :total="review.total"
+          background
+          layout="total, prev, pager, next"
+          @current-change="loadReview"
+        />
+      </div>
+    </el-drawer>
 
     <PaymentDetailDialog v-model="payDialog.open" :intent-no="payDialog.intentNo" />
   </div>
@@ -491,5 +731,18 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+.review-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>

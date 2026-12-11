@@ -30,7 +30,7 @@ public class LoginUser implements UserDetails {
         this.passwordHash = user.getPasswordHash();
         this.realName = user.getRealName();
         this.dept = user.getDept();
-        this.status = user.getStatus();
+        this.status = user.getStatus().name();
         this.roles = List.copyOf(roles);
         this.permissions = List.copyOf(permissions);
     }

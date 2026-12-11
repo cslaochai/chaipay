@@ -1,9 +1,11 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import api from '@/api'
+import merchantApi from '@/api/merchant'
 import { amount, decimals, time, currencyFull, currencyText, intentTail } from '@/lib/format'
 
 const merchants = ref([])
+const merchantLoading = ref(false)
 const quoting = ref(false)
 const quote = ref(null)
 const calc = reactive({ amount: 100, result: null, loading: false })
@@ -31,8 +33,18 @@ async function convert() {
   }
 }
 
+/** 万级商户不走全量下拉，输入关键字远程取前 20 条 */
+async function searchMerchants(keyword = '') {
+  merchantLoading.value = true
+  try {
+    merchants.value = await merchantApi.options(keyword, 20)
+  } finally {
+    merchantLoading.value = false
+  }
+}
+
 onMounted(async () => {
-  merchants.value = await api.merchants()
+  await searchMerchants(form.merchantNo)
 })
 </script>
 
@@ -49,7 +61,9 @@ onMounted(async () => {
         <div class="panel-title"><h3>申请锁汇报价</h3></div>
         <el-form label-width="100px">
           <el-form-item label="商户">
-            <el-select v-model="form.merchantNo" filterable style="width: 100%">
+            <el-select v-model="form.merchantNo" filterable remote reserve-keyword
+              :remote-method="searchMerchants" :loading="merchantLoading"
+              placeholder="输入商户号/名称检索" style="width: 100%">
               <el-option v-for="m in merchants" :key="m.merchantNo" :label="`${m.name} (${m.merchantNo})`" :value="m.merchantNo" />
             </el-select>
           </el-form-item>

@@ -88,6 +88,11 @@ public final class Enums {
         LOW, NORMAL, HIGH
     }
 
+    /** 费率变更申请状态：待审核 / 已通过 / 已驳回。 */
+    public enum RateChangeStatus {
+        PENDING, APPROVED, REJECTED
+    }
+
     /** 锁汇报价单状态：ACTIVE 可成交、USED 已成交、EXPIRED 已过期。 */
     public enum FxQuoteStatus {
         ACTIVE, USED, EXPIRED

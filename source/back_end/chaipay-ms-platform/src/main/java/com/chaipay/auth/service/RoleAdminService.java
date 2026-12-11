@@ -1,5 +1,6 @@
 package com.chaipay.auth.service;
 
+import com.chaipay.common.enums.Enums;
 import com.chaipay.auth.dto.RoleUpsertDTO;
 import com.chaipay.auth.entity.SysPermission;
 import com.chaipay.auth.entity.SysRole;
@@ -45,8 +46,8 @@ public class RoleAdminService {
      */
     public List<RoleVO> list() {
         return roles.findAllByOrderByRoleCodeAsc().stream()
-                .map(role -> new RoleVO(role.getRoleCode(), role.getRoleName(), role.getRoleType(),
-                        role.getStatus(), role.getRemark(), permCodes(role.getRoleCode()),
+                .map(role -> new RoleVO(role.getRoleCode(), role.getRoleName(), role.getRoleType().name(),
+                        role.getStatus().name(), role.getRemark(), permCodes(role.getRoleCode()),
                         userRoles.countByRoleCode(role.getRoleCode())))
                 .toList();
     }
@@ -72,8 +73,10 @@ public class RoleAdminService {
         SysRole role = new SysRole();
         role.setRoleCode(request.roleCode());
         role.setRoleName(request.roleName());
-        role.setRoleType(request.roleType() == null ? "PLATFORM" : request.roleType());
-        role.setStatus(request.status() == null ? "ENABLED" : request.status());
+        role.setRoleType(request.roleType() == null
+                ? Enums.SubjectType.PLATFORM : Enums.SubjectType.valueOf(request.roleType().toUpperCase()));
+        role.setStatus(request.status() == null
+                ? Enums.RoleStatus.ENABLED : Enums.RoleStatus.valueOf(request.status().toUpperCase()));
         role.setRemark(request.remark());
         roles.save(role);
         return toVo(role);
@@ -91,7 +94,7 @@ public class RoleAdminService {
         role.setRoleName(request.roleName());
         role.setRemark(request.remark());
         if (request.status() != null) {
-            role.setStatus(request.status());
+            role.setStatus(Enums.RoleStatus.valueOf(request.status().toUpperCase()));
         }
         roles.save(role);
         return toVo(role);
@@ -106,7 +109,7 @@ public class RoleAdminService {
             throw new BizException("超级管理员默认拥有全部权限，不允许修改");
         }
         SysRole role = roles.findByRoleCode(roleCode).orElseThrow(() -> new BizException("角色不存在"));
-        if (!"ENABLED".equals(role.getStatus())) {
+        if (role.getStatus() != Enums.RoleStatus.ENABLED) {
             throw new BizException("角色已停用，不能授权");
         }
         Set<String> all = permissions.findAllByOrderBySortNoAsc().stream()
@@ -128,8 +131,8 @@ public class RoleAdminService {
     }
 
     private RoleVO toVo(SysRole role) {
-        return new RoleVO(role.getRoleCode(), role.getRoleName(), role.getRoleType(),
-                role.getStatus(), role.getRemark(), permCodes(role.getRoleCode()),
+        return new RoleVO(role.getRoleCode(), role.getRoleName(), role.getRoleType().name(),
+                role.getStatus().name(), role.getRemark(), permCodes(role.getRoleCode()),
                 userRoles.countByRoleCode(role.getRoleCode()));
     }
 

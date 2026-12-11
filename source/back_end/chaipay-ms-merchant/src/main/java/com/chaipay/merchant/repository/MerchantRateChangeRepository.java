@@ -16,10 +16,10 @@ public interface MerchantRateChangeRepository extends JpaRepository<MerchantRate
     Optional<MerchantRateChange> findByChangeNo(String changeNo);
 
     /** 某商户最近一条指定状态的申请，用来阻止重复提交。 */
-    Optional<MerchantRateChange> findFirstByMerchantNoAndStatusOrderByIdDesc(String merchantNo, String status);
+    Optional<MerchantRateChange> findFirstByMerchantNoAndStatusOrderByIdDesc(String merchantNo, com.chaipay.common.enums.Enums.RateChangeStatus status);
 
     /** 待审核列表，新申请排前面。 */
-    Page<MerchantRateChange> findByStatusOrderByIdDesc(String status, Pageable pageable);
+    Page<MerchantRateChange> findByStatusOrderByIdDesc(com.chaipay.common.enums.Enums.RateChangeStatus status, Pageable pageable);
 
     /** 某商户的变更历史。 */
     Page<MerchantRateChange> findByMerchantNoOrderByIdDesc(String merchantNo, Pageable pageable);
@@ -28,5 +28,5 @@ public interface MerchantRateChangeRepository extends JpaRepository<MerchantRate
     Page<MerchantRateChange> findAllByOrderByIdDesc(Pageable pageable);
 
     /** 待审核数量，用于页面角标。 */
-    long countByStatus(String status);
+    long countByStatus(com.chaipay.common.enums.Enums.RateChangeStatus status);
 }

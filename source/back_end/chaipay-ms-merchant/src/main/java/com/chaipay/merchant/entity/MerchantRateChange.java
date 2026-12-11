@@ -1,9 +1,12 @@
 package com.chaipay.merchant.entity;
 
+import com.chaipay.common.enums.Enums;
 import com.chaipay.common.util.id.SnowflakeId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
@@ -62,8 +65,9 @@ public class MerchantRateChange {
     private String reason;
 
     /** 状态：PENDING 待审核 / APPROVED 已通过 / REJECTED 已驳回。 */
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
-    private String status = "PENDING";
+    private Enums.RateChangeStatus status = Enums.RateChangeStatus.PENDING;
 
     /** 申请人。 */
     @Column(name = "requested_by", nullable = false, length = 40)

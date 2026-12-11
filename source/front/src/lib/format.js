@@ -114,6 +114,8 @@ export const STATUS = {
   SUBMITTED: { text: '已提交银行', type: 'warning' },
   RETURNED: { text: '银行退票', type: 'danger' },
   PENDING: { text: '待处理', type: 'warning' },
+  APPROVED: { text: '已通过', type: 'success' },
+  REJECTED: { text: '已驳回', type: 'danger' },
   SETTLED: { text: '已结算', type: 'success' },
   ACTIVE: { text: '启用', type: 'success' },
   SUSPENDED: { text: '已停用', type: 'info' },

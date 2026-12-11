@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
  * @param changeNo           变更单号
  * @param merchantNo         商户号
  * @param merchantName       商户名称
+ * @param currency           商户结算币种，固定手续费按这个币种的最小单位展示
  * @param beforeRateBps      调整前费率（万分比）
  * @param afterRateBps       调整后费率（万分比）
  * @param beforeFixedFeeMinor 调整前固定手续费
@@ -27,6 +28,7 @@ public record RateChangeVO(
         String changeNo,
         String merchantNo,
         String merchantName,
+        String currency,
         int beforeRateBps,
         int afterRateBps,
         long beforeFixedFeeMinor,
@@ -43,15 +45,17 @@ public record RateChangeVO(
     /**
      * 实体转出参。
      *
-     * @param e    申请实体
-     * @param name 商户名称，查不到时回退成商户号
+     * @param e        申请实体
+     * @param name     商户名称，查不到时回退成商户号
+     * @param currency 商户结算币种，查不到时置空
      */
-    public static RateChangeVO of(MerchantRateChange e, String name) {
+    public static RateChangeVO of(MerchantRateChange e, String name, String currency) {
         return new RateChangeVO(e.getChangeNo(), e.getMerchantNo(),
                 name == null ? e.getMerchantNo() : name,
+                currency,
                 e.getBeforeRateBps(), e.getAfterRateBps(),
                 e.getBeforeFixedFeeMinor(), e.getAfterFixedFeeMinor(),
-                e.getReason(), e.getStatus(), e.getRequestedBy(), e.getRequestedAt(),
+                e.getReason(), e.getStatus().name(), e.getRequestedBy(), e.getRequestedAt(),
                 e.getReviewedBy(), e.getReviewedAt(), e.getReviewRemark(), e.getEffectiveAt());
     }
 }

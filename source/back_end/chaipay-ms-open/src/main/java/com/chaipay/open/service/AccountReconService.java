@@ -1,5 +1,6 @@
 package com.chaipay.open.service;
 
+import com.chaipay.common.enums.Enums;
 import com.chaipay.open.entity.PayAccount;
 import com.chaipay.open.entity.PayRechargeOrder;
 import com.chaipay.open.entity.PayWithdrawOrder;
@@ -70,16 +71,16 @@ public class AccountReconService {
         }
 
         long rechargeSuccess = recharges.findAll().stream()
-                .filter(o -> "SUCCESS".equals(o.getStatus()))
+                .filter(o -> o.getStatus() == Enums.RechargeStatus.SUCCESS)
                 .mapToLong(PayRechargeOrder::getAmountMinor).sum();
         long rechargeTxn = txns.sumByBizType("RECHARGE");
         long withdrawSuccess = withdraws.findAll().stream()
-                .filter(o -> "SUCCESS".equals(o.getStatus()))
+                .filter(o -> o.getStatus() == Enums.WithdrawStatus.SUCCESS)
                 .mapToLong(PayWithdrawOrder::getAmountMinor).sum();
         long withdrawTxn = txns.sumByBizType("WITHDRAW");
 
         long successWithoutChannelNo = recharges.findAll().stream()
-                .filter(o -> "SUCCESS".equals(o.getStatus()))
+                .filter(o -> o.getStatus() == Enums.RechargeStatus.SUCCESS)
                 .filter(o -> o.getChannelTxnNo() == null || o.getChannelTxnNo().isBlank())
                 .count();
 

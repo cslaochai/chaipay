@@ -207,19 +207,25 @@ CREATE TABLE `merchant_contract_annex` (
 -- ----------------------------
 CREATE TABLE `merchant_rate_change` (
   `id` bigint NOT NULL COMMENT '主键（雪花ID）',
-  `change_no` varchar(40) NOT NULL COMMENT '变更号',
+  `change_no` varchar(40) NOT NULL COMMENT '变更单号',
   `merchant_no` varchar(40) NOT NULL COMMENT '商户号',
-  `plan_no` varchar(40) NOT NULL COMMENT '方案号',
-  `before_rate_bps` int DEFAULT NULL COMMENT '原费率（万分比）',
-  `after_rate_bps` int DEFAULT NULL COMMENT '新费率（万分比）',
-  `reason` varchar(300) DEFAULT NULL COMMENT '变更原因',
-  `approved_by` varchar(40) DEFAULT NULL COMMENT '审批人',
-  `effective_at` datetime(6) NOT NULL COMMENT '生效时间',
-  `created_at` datetime(6) NOT NULL COMMENT '创建时间',
+  `before_rate_bps` int NOT NULL COMMENT '调整前费率（万分比）',
+  `after_rate_bps` int NOT NULL COMMENT '调整后费率（万分比）',
+  `before_fixed_fee_minor` bigint NOT NULL COMMENT '调整前固定手续费（最小单位）',
+  `after_fixed_fee_minor` bigint NOT NULL COMMENT '调整后固定手续费（最小单位）',
+  `reason` varchar(300) NOT NULL COMMENT '变更原因',
+  `status` varchar(16) NOT NULL COMMENT '状态：PENDING/APPROVED/REJECTED',
+  `requested_by` varchar(40) NOT NULL COMMENT '申请人',
+  `requested_at` datetime(6) NOT NULL COMMENT '申请时间',
+  `reviewed_by` varchar(40) DEFAULT NULL COMMENT '审核人',
+  `reviewed_at` datetime(6) DEFAULT NULL COMMENT '审核时间',
+  `review_remark` varchar(300) DEFAULT NULL COMMENT '审核意见',
+  `effective_at` datetime(6) NOT NULL COMMENT '生效时间，审核通过时回写',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_merchant_rate_change_change_no` (`change_no`),
-  KEY `idx_merchant_rate_change_merchant_no` (`merchant_no`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='费率变更记录';
+  KEY `idx_merchant_rate_change_merchant_no` (`merchant_no`),
+  KEY `idx_merchant_rate_change_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='商户费率变更申请';
 
 -- ----------------------------
 -- merchant_rate_quote  费率报价单  销售给商户的报价，签约前有效

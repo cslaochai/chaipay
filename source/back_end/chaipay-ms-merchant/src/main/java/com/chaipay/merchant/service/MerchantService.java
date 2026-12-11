@@ -187,7 +187,7 @@ public class MerchantService {
         if (merchant.getFeeRateBps() == feeRateBps && merchant.getFixedFeeMinor() == fixedFeeMinor) {
             throw new BizException("新费率与当前一致，无需调整");
         }
-        rateChanges.findFirstByMerchantNoAndStatusOrderByIdDesc(merchantNo, PENDING)
+        rateChanges.findFirstByMerchantNoAndStatusOrderByIdDesc(merchantNo, Enums.RateChangeStatus.PENDING)
                 .ifPresent(r -> {
                     throw new BizException(HttpStatus.CONFLICT,
                             "该商户已有待审核的费率申请：" + r.getChangeNo() + "，请审核完成后再提交");
@@ -201,7 +201,7 @@ public class MerchantService {
         change.setBeforeFixedFeeMinor(merchant.getFixedFeeMinor());
         change.setAfterFixedFeeMinor(fixedFeeMinor);
         change.setReason(reason.trim());
-        change.setStatus(PENDING);
+        change.setStatus(Enums.RateChangeStatus.PENDING);
         change.setRequestedBy(operator);
         change.setRequestedAt(now);
         change.setEffectiveAt(now);
@@ -219,7 +219,7 @@ public class MerchantService {
     @Transactional
     public MerchantRateChange approveRateChange(String changeNo, String operator, String remark) {
         MerchantRateChange change = requireChange(changeNo);
-        if (!PENDING.equals(change.getStatus())) {
+        if (change.getStatus() != Enums.RateChangeStatus.PENDING) {
             throw new BizException(HttpStatus.CONFLICT, "该申请已处理，当前状态：" + change.getStatus());
         }
         Merchant merchant = require(change.getMerchantNo());
@@ -228,7 +228,7 @@ public class MerchantService {
         repository.save(merchant);
 
         LocalDateTime now = LocalDateTime.now();
-        change.setStatus(APPROVED);
+        change.setStatus(Enums.RateChangeStatus.APPROVED);
         change.setReviewedBy(operator);
         change.setReviewedAt(now);
         change.setReviewRemark(selfRemark(change, operator, remark));
@@ -247,10 +247,10 @@ public class MerchantService {
     @Transactional
     public MerchantRateChange rejectRateChange(String changeNo, String operator, String remark) {
         MerchantRateChange change = requireChange(changeNo);
-        if (!PENDING.equals(change.getStatus())) {
+        if (change.getStatus() != Enums.RateChangeStatus.PENDING) {
             throw new BizException(HttpStatus.CONFLICT, "该申请已处理，当前状态：" + change.getStatus());
         }
-        change.setStatus(REJECTED);
+        change.setStatus(Enums.RateChangeStatus.REJECTED);
         change.setReviewedBy(operator);
         change.setReviewedAt(LocalDateTime.now());
         change.setReviewRemark(blankToNull(remark) == null ? "审核驳回" : remark.trim());
@@ -266,10 +266,11 @@ public class MerchantService {
      * @return 分页结果
      */
     public PageResult<RateChangeVO> pageRateChanges(String merchantNo, String status, PageParam param) {
-        String st = blankToNull(status);
-        if (st != null) {
-            st = st.toUpperCase(Locale.ROOT);
-            if (!CHANGE_STATUSES.contains(st)) {
+        Enums.RateChangeStatus st = null;
+        if (status != null && !status.isBlank()) {
+            try {
+                st = Enums.RateChangeStatus.valueOf(status.trim().toUpperCase(Locale.ROOT));
+            } catch (RuntimeException e) {
                 throw new BizException("非法状态：" + status + "（仅 PENDING / APPROVED / REJECTED）");
             }
         }
@@ -282,13 +283,17 @@ public class MerchantService {
         } else {
             page = rateChanges.findAllByOrderByIdDesc(param.toPageable());
         }
-        Map<String, String> names = merchantNames(page.getContent());
-        return PageResult.of(page, e -> RateChangeVO.of(e, names.get(e.getMerchantNo())));
+        Map<String, Merchant> briefs = merchantBriefs(page.getContent());
+        return PageResult.of(page, e -> {
+            Merchant m = briefs.get(e.getMerchantNo());
+            return RateChangeVO.of(e, m == null ? null : m.getName(),
+                    m == null ? null : m.getSettlementCurrency());
+        });
     }
 
     /** 待审核数量，页面角标用。 */
     public long pendingRateChangeCount() {
-        return rateChanges.countByStatus(PENDING);
+        return rateChanges.countByStatus(Enums.RateChangeStatus.PENDING);
     }
 
     private MerchantRateChange requireChange(String changeNo) {
@@ -305,14 +310,14 @@ public class MerchantService {
         return base;
     }
 
-    private Map<String, String> merchantNames(List<MerchantRateChange> changes) {
+    private Map<String, Merchant> merchantBriefs(List<MerchantRateChange> changes) {
         List<String> nos = changes.stream().map(MerchantRateChange::getMerchantNo).distinct().toList();
         if (nos.isEmpty()) {
             return Map.of();
         }
-        Map<String, String> names = new HashMap<>();
-        repository.findAllByMerchantNoIn(nos).forEach(m -> names.put(m.getMerchantNo(), m.getName()));
-        return names;
+        Map<String, Merchant> briefs = new HashMap<>();
+        repository.findAllByMerchantNoIn(nos).forEach(m -> briefs.put(m.getMerchantNo(), m));
+        return briefs;
     }
 
     private static String blankToNull(String s) {

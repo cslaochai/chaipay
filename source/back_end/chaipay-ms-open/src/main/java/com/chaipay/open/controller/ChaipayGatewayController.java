@@ -1,5 +1,6 @@
 package com.chaipay.open.controller;
 
+import com.chaipay.common.enums.Enums;
 import com.chaipay.common.exception.BizException;
 import com.chaipay.open.config.ChaipayProperties;
 import com.chaipay.open.entity.ChaipayTrade;
@@ -139,7 +140,7 @@ public class ChaipayGatewayController {
                 + "<div class='row'><span>收款方</span><b>chaipay</b></div>"
                 + "<div class='row'><span>订单号</span><b>" + escape(trade.getOutTradeNo()) + "</b></div>"
                 + "<div class='row'><span>交易号</span><b>" + escape(trade.getTradeNo()) + "</b></div>"
-                + "<div class='row'><span>状态</span><b>" + escape(trade.getStatus()) + "</b></div>";
+                + "<div class='row'><span>状态</span><b>" + escape(trade.getStatus().name()) + "</b></div>";
         String action = paid
                 ? "<div class='paid'>已支付，无需重复付款</div>"
                 : "<button onclick=\"pay()\">确认付款</button><div id='tip' class='muted'></div>"

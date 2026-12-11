@@ -14,6 +14,7 @@ import com.chaipay.auth.security.LoginUser;
 import com.chaipay.auth.seed.AuthSeedData;
 import com.chaipay.auth.vo.LoginVO;
 import com.chaipay.auth.vo.UserVO;
+import com.chaipay.common.enums.Enums;
 import com.chaipay.common.exception.BizException;
 import com.chaipay.common.util.IdGen;
 import org.slf4j.Logger;
@@ -93,7 +94,7 @@ public class AuthService {
 
         SysUser user = users.findByUsername(principal.getUsername())
                 .orElseThrow(() -> new BizException(HttpStatus.UNAUTHORIZED, "账号不存在"));
-        if (!"ACTIVE".equals(user.getStatus())) {
+        if (user.getStatus() != Enums.UserStatus.ACTIVE) {
             record(user.getUsername(), ip, userAgent, false, "账号状态：" + user.getStatus());
             throw new BizException(HttpStatus.FORBIDDEN, "账号已停用或锁定，请联系管理员");
         }
@@ -177,8 +178,8 @@ public class AuthService {
                 .map(code -> names.getOrDefault(code, code))
                 .toList();
         return new UserVO(user.getId(), user.getUsername(), user.getRealName(), user.getMobile(),
-                user.getDept(), user.getSubjectType(), user.getSubjectNo(),
-                user.getStatus(), roleCodes, roleNames, user.getLastLoginAt(),
+                user.getDept(), user.getSubjectType().name(), user.getSubjectNo(),
+                user.getStatus().name(), roleCodes, roleNames, user.getLastLoginAt(),
                 user.getLastLoginIp(), user.getLoginCount(), user.getCreatedAt());
     }
 

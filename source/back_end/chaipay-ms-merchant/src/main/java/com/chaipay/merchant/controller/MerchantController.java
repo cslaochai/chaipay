@@ -154,7 +154,8 @@ public class MerchantController {
                                                     Principal principal) {
         MerchantRateChange change = service.submitRateChange(merchantNo, request.feeRateBps(),
                 request.fixedFeeMinor(), request.reason(), operator(principal));
-        return ApiResult.ok(RateChangeVO.of(change, service.require(merchantNo).getName()));
+        Merchant merchant = service.require(merchantNo);
+        return ApiResult.ok(RateChangeVO.of(change, merchant.getName(), merchant.getSettlementCurrency()));
     }
 
     /**
@@ -184,7 +185,8 @@ public class MerchantController {
                                                      Principal principal) {
         MerchantRateChange change = service.approveRateChange(changeNo, operator(principal),
                 request == null ? null : request.remark());
-        return ApiResult.ok(RateChangeVO.of(change, service.require(change.getMerchantNo()).getName()));
+        Merchant merchant = service.require(change.getMerchantNo());
+        return ApiResult.ok(RateChangeVO.of(change, merchant.getName(), merchant.getSettlementCurrency()));
     }
 
     /**
@@ -201,7 +203,8 @@ public class MerchantController {
                                                     Principal principal) {
         MerchantRateChange change = service.rejectRateChange(changeNo, operator(principal),
                 request == null ? null : request.remark());
-        return ApiResult.ok(RateChangeVO.of(change, service.require(change.getMerchantNo()).getName()));
+        Merchant merchant = service.require(change.getMerchantNo());
+        return ApiResult.ok(RateChangeVO.of(change, merchant.getName(), merchant.getSettlementCurrency()));
     }
 
     private static String operator(Principal principal) {

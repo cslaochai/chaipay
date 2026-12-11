@@ -118,7 +118,8 @@ public class ChaipayTrade {
      * 是否已支付成功。
      */
     public boolean paid() {
-        return TRADE_SUCCESS.equals(status) || TRADE_FINISHED.equals(status);
+        return status == Enums.ChaipayTradeStatus.TRADE_SUCCESS
+                || status == Enums.ChaipayTradeStatus.TRADE_FINISHED;
     }
 
     /**

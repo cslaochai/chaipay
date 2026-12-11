@@ -1,5 +1,6 @@
 package com.chaipay.auth.service;
 
+import com.chaipay.common.enums.Enums;
 import com.chaipay.auth.dto.UserUpsertDTO;
 import com.chaipay.auth.entity.SysRole;
 import com.chaipay.auth.entity.SysUser;
@@ -73,7 +74,8 @@ public class UserAdminService {
         user.setRealName(request.realName());
         user.setMobile(request.mobile());
         user.setDept(request.dept());
-        user.setStatus(request.status() == null ? "ACTIVE" : request.status());
+        user.setStatus(request.status() == null
+                ? Enums.UserStatus.ACTIVE : Enums.UserStatus.valueOf(request.status().toUpperCase()));
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setPasswordUpdatedAt(LocalDateTime.now());
         user.setCreatedAt(LocalDateTime.now());
@@ -101,7 +103,7 @@ public class UserAdminService {
         user.setMobile(request.mobile());
         user.setDept(request.dept());
         if (request.status() != null) {
-            user.setStatus(request.status());
+            user.setStatus(Enums.UserStatus.valueOf(request.status().toUpperCase()));
         }
         user.setUpdatedAt(LocalDateTime.now());
         users.save(user);
@@ -128,7 +130,7 @@ public class UserAdminService {
                 && userRoles.countByRoleCode("10001") <= 1) {
             throw new BizException("至少保留一个可用的超级管理员");
         }
-        user.setStatus(status);
+        user.setStatus(Enums.UserStatus.valueOf(status.toUpperCase()));
         user.setUpdatedAt(LocalDateTime.now());
         users.save(user);
     }
@@ -151,7 +153,7 @@ public class UserAdminService {
         }
         List<String> distinct = roleCodes.stream().distinct().toList();
         Set<String> exists = roles.findAllByOrderByRoleCodeAsc().stream()
-                .filter(r -> "ENABLED".equals(r.getStatus()))
+                .filter(r -> r.getStatus() == Enums.RoleStatus.ENABLED)
                 .map(SysRole::getRoleCode)
                 .collect(Collectors.toSet());
         for (String code : distinct) {

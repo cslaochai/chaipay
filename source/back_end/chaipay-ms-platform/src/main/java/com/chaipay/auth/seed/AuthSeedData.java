@@ -1,6 +1,7 @@
 package com.chaipay.auth.seed;
 
 import com.chaipay.auth.entity.SysMenu;
+import com.chaipay.common.enums.Enums;
 import com.chaipay.auth.entity.SysPermission;
 import com.chaipay.auth.entity.SysRole;
 import com.chaipay.auth.entity.SysRolePermission;
@@ -392,8 +393,8 @@ public class AuthSeedData implements CommandLineRunner {
                 SysRole entity = new SysRole();
                 entity.setRoleCode(seed.code());
                 entity.setRoleName(seed.name());
-                entity.setRoleType(seed.type());
-                entity.setStatus("ENABLED");
+                entity.setRoleType(Enums.SubjectType.valueOf(seed.type()));
+                entity.setStatus(Enums.RoleStatus.ENABLED);
                 entity.setRemark(seed.remark());
                 return roles.save(entity);
             });
@@ -418,9 +419,9 @@ public class AuthSeedData implements CommandLineRunner {
                 user.setUsername(seed.username());
                 user.setRealName(seed.realName());
                 user.setDept(seed.dept());
-                user.setSubjectType(seed.subjectType());
+                user.setSubjectType(Enums.SubjectType.valueOf(seed.subjectType()));
                 user.setSubjectNo(seed.subjectNo());
-                user.setStatus("ACTIVE");
+                user.setStatus(Enums.UserStatus.ACTIVE);
                 user.setPasswordHash(passwordEncoder.encode(seed.password()));
                 user.setPasswordUpdatedAt(LocalDateTime.now());
                 user.setLoginCount(0);
@@ -452,8 +453,8 @@ public class AuthSeedData implements CommandLineRunner {
             changed = true;
             log.info("auth seed: user {} dept aligned to {}", seed.username(), seed.dept());
         }
-        if (!seed.subjectType().equals(user.getSubjectType())) {
-            user.setSubjectType(seed.subjectType());
+        if (!seed.subjectType().equals(user.getSubjectType().name())) {
+            user.setSubjectType(Enums.SubjectType.valueOf(seed.subjectType()));
             user.setSubjectNo(seed.subjectNo());
             changed = true;
             log.info("auth seed: user {} subject set to {} {}", seed.username(), seed.subjectType(), seed.subjectNo());

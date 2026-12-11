@@ -136,7 +136,7 @@ INSERT INTO `sys_user_role` (`id`, `user_id`, `role_code`, `created_at`) VALUES
 (47, 47, '30002', '2026-12-04 11:28:38');
 
 -- ----------------------------
--- 权限点 69 个：平台 57 / 商户端 7 / 代理端 5（MENU 决定菜单，BUTTON 决定按钮与接口）
+-- 权限点 70 个：平台 58 / 商户端 7 / 代理端 5（MENU 决定菜单，BUTTON 决定按钮与接口）
 -- ----------------------------
 INSERT INTO `sys_permission` (`id`, `perm_code`, `perm_name`, `perm_type`, `parent_code`, `sort_no`, `created_at`) VALUES
 (1, 'dashboard:view', '运行总览', 'MENU', 'dashboard', 10, '2026-12-04 11:28:38'),
@@ -207,10 +207,11 @@ INSERT INTO `sys_permission` (`id`, `perm_code`, `perm_name`, `perm_type`, `pare
 (66, 'agent:apply:review', '进件代审', 'BUTTON', 'agent', 11, '2026-12-04 11:28:38'),
 (67, 'agent:commission:view', '分佣明细', 'MENU', 'agent', 20, '2026-12-04 11:28:38'),
 (68, 'agent:settle:view', '代理结算', 'MENU', 'agent', 30, '2026-12-04 11:28:38'),
-(69, 'agent:user:manage', '子账号管理', 'BUTTON', 'agent', 40, '2026-12-04 11:28:38');
+(69, 'agent:user:manage', '子账号管理', 'BUTTON', 'agent', 40, '2026-12-04 11:28:38'),
+(70, 'merchant:rate:approve', '费率变更审批', 'BUTTON', 'merchant', 75, '2026-12-11 10:00:00');
 
 -- ----------------------------
--- 角色权限 225 条
+-- 角色权限 228 条
 -- ----------------------------
 INSERT INTO `sys_role_permission` (`id`, `role_code`, `perm_code`, `created_at`) VALUES
 (1, '10001', 'dashboard:view', '2026-12-04 11:28:38'),
@@ -437,7 +438,10 @@ INSERT INTO `sys_role_permission` (`id`, `role_code`, `perm_code`, `created_at`)
 (222, '30001', 'agent:user:manage', '2026-12-04 11:28:38'),
 (223, '30002', 'agent:merchant:view', '2026-12-04 11:28:38'),
 (224, '30002', 'agent:apply:review', '2026-12-04 11:28:38'),
-(225, '30002', 'agent:commission:view', '2026-12-04 11:28:38');
+(225, '30002', 'agent:commission:view', '2026-12-04 11:28:38'),
+(226, '10001', 'merchant:rate:approve', '2026-12-11 10:00:00'),
+(227, '10007', 'merchant:view', '2026-12-11 10:00:00'),
+(228, '10007', 'merchant:rate:approve', '2026-12-11 10:00:00');
 
 -- ----------------------------
 -- 菜单 28 条：8 个分组 + 20 个页面（运营台现有路由；商户端/代理端页面待做，暂不建菜单）

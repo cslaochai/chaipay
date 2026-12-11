@@ -1,5 +1,6 @@
 package com.chaipay.open.service;
 
+import com.chaipay.common.enums.Enums;
 import com.chaipay.common.exception.BizException;
 import com.chaipay.common.util.IdGen;
 import com.chaipay.open.client.ChaipayClient;
@@ -93,7 +94,7 @@ public class ChaipayService {
         ChaipayTrade trade = requireTrade(intentNo);
         if (!trade.isApplied()) {
             Map<String, String> response = client.query(intentNo);
-            if (Enums.ChaipayTradeStatus.TRADE_SUCCESS.equals(response.get("trade_status"))) {
+            if (Enums.ChaipayTradeStatus.TRADE_SUCCESS.name().equals(response.get("trade_status"))) {
                 applyPaid(trade, response.get("total_amount"), response.get("buyer_id"), response.get("gmt_payment"));
             }
         }
@@ -166,7 +167,7 @@ public class ChaipayService {
             return "failure";
         }
         // 通知只认「已支付」，其它状态（关单、退款）不驱动本地入账
-        if (!Enums.ChaipayTradeStatus.TRADE_SUCCESS.equals(params.get("trade_status"))) {
+        if (!Enums.ChaipayTradeStatus.TRADE_SUCCESS.name().equals(params.get("trade_status"))) {
             return "success";
         }
         if (trade.isApplied()) {
@@ -242,7 +243,7 @@ public class ChaipayService {
     }
 
     private ChaipayTradeVO view(ChaipayTrade trade, String intentStatus) {
-        return new ChaipayTradeVO(trade.getOutTradeNo(), trade.getTradeNo(), trade.getStatus(),
+        return new ChaipayTradeVO(trade.getOutTradeNo(), trade.getTradeNo(), trade.getStatus().name(),
                 trade.getAmountMinor(), trade.getRefundedAmountMinor(), trade.getCurrency(),
                 trade.getQrCode(), props.getCashierUrl() + "?trade_no=" + trade.getTradeNo(),
                 intentStatus, trade.getBuyerId(), trade.getPaidAt(), trade.getCreatedAt());

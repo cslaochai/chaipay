@@ -1,5 +1,6 @@
 package com.chaipay.open.service;
 
+import com.chaipay.common.enums.Enums;
 import com.chaipay.common.exception.BizException;
 import com.chaipay.open.client.ChaipayClient;
 import com.chaipay.open.config.ChaipayProperties;
@@ -77,7 +78,7 @@ public class ChaipayGatewayService {
                     "out_trade_no", existing.getOutTradeNo(),
                     "trade_no", existing.getTradeNo(),
                     "qr_code", existing.getQrCode(),
-                    "trade_status", existing.getStatus()));
+                    "trade_status", existing.getStatus().name()));
         }
 
         ChaipayTrade trade = new ChaipayTrade();
@@ -100,7 +101,7 @@ public class ChaipayGatewayService {
                 "out_trade_no", trade.getOutTradeNo(),
                 "trade_no", trade.getTradeNo(),
                 "qr_code", trade.getQrCode(),
-                "trade_status", trade.getStatus()));
+                "trade_status", trade.getStatus().name()));
     }
 
     /**
@@ -123,13 +124,13 @@ public class ChaipayGatewayService {
         if (trade.paid()) {
             throw new BizException(HttpStatus.CONFLICT, "交易已支付，不能关单，请走退款：" + trade.getTradeNo());
         }
-        if (!Enums.ChaipayTradeStatus.TRADE_CLOSED.equals(trade.getStatus())) {
+        if (trade.getStatus() != Enums.ChaipayTradeStatus.TRADE_CLOSED) {
             trade.setStatus(Enums.ChaipayTradeStatus.TRADE_CLOSED);
             trade.setUpdatedAt(LocalDateTime.now());
             trades.save(trade);
         }
         return ok(Map.of("out_trade_no", trade.getOutTradeNo(), "trade_no", trade.getTradeNo(),
-                "trade_status", trade.getStatus()));
+                "trade_status", trade.getStatus().name()));
     }
 
     /**
@@ -195,7 +196,7 @@ public class ChaipayGatewayService {
                 "out_refund_no", refund.getOutRefundNo(),
                 "refund_no", refund.getRefundNo(),
                 "refund_fee", ChaipaySign.toMajor(refundMinor, trade.getCurrency()),
-                "refund_status", refund.getStatus(),
+                "refund_status", refund.getStatus().name(),
                 "gmt_refund", refund.getCreatedAt().format(TS)));
     }
 
@@ -221,10 +222,10 @@ public class ChaipayGatewayService {
 
     private Map<String, String> markPaid(ChaipayTrade trade, String buyerId) {
         if (trade.paid()) {
-            return ok(Map.of("trade_no", trade.getTradeNo(), "trade_status", trade.getStatus(),
+            return ok(Map.of("trade_no", trade.getTradeNo(), "trade_status", trade.getStatus().name(),
                     "msg", "交易已支付，重复付款被忽略"));
         }
-        if (Enums.ChaipayTradeStatus.TRADE_CLOSED.equals(trade.getStatus())) {
+        if (trade.getStatus() == Enums.ChaipayTradeStatus.TRADE_CLOSED) {
             throw new BizException(HttpStatus.CONFLICT, "交易已关闭，不能再付：" + trade.getTradeNo());
         }
 
@@ -237,7 +238,7 @@ public class ChaipayGatewayService {
         enqueueNotify(trade);
         log.info("chaipay fastpay tradeNo={} amount={} {}", trade.getTradeNo(),
                 ChaipaySign.toMajor(trade.getAmountMinor(), trade.getCurrency()), trade.getCurrency());
-        return ok(Map.of("trade_no", trade.getTradeNo(), "trade_status", trade.getStatus(),
+        return ok(Map.of("trade_no", trade.getTradeNo(), "trade_status", trade.getStatus().name(),
                 "gmt_payment", trade.getPaidAt().format(TS)));
     }
 
@@ -293,7 +294,7 @@ public class ChaipayGatewayService {
         body.put("app_id", trade.getAppId());
         body.put("out_trade_no", trade.getOutTradeNo());
         body.put("trade_no", trade.getTradeNo());
-        body.put("trade_status", trade.getStatus());
+        body.put("trade_status", trade.getStatus().name());
         body.put("total_amount", ChaipaySign.toMajor(trade.getAmountMinor(), trade.getCurrency()));
         body.put("currency", trade.getCurrency());
         body.put("buyer_id", trade.getBuyerId());
@@ -380,7 +381,7 @@ public class ChaipayGatewayService {
         Map<String, String> m = new LinkedHashMap<>();
         m.put("out_trade_no", trade.getOutTradeNo());
         m.put("trade_no", trade.getTradeNo());
-        m.put("trade_status", trade.getStatus());
+        m.put("trade_status", trade.getStatus().name());
         m.put("total_amount", ChaipaySign.toMajor(trade.getAmountMinor(), trade.getCurrency()));
         m.put("currency", trade.getCurrency());
         m.put("buyer_id", trade.getBuyerId() == null ? "" : trade.getBuyerId());

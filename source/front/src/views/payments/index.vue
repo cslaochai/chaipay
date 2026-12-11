@@ -2,6 +2,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import api from '@/api'
+import merchantApi from '@/api/merchant'
 import PaymentDetailDialog from '@/components/PaymentDetailDialog.vue'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
@@ -11,6 +12,7 @@ const route = useRoute()
 
 const list = ref([])
 const merchants = ref([])
+const merchantLoading = ref(false)
 const loading = ref(false)
 const filter = reactive({ merchantNo: '', status: '', limit: 200 })
 const { page, size, total, rows } = usePager(list)
@@ -43,15 +45,25 @@ function reset() {
   load()
 }
 
+/** 商户上万条，下拉改成远程检索，输入商户号或名称再查 */
+async function searchMerchants(keyword = '') {
+  merchantLoading.value = true
+  try {
+    merchants.value = await merchantApi.options(keyword, 20)
+  } finally {
+    merchantLoading.value = false
+  }
+}
+
 function openDetail(row) {
   detail.intentNo = row.intentNo
   detail.open = true
 }
 
 onMounted(async () => {
-  merchants.value = await api.merchants()
   if (route.query.merchantNo) filter.merchantNo = String(route.query.merchantNo)
   if (route.query.status) filter.status = String(route.query.status)
+  await searchMerchants(filter.merchantNo || '')
   await load()
   if (route.query.intentNo) openDetail({ intentNo: String(route.query.intentNo) })
 })
@@ -72,7 +84,9 @@ onMounted(async () => {
       <div class="query-row">
         <el-form :inline="true" @submit.prevent>
           <el-form-item label="商户">
-            <el-select v-model="filter.merchantNo" filterable clearable placeholder="全部商户" style="width: 210px" @change="search">
+            <el-select v-model="filter.merchantNo" filterable remote clearable reserve-keyword
+              :remote-method="searchMerchants" :loading="merchantLoading"
+              placeholder="输入商户号/名称检索" style="width: 240px" @change="search">
               <el-option v-for="m in merchants" :key="m.merchantNo" :label="`${m.name} (${m.merchantNo})`" :value="m.merchantNo" />
             </el-select>
           </el-form-item>
