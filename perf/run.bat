@@ -16,9 +16,7 @@ if "%DURATION%"=="" set DURATION=30
 echo 目标 %HOST%:%PORT%  并发 %THREADS%  时长 %DURATION%s
 if exist "%HERE%report" rmdir /s /q "%HERE%report"
 
-call "%JM%" -n -t "%HERE%chaipay-payment.jmx" ^
-  -Jhost=%HOST% -Jport=%PORT% -Jthreads=%THREADS% -Jduration=%DURATION% ^
-  -l "%HERE%result.jtl" -e -o "%HERE%report" -j "%HERE%jmeter.log"
+call "%JM%" -n -t "%HERE%chaipay-payment.jmx" -Jhost=%HOST% -Jport=%PORT% -Jthreads=%THREADS% -Jduration=%DURATION% -l "%HERE%result.jtl" -e -o "%HERE%report" -j "%HERE%jmeter.log"
 
 echo.
 echo 报告: %HERE%report\index.html
