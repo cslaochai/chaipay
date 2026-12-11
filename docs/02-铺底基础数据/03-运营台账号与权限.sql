@@ -68,7 +68,7 @@ INSERT INTO `sys_user` (`id`, `username`, `real_name`, `password_hash`, `mobile`
 -- ----------------------------
 INSERT INTO `sys_role` (`id`, `role_code`, `role_name`, `role_type`, `status`, `remark`, `created_at`) VALUES
 (1, '10001', '超级管理员', 'PLATFORM', 'ENABLED', '平台全部功能，含用户、角色、参数与凭证维护', '2026-12-04 11:28:38'),
-(2, '10002', '运营专员', 'PLATFORM', 'ENABLED', '交易、商户、通知与仿真；不含资金出款与系统管理', '2026-12-04 11:28:38'),
+(2, '10002', '运营专员', 'PLATFORM', 'ENABLED', '交易、商户、通知；不含资金出款与系统管理', '2026-12-04 11:28:38'),
 (3, '10003', '财务专员', 'PLATFORM', 'ENABLED', '清算、发起出款、对账、账户与锁汇；出款需资金复核第二签', '2026-12-04 11:28:38'),
 (4, '10004', '风控专员', 'PLATFORM', 'ENABLED', '风控规则与案件处置、拒付举证、异常交易处置', '2026-12-04 11:28:38'),
 (5, '10005', '商户运营', 'PLATFORM', 'ENABLED', '商户进件、资质审核、费率与冻结；只看交易，不碰资金', '2026-12-04 11:28:38'),
@@ -182,7 +182,6 @@ INSERT INTO `sys_permission` (`id`, `perm_code`, `perm_name`, `perm_type`, `pare
 (41, 'channel:view', '通道与路由', 'MENU', 'channel', 160, '2026-12-04 11:28:38'),
 (42, 'channel:edit', '通道状态与熔断', 'BUTTON', 'channel', 161, '2026-12-04 11:28:38'),
 (43, 'channel:credential', '通道凭证轮换', 'BUTTON', 'channel', 162, '2026-12-04 11:28:38'),
-(44, 'simulation:run', '流量仿真', 'BUTTON', 'simulation', 170, '2026-12-04 11:28:38'),
 (45, 'ticket:view', '客服工单', 'MENU', 'ticket', 180, '2026-12-04 11:28:38'),
 (46, 'ticket:handle', '工单处理', 'BUTTON', 'ticket', 181, '2026-12-04 11:28:38'),
 (47, 'ticket:close', '工单归档', 'BUTTON', 'ticket', 182, '2026-12-04 11:28:38'),
@@ -257,7 +256,6 @@ INSERT INTO `sys_role_permission` (`id`, `role_code`, `perm_code`, `created_at`)
 (41, '10001', 'channel:view', '2026-12-04 11:28:38'),
 (42, '10001', 'channel:edit', '2026-12-04 11:28:38'),
 (43, '10001', 'channel:credential', '2026-12-04 11:28:38'),
-(44, '10001', 'simulation:run', '2026-12-04 11:28:38'),
 (45, '10001', 'ticket:view', '2026-12-04 11:28:38'),
 (46, '10001', 'ticket:handle', '2026-12-04 11:28:38'),
 (47, '10001', 'ticket:close', '2026-12-04 11:28:38'),
@@ -306,7 +304,6 @@ INSERT INTO `sys_role_permission` (`id`, `role_code`, `perm_code`, `created_at`)
 (90, '10002', 'notify:view', '2026-12-04 11:28:38'),
 (91, '10002', 'notify:retry', '2026-12-04 11:28:38'),
 (92, '10002', 'channel:view', '2026-12-04 11:28:38'),
-(93, '10002', 'simulation:run', '2026-12-04 11:28:38'),
 (94, '10003', 'dashboard:view', '2026-12-04 11:28:38'),
 (95, '10003', 'flow:view', '2026-12-04 11:28:38'),
 (96, '10003', 'payment:view', '2026-12-04 11:28:38'),

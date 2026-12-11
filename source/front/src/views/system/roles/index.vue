@@ -21,7 +21,7 @@ const MODULE_LABELS = {
   dashboard: '总览', flow: '资金流向', payment: '交易', refund: '退款', anomaly: '异常交易',
   chaipay: '财付宝支付', merchant: '商户', settlement: '清算与结算', account: '支付账户',
   fx: '汇率与锁汇', recon: '对账', ledger: '账本', risk: '风控', dispute: '拒付争议',
-  notify: '通知', channel: '通道', simulation: '仿真', system: '系统管理'
+  notify: '通知', channel: '通道', system: '系统管理'
 }
 
 /** 角色类型：库里存 PLATFORM/MERCHANT/AGENT，界面一律显示中文 */

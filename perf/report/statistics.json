@@ -1,0 +1,50 @@
+{
+  "POST /api/payments 下单" : {
+    "transaction" : "POST /api/payments 下单",
+    "sampleCount" : 238,
+    "errorCount" : 0,
+    "errorPct" : 0.0,
+    "meanResTime" : 45.42857142857144,
+    "medianResTime" : 45.0,
+    "minResTime" : 29.0,
+    "maxResTime" : 69.0,
+    "pct1ResTime" : 53.0,
+    "pct2ResTime" : 57.0,
+    "pct3ResTime" : 66.43999999999994,
+    "throughput" : 29.787234042553195,
+    "receivedKBytesPerSec" : 54.261308080413016,
+    "sentKBytesPerSec" : 22.718583776595743
+  },
+  "Total" : {
+    "transaction" : "Total",
+    "sampleCount" : 239,
+    "errorCount" : 0,
+    "errorPct" : 0.0,
+    "meanResTime" : 45.857740585774046,
+    "medianResTime" : 45.0,
+    "minResTime" : 29.0,
+    "maxResTime" : 148.0,
+    "pct1ResTime" : 53.0,
+    "pct2ResTime" : 57.0,
+    "pct3ResTime" : 68.6,
+    "throughput" : 26.060407807218407,
+    "receivedKBytesPerSec" : 47.46034119098245,
+    "sentKBytesPerSec" : 19.818223714698508
+  },
+  "POST /api/auth/login" : {
+    "transaction" : "POST /api/auth/login",
+    "sampleCount" : 1,
+    "errorCount" : 0,
+    "errorPct" : 0.0,
+    "meanResTime" : 148.0,
+    "medianResTime" : 148.0,
+    "minResTime" : 148.0,
+    "maxResTime" : 148.0,
+    "pct1ResTime" : 148.0,
+    "pct2ResTime" : 148.0,
+    "pct3ResTime" : 148.0,
+    "throughput" : 6.756756756756757,
+    "receivedKBytesPerSec" : 11.560388513513514,
+    "sentKBytesPerSec" : 1.5638196790540542
+  }
+}
