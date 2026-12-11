@@ -345,4 +345,7 @@ onMounted(load)
 
 .refundable {
   font-size: 15px;
-  font-weigh
+  font-weight: 600;
+  color: #134b77;
+}
+</style>
