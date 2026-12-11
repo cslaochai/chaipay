@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
 import java.util.List;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/api/recon")
@@ -37,6 +38,7 @@ public class ReconController {
      * @return 对账汇总
      */
     @PostMapping("/run")
+    @PreAuthorize("hasAuthority('recon:run')")
     public ApiResult<ReconService.Summary> run(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         return ApiResult.ok(service.run(date == null ? LocalDate.now() : date));
@@ -73,6 +75,7 @@ public class ReconController {
      * @return 对账记录
      */
     @PostMapping("/{reconId}/resolve")
+    @PreAuthorize("hasAuthority('recon:resolve')")
     public ApiResult<ReconRecord> resolve(@PathVariable String reconId, @Valid @RequestBody(required = false) ReconResolveDTO request) {
         return ApiResult.ok(service.resolve(reconId, request == null ? null : request.remark()));
     }

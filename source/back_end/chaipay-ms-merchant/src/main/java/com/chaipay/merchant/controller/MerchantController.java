@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.security.Principal;
 import java.util.List;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
  * 商户管理接口：进件、分页列表、详情、状态维护，以及费率变更的提交与审核。
@@ -49,6 +50,7 @@ public class MerchantController {
      * @return 新建的商户
      */
     @PostMapping
+    @PreAuthorize("hasAuthority('merchant:create')")
     public ApiResult<Merchant> onboard(@Valid @RequestBody MerchantCreateDTO request) {
         return ApiResult.ok(service.onboard(new MerchantService.CreateMerchantCommand(
                 request.name(), request.country(), request.settlementCurrency(),
@@ -135,6 +137,7 @@ public class MerchantController {
      * @return 更新后的商户
      */
     @PatchMapping("/{merchantNo}/status")
+    @PreAuthorize("hasAuthority('merchant:freeze')")
     public ApiResult<Merchant> updateStatus(@PathVariable String merchantNo,
                                             @RequestParam @NotBlank(message = "请选择商户状态") String status) {
         return ApiResult.ok(service.updateStatus(merchantNo, status));
@@ -149,6 +152,7 @@ public class MerchantController {
      * @return 更新后的商户
      */
     @PatchMapping("/{merchantNo}/reserve")
+    @PreAuthorize("hasAuthority('merchant:edit')")
     public ApiResult<Merchant> updateReserve(@PathVariable String merchantNo,
                                              @RequestParam(required = false) Integer rateBps,
                                              @RequestParam(required = false) Integer holdDays) {
@@ -164,6 +168,7 @@ public class MerchantController {
      * @return 新建的申请
      */
     @PostMapping("/{merchantNo}/rate-changes")
+    @PreAuthorize("hasAuthority('merchant:edit')")
     public ApiResult<RateChangeVO> submitRateChange(@PathVariable String merchantNo,
                                                     @Valid @RequestBody RateChangeSubmitDTO request,
                                                     Principal principal) {
@@ -195,6 +200,7 @@ public class MerchantController {
      * @return 审核后的申请
      */
     @PostMapping("/rate-changes/{changeNo}/approve")
+    @PreAuthorize("hasAuthority('merchant:rate:approve')")
     public ApiResult<RateChangeVO> approveRateChange(@PathVariable String changeNo,
                                                      @Valid @RequestBody(required = false) RateChangeReviewDTO request,
                                                      Principal principal) {
@@ -213,6 +219,7 @@ public class MerchantController {
      * @return 审核后的申请
      */
     @PostMapping("/rate-changes/{changeNo}/reject")
+    @PreAuthorize("hasAuthority('merchant:rate:approve')")
     public ApiResult<RateChangeVO> rejectRateChange(@PathVariable String changeNo,
                                                     @Valid @RequestBody(required = false) RateChangeReviewDTO request,
                                                     Principal principal) {

@@ -1,6 +1,6 @@
 package com.chaipay;
 
-import com.chaipay.open.config.ChaipayProperties;
+import com.chaipay.open.gateway.ChaipayProperties;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;

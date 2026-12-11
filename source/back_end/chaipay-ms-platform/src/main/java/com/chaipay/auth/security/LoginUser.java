@@ -21,6 +21,8 @@ public class LoginUser implements UserDetails {
     private final String realName;
     private final String dept;
     private final String status;
+    private final String subjectType;
+    private final String subjectNo;
     private final List<String> roles;
     private final List<String> permissions;
 
@@ -31,12 +33,24 @@ public class LoginUser implements UserDetails {
         this.realName = user.getRealName();
         this.dept = user.getDept();
         this.status = user.getStatus().name();
+        this.subjectType = user.getSubjectType() == null ? "" : user.getSubjectType().name();
+        this.subjectNo = user.getSubjectNo() == null ? "" : user.getSubjectNo();
         this.roles = List.copyOf(roles);
         this.permissions = List.copyOf(permissions);
     }
 
     public Long getUserId() {
         return userId;
+    }
+
+    /** PLATFORM / MERCHANT / AGENT：运营台只对平台主体开放，商户与代理走各自的控制台 */
+    public String getSubjectType() {
+        return subjectType;
+    }
+
+    /** 归属主体号：商户账号是商户号，代理账号是代理号，平台账号为空 */
+    public String getSubjectNo() {
+        return subjectNo;
     }
 
     public String getRealName() {

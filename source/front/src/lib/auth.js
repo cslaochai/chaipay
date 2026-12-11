@@ -13,12 +13,16 @@ export const auth = reactive({
   loaded: false
 })
 
-/** 角色编码与 HIS 一致用数字编号：10001 超级管理员 */
+/** 角色编码与 HIS 一致用数字编号：10001 平台管理员（只读，不按角色放行） */
 export const SUPER_ADMIN_CODE = '10001'
 
+/**
+ * 只认权限码，不再给 10001 开角色后门。
+ * 平台管理员拿到的是一份只读权限清单，新增/修改/删除类按钮由权限码自然消失，
+ * 后端 @PreAuthorize 同样按权限码判定，两边口径一致。
+ */
 export function hasPerm(code) {
   if (!code) return true
-  if (auth.roles.includes(SUPER_ADMIN_CODE)) return true
   const codes = Array.isArray(code) ? code : [code]
   return codes.some(c => auth.permissions.includes(c))
 }

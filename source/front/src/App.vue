@@ -19,6 +19,9 @@ const groups = computed(() => toGroups(auth.menus))
 const title = computed(() => route.meta?.title || '财付宝')
 const displayName = computed(() => auth.user?.realName || auth.user?.username || '未登录')
 const displayDept = computed(() => auth.user?.dept || '运营中心')
+const isMerchant = computed(() => auth.user?.subjectType === 'MERCHANT')
+const homePath = computed(() => (isMerchant.value ? '/mch/dashboard' : '/dashboard'))
+const consoleName = computed(() => (isMerchant.value ? '商户中心' : '运营台'))
 
 
 /* ---------- 侧栏折叠：顶栏与侧栏底部共用同一状态，记忆到本地 ---------- */
@@ -34,12 +37,21 @@ const collapsedGroups = ref(new Set())
 
 const flatItems = computed(() => groups.value.flatMap(g => g.items))
 
-function isPathMatch(path, href) {
-  return path === href || path.startsWith(href + '/')
-}
+/** 当前高亮项取「最长匹配」：/merchants 与 /merchants/applies 同组时，只让更具体的那个亮 */
+const activePath = computed(() => {
+  let matched = ''
+  for (const item of flatItems.value) {
+    const href = item.path
+    if (!href) continue
+    if (route.path === href || route.path.startsWith(href + '/')) {
+      if (href.length > matched.length) matched = href
+    }
+  }
+  return matched
+})
 
 function isActive(path) {
-  return isPathMatch(route.path, path)
+  return activePath.value === path
 }
 
 function groupActive(group) {
@@ -86,7 +98,7 @@ function tick() {
 const anomalyCount = ref(0)
 
 async function loadTodo() {
-  if (!auth.token) return
+  if (!auth.token || isMerchant.value) return
   try {
     const rows = await request.get('/payments/anomalies', { params: { hours: 168 }, silent: true })
     anomalyCount.value = (rows || []).length
@@ -103,6 +115,11 @@ const keyword = ref('')
 function doSearch() {
   const value = keyword.value.trim()
   if (!value) return
+  if (isMerchant.value) {
+    // 商户控制台只有一个交易入口，直接带关键字过去，不做前缀猜单号类型
+    router.push({ path: '/mch/payments', query: { keyword: value } })
+    return
+  }
   const upper = value.toUpperCase()
   if (upper.startsWith('PAY') || upper.startsWith('CHP')) {
     router.push({ path: '/payments', query: { intentNo: value } })
@@ -217,7 +234,7 @@ onBeforeUnmount(() => {
     <!-- 顶栏：与 HIS 同一套结构 —— 左 logo/收起/面包屑，中全局检索，右待办/身份/时钟/设置 -->
     <header class="his-header">
       <div class="h-left">
-        <router-link :class="{ mini: collapsed }" class="brand" title="返回运行总览" to="/dashboard">
+        <router-link :class="{ mini: collapsed }" class="brand" :title="isMerchant ? '返回账户总览' : '返回运行总览'" :to="homePath">
           <span class="mark"><img src="/brand/mark.svg" alt="财付宝" /></span>
           <span v-if="!collapsed" class="brand-name">财付宝</span>
         </router-link>
@@ -228,9 +245,9 @@ onBeforeUnmount(() => {
 
         <nav class="breadcrumb">
           <el-icon class="bc-home"><HomeFilled /></el-icon>
-          <router-link class="bc-link" to="/dashboard">首页</router-link>
+          <router-link class="bc-link" :to="homePath">首页</router-link>
           <el-icon class="bc-sep"><ArrowRight /></el-icon>
-          <span class="bc-link">运营台</span>
+          <span class="bc-link">{{ consoleName }}</span>
           <el-icon class="bc-sep"><ArrowRight /></el-icon>
           <span class="bc-current">{{ title }}</span>
         </nav>
@@ -249,7 +266,7 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="h-right">
-        <el-badge :hidden="anomalyCount === 0" :max="99" :value="anomalyCount">
+        <el-badge v-if="!isMerchant" :hidden="anomalyCount === 0" :max="99" :value="anomalyCount">
           <button class="h-icon" title="异常交易待办" @click="router.push('/anomalies')">
             <el-icon><Bell /></el-icon>
           </button>
@@ -341,7 +358,14 @@ onBeforeUnmount(() => {
       </aside>
 
       <main class="main">
-        <router-view />
+        <router-view v-if="groups.length" />
+        <div v-else style="padding: 96px 24px; text-align: center; color: #606266">
+          <div style="font-size: 16px; font-weight: 600; margin-bottom: 10px">当前账号还没有可用菜单</div>
+          <div style="font-size: 13px; line-height: 1.9; color: #909399">
+            这个账号属于代理端岗位，对应的控制台尚未开通。<br />
+            请改用运营中心或商户账号登录，或在「系统管理 · 角色权限」里给该角色分配菜单。
+          </div>
+        </div>
       </main>
     </div>
   </div>

@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
  * 拒付管理接口：开案、列表、举证、裁决登记、接受拒付。
@@ -39,6 +40,7 @@ public class DisputeController {
      * @return 新建的案件
      */
     @PostMapping
+    @PreAuthorize("hasAuthority('dispute:operate')")
     public ApiResult<Dispute> open(@RequestParam @NotBlank(message = "支付单号不能为空") String intentNo,
                                    @RequestParam(required = false) String reasonCode) {
         return ApiResult.ok(service.open(intentNo, reasonCode));
@@ -62,6 +64,7 @@ public class DisputeController {
      * @return 更新后的案件
      */
     @PostMapping("/{disputeNo}/evidence")
+    @PreAuthorize("hasAuthority('dispute:operate')")
     public ApiResult<Dispute> evidence(@PathVariable String disputeNo,
                                        @Valid @RequestBody(required = false) DisputeEvidenceDTO request) {
         return ApiResult.ok(service.submitEvidence(disputeNo, request == null ? null : request.note()));
@@ -75,6 +78,7 @@ public class DisputeController {
      * @return 更新后的案件
      */
     @PostMapping("/{disputeNo}/resolve")
+    @PreAuthorize("hasAuthority('dispute:arbitrate')")
     public ApiResult<Dispute> resolve(@PathVariable String disputeNo, @RequestParam boolean won) {
         return ApiResult.ok(service.resolve(disputeNo, won));
     }
@@ -86,6 +90,7 @@ public class DisputeController {
      * @return 更新后的案件
      */
     @PostMapping("/{disputeNo}/accept")
+    @PreAuthorize("hasAuthority('dispute:arbitrate')")
     public ApiResult<Dispute> accept(@PathVariable String disputeNo) {
         return ApiResult.ok(service.accept(disputeNo));
     }

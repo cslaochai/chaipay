@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
  * 换汇接口：锁汇、查报价、按报价换算金额、查实时参考汇率。
@@ -47,6 +48,7 @@ public class FxController {
      * @return 新建的报价单
      */
     @PostMapping("/quotes")
+    @PreAuthorize("hasAuthority('fx:quote')")
     public ApiResult<FxQuote> quote(@Valid @RequestBody FxQuoteDTO request) {
         return ApiResult.ok(fxService.quote(request.merchantNo(), request.baseCurrency(), request.quoteCurrency()));
     }

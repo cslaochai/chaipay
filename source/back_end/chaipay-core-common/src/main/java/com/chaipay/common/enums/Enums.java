@@ -97,6 +97,11 @@ public final class Enums {
         PENDING, APPROVED, REJECTED
     }
 
+    /** 商户结算卡状态：待审核、已生效、已驳回、已停用。 */
+    public enum SettleAccountStatus {
+        PENDING, ACTIVE, REJECTED, DISABLED
+    }
+
     /** 锁汇报价单状态：ACTIVE 可成交、USED 已成交、EXPIRED 已过期。 */
     public enum FxQuoteStatus {
         ACTIVE, USED, EXPIRED
@@ -211,5 +216,45 @@ public final class Enums {
     /** 规则命中动作：放行、人工复核、拒绝、强制 3DS。 */
     public enum RiskAction {
         PASS, REVIEW, REJECT, CHALLENGE_3DS
+    }
+
+    /** 进件申请类型：新进件、升级、变更、复审。 */
+    public enum ApplyType {
+        NEW, UPGRADE, CHANGE, RE_KYC
+    }
+
+    /** 进件主体类型：企业、个体工商户、个人。 */
+    public enum ApplySubjectType {
+        ENTERPRISE, INDIVIDUAL, PERSON
+    }
+
+    /** 进件状态：草稿、已提交、审核中、待补件、通道审核中、通过、驳回。 */
+    public enum ApplyStatus {
+        DRAFT, SUBMITTED, REVIEWING, SUPPLEMENT, CHANNEL_PENDING, APPROVED, REJECTED
+    }
+
+    /** 审核层级：初审、复核、风控。 */
+    public enum AuditLevel {
+        FIRST, SECOND, RISK
+    }
+
+    /** 审核结论：通过、驳回、退回补件。 */
+    public enum AuditResult {
+        PASS, REJECT, RETURN
+    }
+
+    /** 工单分类：结算、交易、技术、合规。 */
+    public enum TicketCategory {
+        SETTLE, TRADE, TECH, COMPLIANCE
+    }
+
+    /** 工单优先级：P1 紧急、P2 正常、P3 一般。 */
+    public enum TicketPriority {
+        P1, P2, P3
+    }
+
+    /** 工单状态：待受理、处理中、已解决、已归档。 */
+    public enum TicketStatus {
+        OPEN, PROCESSING, RESOLVED, CLOSED
     }
 }

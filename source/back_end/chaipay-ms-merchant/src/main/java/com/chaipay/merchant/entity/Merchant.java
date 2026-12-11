@@ -82,4 +82,16 @@ public class Merchant {
     @Column(nullable = false)
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createdAt = LocalDateTime.now();
+
+    /** 开放平台应用号，商户接 API 时用；由平台在建号时分配。 */
+    @Column(name = "app_id", length = 40)
+    private String appId;
+
+    /** 异步通知地址（webhook），商户自助维护。 */
+    @Column(name = "webhook_url", length = 300)
+    private String webhookUrl;
+
+    /** API 密钥，演示项目明文存放；真实系统应加密存储并支持轮换。 */
+    @Column(name = "api_secret", length = 64)
+    private String apiSecret;
 }

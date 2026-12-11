@@ -155,6 +155,7 @@ onMounted(async () => {
     <div class="page-head">
       <div>
         <h2>角色权限</h2>
+        <p class="sub">菜单跟着权限码走：角色授到某个模块的查看权，登录后侧栏才出现那一项，按钮同理。</p>
       </div>
       <div class="toolbar">
         <el-button :loading="loading" @click="load">刷新</el-button>
@@ -165,7 +166,12 @@ onMounted(async () => {
     <el-card class="table-card" shadow="never">
       <el-table v-loading="loading" :data="roles" size="small" stripe>
         <el-table-column prop="roleCode" label="角色编码" width="110" />
-        <el-table-column prop="roleName" label="角色名称" width="140" />
+        <el-table-column label="角色名称" width="170">
+          <template #default="{ row }">
+            {{ row.roleName }}
+            <el-tag v-if="row.roleCode === SUPER_ADMIN_CODE" size="small" effect="plain" type="info">只读</el-tag>
+          </template>
+        </el-table-column>
         <el-table-column label="角色类型" width="110">
           <template #default="{ row }">
             <el-tag :type="typeTag(row.roleType)" size="small">{{ typeLabel(row.roleType) }}</el-tag>
@@ -179,7 +185,7 @@ onMounted(async () => {
         <el-table-column prop="userCount" label="用户数" width="90" align="right" />
         <el-table-column label="权限点" width="100" align="right">
           <template #default="{ row }">
-            <span class="num">{{ row.roleCode === SUPER_ADMIN_CODE ? '全部' : row.permCodes.length }}</span>
+            <span class="num">{{ (row.permCodes || []).length }}</span>
           </template>
         </el-table-column>
         <el-table-column prop="remark" label="说明" min-width="240" show-overflow-tooltip />

@@ -40,15 +40,31 @@ public class AuditLogInterceptor implements HandlerInterceptor {
     private static final Map<String, String> VERBS = Map.ofEntries(
             Map.entry("run", "RUN"), Map.entry("execute", "RUN"),
             Map.entry("accrue", "ACCRUE"), Map.entry("release", "RELEASE"),
+            Map.entry("release-due", "RELEASE_DUE"),
             Map.entry("toggle", "TOGGLE"), Map.entry("approve", "APPROVE"),
             Map.entry("reject", "REJECT"), Map.entry("submit", "SUBMIT"),
             Map.entry("close", "CLOSE"), Map.entry("retry", "RETRY"),
             Map.entry("complete", "COMPLETE"), Map.entry("cancel", "CANCEL"),
-            Map.entry("confirm", "CONFIRM"), Map.entry("handle", "HANDLE"),
+            Map.entry("confirm", "CONFIRM"), Map.entry("confirm-3ds", "CONFIRM_3DS"),
+            Map.entry("handle", "HANDLE"),
             Map.entry("freeze", "FREEZE"), Map.entry("unfreeze", "UNFREEZE"),
             Map.entry("payout", "PAYOUT"), Map.entry("generate", "GENERATE"),
             Map.entry("rotate", "ROTATE"), Map.entry("resolve", "RESOLVE"),
-            Map.entry("test", "TEST"), Map.entry("sync", "SYNC"));
+            Map.entry("resolve-unknown", "RESOLVE_UNKNOWN"),
+            Map.entry("test", "TEST"), Map.entry("sync", "SYNC"),
+            // 资金与状态类动作：漏了会被记成「新增」，按动作检索就失真
+            Map.entry("capture", "CAPTURE"), Map.entry("refund", "REFUND"),
+            Map.entry("pay", "PAY"), Map.entry("debit", "DEBIT"),
+            Map.entry("fail", "FAIL"), Map.entry("return", "RETURN"),
+            Map.entry("settle", "SETTLE"), Map.entry("processing", "PROCESSING"),
+            Map.entry("accept", "ACCEPT"), Map.entry("evidence", "EVIDENCE"),
+            Map.entry("reserve", "RESERVE"), Map.entry("circuit", "CIRCUIT"),
+            Map.entry("precreate", "PRECREATE"),
+            Map.entry("reset-password", "RESET_PASSWORD"),
+            Map.entry("change-password", "CHANGE_PASSWORD"),
+            Map.entry("rate-changes", "RATE_CHANGE"),
+            Map.entry("status", "STATUS"), Map.entry("quotes", "QUOTE"),
+            Map.entry("schedules", "SCHEDULE"), Map.entry("permissions", "GRANT"));
 
     /** 业务单号常见前缀，命中就当作对象编号 */
     private static final Set<String> NO_PREFIX = Set.of(
@@ -114,14 +130,19 @@ public class AuditLogInterceptor implements HandlerInterceptor {
         return entry;
     }
 
-    /** 只审 /api 下的写操作，认证与登录日志自身排除 */
+    /** 只审 /api 下的写操作，登录与渠道回调排除 */
     private boolean isAudited(HttpServletRequest request) {
         if (!"POST".equals(request.getMethod()) && !"PUT".equals(request.getMethod())
                 && !"PATCH".equals(request.getMethod()) && !"DELETE".equals(request.getMethod())) {
             return false;
         }
         String uri = request.getRequestURI();
-        return uri.startsWith("/api/") && !uri.startsWith("/api/auth/");
+        if (!uri.startsWith("/api/")) {
+            return false;
+        }
+        // 登录日志自己记；/api/chaipay/notify 是渠道服务器推送，不是运营操作，
+        // 每笔支付一条会把审计表刷成回调流水
+        return !uri.startsWith("/api/auth/") && !uri.equals("/api/chaipay/notify");
     }
 
     private String[] segments(String uri) {
@@ -165,11 +186,19 @@ public class AuditLogInterceptor implements HandlerInterceptor {
         return cut(request.getRequestURI(), 64);
     }
 
-    /** 摘要：query 原样，body 脱敏后截断 */
+    /** 摘要：人工原因、query、脱敏 body 依次拼，截断到表字段长度 */
     private String digest(HttpServletRequest request) {
         StringBuilder sb = new StringBuilder();
+        // 运营写操作要求带原因时，原因是取证的关键，必须跟操作一起落库
+        String reason = request.getHeader("X-Ops-Reason");
+        if (reason != null && !reason.isBlank()) {
+            sb.append("reason=").append(mask(reason.trim()));
+        }
         String query = request.getQueryString();
         if (query != null && !query.isBlank()) {
+            if (!sb.isEmpty()) {
+                sb.append("; ");
+            }
             sb.append("query=").append(mask(query));
         }
         String body = body(request);

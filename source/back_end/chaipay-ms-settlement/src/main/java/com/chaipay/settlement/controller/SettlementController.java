@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @Validated
 @RestController
@@ -45,6 +46,7 @@ public class SettlementController {
 
     /** 跑清算批：默认 T+1，即结算日 = 今天；实际可结范围由结算政策决定 */
     @PostMapping("/run")
+    @PreAuthorize("hasAuthority('settlement:run')")
     public ApiResult<List<SettlementBatch>> run(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         return ApiResult.ok(service.run(date == null ? LocalDate.now() : date));
@@ -95,6 +97,7 @@ public class SettlementController {
 
     /** 旧口径：一步打款（生成即扣账），保留给脚本与联调 */
     @PostMapping("/payout")
+    @PreAuthorize("hasAuthority('settlement:payout')")
     public ApiResult<SettlementService.PayoutResult> payout(@RequestParam @NotBlank(message = "商户号不能为空") String merchantNo,
                                                             @RequestParam @NotBlank(message = "结算币种不能为空")
                                                             @Pattern(regexp = "^[A-Z]{3}$", message = "币种需为 3 位大写字母代码") String currency) {
@@ -132,6 +135,7 @@ public class SettlementController {
      * @return 打款单
      */
     @PostMapping("/payout-orders")
+    @PreAuthorize("hasAuthority('settlement:payout')")
     public ApiResult<SettlementPayout> createPayout(@RequestParam @NotBlank(message = "商户号不能为空") String merchantNo,
                                                     @RequestParam @NotBlank(message = "结算币种不能为空")
                                                     @Pattern(regexp = "^[A-Z]{3}$", message = "币种需为 3 位大写字母代码") String currency) {
@@ -145,6 +149,7 @@ public class SettlementController {
      * @return 打款单
      */
     @PostMapping("/payout-orders/{payoutNo}/submit")
+    @PreAuthorize("hasAuthority('settlement:payout')")
     public ApiResult<SettlementPayout> submitPayout(@PathVariable String payoutNo) {
         return ApiResult.ok(payoutService.submit(payoutNo));
     }
@@ -156,6 +161,7 @@ public class SettlementController {
      * @return 打款单
      */
     @PostMapping("/payout-orders/{payoutNo}/complete")
+    @PreAuthorize("hasAuthority('settlement:payout')")
     public ApiResult<SettlementPayout> completePayout(@PathVariable String payoutNo) {
         return ApiResult.ok(payoutService.complete(payoutNo));
     }
@@ -168,6 +174,7 @@ public class SettlementController {
      * @return 打款单
      */
     @PostMapping("/payout-orders/{payoutNo}/fail")
+    @PreAuthorize("hasAuthority('settlement:payout')")
     public ApiResult<SettlementPayout> failPayout(@PathVariable String payoutNo,
                                                   @RequestParam(required = false) String reason) {
         return ApiResult.ok(payoutService.reverse(payoutNo, Enums.PayoutStatus.FAILED, reason));
@@ -181,6 +188,7 @@ public class SettlementController {
      * @return 打款单
      */
     @PostMapping("/payout-orders/{payoutNo}/return")
+    @PreAuthorize("hasAuthority('settlement:return')")
     public ApiResult<SettlementPayout> returnPayout(@PathVariable String payoutNo,
                                                     @RequestParam(required = false) String reason) {
         return ApiResult.ok(payoutService.reverse(payoutNo, Enums.PayoutStatus.RETURNED, reason));
@@ -218,6 +226,7 @@ public class SettlementController {
      * @return 计划
      */
     @PostMapping("/schedules")
+    @PreAuthorize("hasAuthority('settlement:run')")
     public ApiResult<PayoutSchedule> saveSchedule(@RequestParam(required = false) String scheduleNo,
                                                   @RequestParam(required = false) String scope,
                                                   @RequestParam(required = false) String scopeRef,
@@ -237,6 +246,7 @@ public class SettlementController {
      * @return 计划
      */
     @PostMapping("/schedules/{scheduleNo}/toggle")
+    @PreAuthorize("hasAuthority('settlement:run')")
     public ApiResult<PayoutSchedule> toggleSchedule(@PathVariable String scheduleNo) {
         return ApiResult.ok(payoutService.toggleSchedule(scheduleNo));
     }

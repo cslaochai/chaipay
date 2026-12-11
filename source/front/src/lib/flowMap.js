@@ -34,7 +34,7 @@ function toLines(flows, respLinks, resolveFrom, mapper) {
     const from = resolveFrom(l.fromCountry ?? l.fromCity)
     if (!from) return
     lines.push({
-      ...mapper({ no: l.fromCountry ?? l.fromCity, amountMinor: l.amountMinor, source: 'AGG' }, from),
+      ...mapper({ no: l.fromCountry ?? l.fromCity, amountMinor: l.amountMinor }, from),
       count: l.count,
       key: `AGG|${from.name}`
     })
@@ -52,13 +52,12 @@ export function buildGlobalLinks(resp) {
       coords: [from.coord, CROSS_SETTLE.coord],
       amountMinor: f.amountMinor,
       currency: f.currency,
-      at: f.at,
-      source: f.source
+      at: f.at
     }))
   return { lines, nodes: [] }
 }
 
-/** 国内本币流转：买家城市（含 HIS 院内扫码）→ 北京央行清算总中心 */
+/** 国内本币流转：收单城市（含 HIS 院内扫码）→ 北京央行清算总中心 */
 export function buildDomesticLinks(resp) {
   const lines = toLines(resp.flows, resp.links,
     city => (DOMESTIC_CITY_COORD[city] ? { name: city, coord: DOMESTIC_CITY_COORD[city] } : null),
@@ -68,8 +67,7 @@ export function buildDomesticLinks(resp) {
       coords: [from.coord, DOMESTIC_CLEARING.coord],
       amountMinor: f.amountMinor,
       currency: f.currency || 'CNY',
-      at: f.at,
-      source: f.source
+      at: f.at
     }))
   return { lines, nodes: [] }
 }

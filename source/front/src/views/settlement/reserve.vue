@@ -245,10 +245,10 @@ onMounted(async () => {
           </el-form-item>
         </el-form>
         <div class="query-actions">
-          <el-button @click="openPolicy">留存策略</el-button>
-          <el-button @click="openBatch">批次计提</el-button>
-          <el-button type="success" plain @click="releaseDue">到期释放</el-button>
-          <el-button type="primary" @click="openAccrue">手工暂扣</el-button>
+          <el-button v-perm="'settlement:run'" @click="openPolicy">留存策略</el-button>
+          <el-button v-perm="'settlement:run'" @click="openBatch">批次计提</el-button>
+          <el-button v-perm="'settlement:approve'" type="success" plain @click="releaseDue">到期释放</el-button>
+          <el-button v-perm="'settlement:run'" type="primary" @click="openAccrue">手工暂扣</el-button>
         </div>
       </div>
     </el-card>
@@ -289,7 +289,7 @@ onMounted(async () => {
             </el-table-column>
             <el-table-column fixed="right" label="操作" width="90">
               <template #default="{ row }">
-                <el-button v-if="row.status === 'HOLDING'" link type="primary" size="small" @click="releaseRow(row)">释放</el-button>
+                <el-button v-if="row.status === 'HOLDING'" v-perm="'settlement:approve'" link type="primary" size="small" @click="releaseRow(row)">释放</el-button>
                 <span v-else class="muted">-</span>
               </template>
             </el-table-column>

@@ -94,7 +94,7 @@ const feeForm = reactive({
   feeRateBps: 0, fixedFeeAmount: 0
 })
 
-const drawer = reactive({ open: false, loading: false, merchant: null, payments: [], refunds: [], disputes: [] })
+const drawer = reactive({ open: false, loading: false, merchant: null, payments: [], refunds: [], disputes: [], account: null })
 const drawerRatePage = reactive({ list: [], total: 0, pageNum: 1, pageSize: 10, loading: false })
 const payDialog = reactive({ open: false, intentNo: '' })
 
@@ -218,24 +218,42 @@ async function openDetail(row, initialTab = 'payments', page = 1) {
   drawer.payments = []
   drawer.refunds = []
   drawer.disputes = []
+  drawer.account = null
   drawerRatePage.list = []
   drawerRatePage.total = 0
   drawerRatePage.pageNum = page
   try {
-    const [m, payments, refunds, disputes] = await Promise.all([
+    const [m, payments, refunds, disputes, account] = await Promise.all([
       merchantApi.detail(row.merchantNo),
       api.payments({ merchantNo: row.merchantNo, limit: 50 }),
       refundApi.list({ merchantNo: row.merchantNo, limit: 50 }),
-      api.disputes()
+      api.disputes(),
+      merchantApi.accountSummary(row.merchantNo).catch(() => null)
     ])
     drawer.merchant = m
     drawer.payments = payments || []
     drawer.refunds = refunds || []
     drawer.disputes = (disputes || []).filter(d => d.merchantNo === row.merchantNo)
+    drawer.account = account
     await loadDrawerRates(page)
   } finally {
     drawer.loading = false
   }
+}
+
+/** 审核商户提交的结算卡：通过后同币种旧卡自动停用 */
+async function reviewCard(row, approve) {
+  let note = approve ? '审核通过' : ''
+  if (!approve) {
+    const input = await ElMessageBox.prompt('填写驳回原因，商户登录后能看到', '驳回结算卡', {
+      inputPlaceholder: '如：户名与营业执照不一致'
+    }).catch(() => null)
+    if (!input) return
+    note = input.value
+  }
+  await merchantApi.reviewSettleCard(drawer.merchant.merchantNo, row.id, approve, note)
+  ElMessage.success(approve ? '已通过，旧卡同时停用' : '已驳回')
+  drawer.account = await merchantApi.accountSummary(drawer.merchant.merchantNo)
 }
 
 async function loadDrawerRates(page = drawerRatePage.pageNum) {
@@ -329,6 +347,7 @@ onMounted(async () => {
     <div class="page-head">
       <div>
         <h2>商户管理</h2>
+        <p class="sub">已开户商户的档案、费率与状态；新商户资料先走「进件管理」提交申请，审核通过才在这里开户。</p>
       </div>
       <div class="toolbar">
         <el-badge :value="pendingCount" :hidden="!pendingCount" :max="99">
@@ -519,6 +538,55 @@ onMounted(async () => {
                 </template>
               </el-table-column>
             </el-table>
+          </el-tab-pane>
+          <el-tab-pane label="账户与结算卡" name="account">
+            <template v-if="drawer.account">
+              <div class="acct-strip">
+                <div class="acct-item">
+                  <span>待结算</span>
+                  <b>{{ money(drawer.account.pendingSettleMinor, drawer.account.currency) }}</b>
+                </div>
+                <div class="acct-item">
+                  <span>累计已打款</span>
+                  <b>{{ money(drawer.account.paidOutMinor, drawer.account.currency) }}</b>
+                </div>
+                <div class="acct-item">
+                  <span>子账号</span>
+                  <b>{{ drawer.account.userCount }}</b>
+                </div>
+                <div class="acct-item">
+                  <span>应用号</span>
+                  <b class="mono small">{{ drawer.account.appId || '-' }}</b>
+                </div>
+              </div>
+              <el-table :data="drawer.account.settleCards" size="small" stripe max-height="300">
+                <el-table-column prop="bankName" label="开户银行" min-width="180" />
+                <el-table-column prop="accountName" label="户名" min-width="150" />
+                <el-table-column prop="accountNoMasked" label="卡号" width="170" class-name="font-mono" />
+                <el-table-column prop="currency" label="币种" width="80" />
+                <el-table-column label="状态" width="90">
+                  <template #default="{ row }">
+                    <el-tag size="small" :type="row.status === 'ACTIVE' ? 'success' : row.status === 'PENDING' ? 'warning' : 'info'">
+                      {{ row.status === 'ACTIVE' ? '已生效' : row.status === 'PENDING' ? '待审核' : row.status === 'REJECTED' ? '已驳回' : '已停用' }}
+                    </el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column label="提交" width="150">
+                  <template #default="{ row }"><span class="muted">{{ time(row.createdAt) }}</span></template>
+                </el-table-column>
+                <el-table-column label="说明" min-width="140" prop="reviewNote" show-overflow-tooltip />
+                <el-table-column v-if="canEditMerchant" label="操作" width="130" fixed="right">
+                  <template #default="{ row }">
+                    <template v-if="row.status === 'PENDING'">
+                      <el-button link type="primary" size="small" @click="reviewCard(row, true)">通过</el-button>
+                      <el-button link type="danger" size="small" @click="reviewCard(row, false)">驳回</el-button>
+                    </template>
+                    <span v-else class="muted">—</span>
+                  </template>
+                </el-table-column>
+              </el-table>
+            </template>
+            <div v-else class="muted" style="padding: 18px">账户数据加载失败，可能是该商户没有结算账户。</div>
           </el-tab-pane>
           <el-tab-pane :label="`费率变更 ${drawerRatePage.total}`" name="rates">
             <el-table v-loading="drawerRatePage.loading" :data="drawerRatePage.list" size="small" stripe max-height="300">
@@ -759,4 +827,36 @@ onMounted(async () => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.acct-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.acct-item {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.acct-item span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.acct-item b {
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+
+.acct-item b.small {
+  font-size: 12.5px;
+  font-weight: 500;
+  word-break: break-all;
+}
+
 </style>

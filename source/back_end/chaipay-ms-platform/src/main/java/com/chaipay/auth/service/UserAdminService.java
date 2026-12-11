@@ -128,7 +128,7 @@ public class UserAdminService {
         }
         if ("DISABLED".equals(status) && roleCodes(id).contains("10001")
                 && userRoles.countByRoleCode("10001") <= 1) {
-            throw new BizException("至少保留一个可用的超级管理员");
+            throw new BizException("至少保留一个可用的平台管理员账号");
         }
         user.setStatus(Enums.UserStatus.valueOf(status.toUpperCase()));
         user.setUpdatedAt(LocalDateTime.now());

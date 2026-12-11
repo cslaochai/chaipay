@@ -106,7 +106,7 @@ onMounted(async () => {
             />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" :loading="generating" @click="generate">生成报表</el-button>
+            <el-button v-perm="'report:export'" type="primary" :loading="generating" @click="generate">生成报表</el-button>
           </el-form-item>
         </el-form>
         <div class="query-actions">
@@ -158,7 +158,7 @@ onMounted(async () => {
         </el-table-column>
         <el-table-column fixed="right" label="操作" width="90">
           <template #default="{ row }">
-            <el-button v-if="row.status === 'READY'" link type="primary" size="small" @click="download(row)">下载</el-button>
+            <el-button v-if="row.status === 'READY'" v-perm="'report:export'" link type="primary" size="small" @click="download(row)">下载</el-button>
             <span v-else class="muted">-</span>
           </template>
         </el-table-column>

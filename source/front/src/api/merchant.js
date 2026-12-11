@@ -20,5 +20,12 @@ export default {
   approveRateChange: (changeNo, body) =>
     request.post(`/merchants/rate-changes/${changeNo}/approve`, body || {}),
   rejectRateChange: (changeNo, body) =>
-    request.post(`/merchants/rate-changes/${changeNo}/reject`, body || {})
+    request.post(`/merchants/rate-changes/${changeNo}/reject`, body || {}),
+
+  /** 商户账户汇总：资金、结算卡、子账号 */
+  accountSummary: (merchantNo) => request.get(`/platform/merchant-accounts/${merchantNo}`),
+  /** 审核商户提交的结算卡 */
+  reviewSettleCard: (merchantNo, cardId, approve, note) =>
+    request.post(`/platform/merchant-accounts/${merchantNo}/settle-cards/${cardId}/review`,
+      null, { params: { approve, note } })
 }

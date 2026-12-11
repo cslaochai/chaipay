@@ -6,7 +6,8 @@ import { usePager } from '@/lib/usePager'
 import { auditActionText, auditActionType, auditModuleText, time } from '@/lib/format'
 
 const MODULES = ['MERCHANT', 'SETTLEMENT', 'PAYMENT', 'REFUND', 'RISK', 'REPORT',
-  'DISPUTE', 'ACCOUNT', 'CHANNEL', 'FX', 'RECON', 'NOTIFY', 'SYSTEM']
+  'DISPUTE', 'ACCOUNT', 'CHANNEL', 'FX', 'RECON', 'NOTIFY', 'SYSTEM',
+  'CHAIPAY', 'LEDGER', 'ANOMALY', 'TICKET']
 
 const loading = ref(false)
 const logs = ref([])
@@ -157,7 +158,8 @@ onMounted(load)
 
     <p class="hint">
       审计由后端拦截器统一采集：只记 POST / PUT / PATCH / DELETE，GET 查询不入库；模块与动作从接口路径推导，
-      请求参数里的密码、密钥类字段自动打码。登录日志在「系统管理 · 登录日志」，一个记进门、一个记做事。
+      请求参数里的密码、密钥类字段自动打码。运营动作带 X-Ops-Reason 时，人工原因会一并记进请求摘要。
+      登录日志在「系统管理 · 登录日志」，一个记进门、一个记做事。
     </p>
 
     <el-dialog v-model="detailOpen" title="审计详情" width="680px">

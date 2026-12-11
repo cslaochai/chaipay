@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
 import java.util.List;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
  * 风控规则接口：规则维护、启停与上线前试算。
@@ -51,6 +52,7 @@ public class RiskRuleController {
      * @return 生效的规则版本
      */
     @PostMapping
+    @PreAuthorize("hasAuthority('risk:rule')")
     public ApiResult<RiskRule> save(@RequestParam(required = false) String ruleNo,
                                     @RequestParam @NotBlank(message = "规则名称不能为空") String ruleName,
                                     @RequestParam(required = false) String ruleGroup,
@@ -67,6 +69,7 @@ public class RiskRuleController {
      * @return 更新后的规则
      */
     @PostMapping("/{ruleNo}/toggle")
+    @PreAuthorize("hasAuthority('risk:rule')")
     public ApiResult<RiskRule> toggle(@PathVariable String ruleNo) {
         return ApiResult.ok(service.toggle(ruleNo));
     }

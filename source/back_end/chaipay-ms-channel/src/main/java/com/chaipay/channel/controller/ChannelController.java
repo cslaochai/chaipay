@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
  * 通道管理接口：后台渠道页的列表、启停、熔断开关。
@@ -46,6 +47,7 @@ public class ChannelController {
      * @return 更新后的通道
      */
     @PatchMapping("/{code}/status")
+    @PreAuthorize("hasAuthority('channel:edit')")
     public ApiResult<Channel> status(@PathVariable String code, @Valid @RequestBody ChannelStatusDTO request) {
         return ApiResult.ok(service.changeStatus(code, request.status()));
     }
@@ -58,6 +60,7 @@ public class ChannelController {
      * @return 更新后的通道
      */
     @PatchMapping("/{code}/circuit")
+    @PreAuthorize("hasAuthority('channel:edit')")
     public ApiResult<Channel> circuit(@PathVariable String code, @Valid @RequestBody ChannelCircuitDTO request) {
         return ApiResult.ok(service.toggleCircuit(code, request.open()));
     }

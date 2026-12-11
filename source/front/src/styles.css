@@ -132,6 +132,14 @@ body {
   background: var(--his-primary);
 }
 
+/* 标题下的一句说明：小字、低对比，只解释这一页干什么，不抢标题 */
+.page-head .sub {
+  margin: 5px 0 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--his-muted);
+}
+
 /* 面板 = HIS 卡片：白底、浅蓝描边、圆角 10、柔和阴影 */
 .panel {
   background: #fff;

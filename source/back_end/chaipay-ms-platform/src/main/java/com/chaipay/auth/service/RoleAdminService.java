@@ -25,7 +25,7 @@ import java.util.stream.Collectors;
 @Service
 public class RoleAdminService {
 
-    /** 超级管理员角色编码（与 HIS 一致：角色编码用数字编号，不用英文常量） */
+    /** 平台管理员角色编码（与 HIS 一致：角色编码用数字编号，不用英文常量） */
     private static final String SUPER_ADMIN = "10001";
 
     private final SysRoleRepository roles;
@@ -89,7 +89,7 @@ public class RoleAdminService {
     public RoleVO update(String roleCode, RoleUpsertDTO request) {
         SysRole role = roles.findByRoleCode(roleCode).orElseThrow(() -> new BizException("角色不存在"));
         if (SUPER_ADMIN.equals(roleCode) && "DISABLED".equals(request.status())) {
-            throw new BizException("超级管理员角色不能停用");
+            throw new BizException("平台管理员角色不能停用");
         }
         role.setRoleName(request.roleName());
         role.setRemark(request.remark());
@@ -106,7 +106,7 @@ public class RoleAdminService {
     @Transactional
     public void savePermissions(String roleCode, List<String> permCodes) {
         if (SUPER_ADMIN.equals(roleCode)) {
-            throw new BizException("超级管理员默认拥有全部权限，不允许修改");
+            throw new BizException("平台管理员为内置只读角色，权限由铺底清单固定，不能在这里改");
         }
         SysRole role = roles.findByRoleCode(roleCode).orElseThrow(() -> new BizException("角色不存在"));
         if (role.getStatus() != Enums.RoleStatus.ENABLED) {

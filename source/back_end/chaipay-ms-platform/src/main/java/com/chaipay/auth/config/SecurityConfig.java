@@ -1,6 +1,7 @@
 package com.chaipay.auth.config;
 
 import com.chaipay.auth.security.JwtAuthenticationFilter;
+import com.chaipay.auth.security.LoginUser;
 import com.chaipay.common.base.ApiResult;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
@@ -10,6 +11,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -31,7 +33,12 @@ import java.io.IOException;
  *   <li>开放平台 /openapi/**：调用方是商户服务器，身份由 RSA2 验签证明，不走运营台令牌。</li>
  *   <li>支付结果回调 /api/chaipay/notify：渠道服务器推送，端点内验签。</li>
  * </ul>
- * 其余一律要求已登录。401 与 403 都按 ApiResult 结构写回，前端按 code 分流。
+ *
+ * <p>这里只管三件事：放行、拒绝下单、以及「必须是运营台主体」。具体某个动作要哪个权限点，
+ * 写在 Controller 方法的 {@code @PreAuthorize} 上——新增接口不用回来改这个文件，
+ * 也不会因为漏改配置而把写接口放成登录即可。
+ *
+ * <p>401 与 403 都按 ApiResult 结构写回，前端按 code 分流。
  */
 @Configuration
 @EnableWebSecurity
@@ -71,38 +78,31 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(WHITE_LIST).permitAll()
-                        // 交易发起只走 /openapi，运营台下单入口已下线；这条必须排在 /** 之前才生效
+                        // 登录态自身信息：任何已登录主体都要能取到自己的档案与菜单。
+                        // 商户/代理账号没有运营台菜单，进来看到的是空台提示，而不是被 403 挡回登录页。
+                        .requestMatchers("/api/auth/info", "/api/auth/menus", "/api/auth/logout",
+                                "/api/auth/change-password").authenticated()
+
+                        // 交易发起只走 /openapi，运营台下单入口已下线
                         .requestMatchers(HttpMethod.POST, "/api/payments").denyAll()
-                        // 业务写操作按权限点收口，读接口只要登录即可（行级数据权限在服务层）
-                        .requestMatchers(HttpMethod.POST, "/api/payments/*/refund").hasAuthority("refund:create")
-                        .requestMatchers(HttpMethod.POST, "/api/payments/**").hasAuthority("payment:operate")
-                        .requestMatchers(HttpMethod.PATCH, "/api/merchants/**").hasAuthority("merchant:edit")
-                        .requestMatchers(HttpMethod.POST, "/api/merchants").hasAuthority("merchant:create")
-                        .requestMatchers(HttpMethod.POST, "/api/merchants/rate-changes/*/approve",
-                                "/api/merchants/rate-changes/*/reject").hasAuthority("merchant:rate:approve")
-                        .requestMatchers(HttpMethod.POST, "/api/merchants/*/rate-changes").hasAuthority("merchant:edit")
-                        .requestMatchers(HttpMethod.PATCH, "/api/channels/**").hasAuthority("channel:edit")
-                        .requestMatchers(HttpMethod.POST, "/api/settlements/run").hasAuthority("settlement:run")
-                        .requestMatchers(HttpMethod.POST, "/api/settlements/payout").hasAuthority("settlement:payout")
-                        .requestMatchers(HttpMethod.POST, "/api/settlements/payout-orders/**").hasAuthority("settlement:payout")
-                        .requestMatchers(HttpMethod.POST, "/api/settlements/schedules/**").hasAuthority("settlement:run")
-                        // 保证金释放会动商户可打款余额，按资金岗权限收口
-                        .requestMatchers(HttpMethod.POST, "/api/settlements/reserves/**").hasAuthority("settlement:payout")
-                        .requestMatchers(HttpMethod.POST, "/api/risk/rules/**").hasAuthority("risk:rule")
-                        .requestMatchers(HttpMethod.POST, "/api/reports/generate").hasAuthority("report:export")
-                        .requestMatchers(HttpMethod.POST, "/api/recon/run").hasAuthority("recon:run")
-                        .requestMatchers(HttpMethod.POST, "/api/recon/*/resolve").hasAuthority("recon:resolve")
-                        .requestMatchers(HttpMethod.POST, "/api/disputes/**").hasAuthority("dispute:operate")
-                        .requestMatchers(HttpMethod.POST, "/api/fx/quotes").hasAuthority("fx:quote")
-                        .requestMatchers(HttpMethod.POST, "/api/chaipay/accounts/**").hasAuthority("account:operate")
-                        .requestMatchers(HttpMethod.POST, "/api/chaipay/account-tools/**").hasAuthority("account:operate")
-                        .requestMatchers(HttpMethod.POST, "/api/chaipay/recharges/**").hasAuthority("account:operate")
-                        .requestMatchers(HttpMethod.POST, "/api/chaipay/withdraws/**").hasAuthority("account:operate")
-                        .requestMatchers(HttpMethod.POST, "/api/chaipay/precreate").hasAuthority("chaipay:operate")
-                        .requestMatchers(HttpMethod.POST, "/api/chaipay/*/close").hasAuthority("chaipay:operate")
-                        .requestMatchers(HttpMethod.POST, "/api/chaipay/*/refund").hasAuthority("chaipay:operate")
-                        .requestMatchers(HttpMethod.POST, "/api/notify/**").hasAuthority("notify:retry")
-                        .anyRequest().authenticated())
+
+                        // 商户自助控制台：只对商户主体开放。
+                        // 商户号不认请求参数，一律从令牌里的 subjectNo 取，避免改一个 merchantNo 就跨商户查账。
+                        .requestMatchers("/api/mch/**").access((authentication, context) -> new AuthorizationDecision(
+                                authentication.get().getPrincipal() instanceof LoginUser loginUser
+                                        && "MERCHANT".equals(loginUser.getSubjectType())
+                                        && loginUser.getSubjectNo() != null
+                                        && !loginUser.getSubjectNo().isBlank()))
+
+                        // 其余写动作的权限点写在 Controller 方法的 @PreAuthorize 上，共 54 处，
+                        // 覆盖支付、商户、结算、保证金、对账、风控、拒付、通道、汇率、报表、
+                        // 通知、账户、财付宝。这样新增接口只写注解，不用回来改这张表。
+
+                        // 运营台只服务平台主体：商户与代理账号能登录、能取自己的信息，
+                        // 但拿不到任何运营台业务接口，避免它们读到别家的交易与资金数据。
+                        .anyRequest().access((authentication, context) -> new AuthorizationDecision(
+                                authentication.get().getPrincipal() instanceof LoginUser loginUser
+                                        && "PLATFORM".equals(loginUser.getSubjectType()))))
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((request, response, e) ->
                                 writeJson(response, HttpStatus.UNAUTHORIZED, "未登录或登录已过期"))

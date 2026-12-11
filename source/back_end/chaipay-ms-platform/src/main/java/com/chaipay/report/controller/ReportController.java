@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
  * 报表中心接口：模板列表、生成、下载中心与文件下载。
@@ -64,6 +65,7 @@ public class ReportController {
      * @return 报表实例
      */
     @PostMapping("/generate")
+    @PreAuthorize("hasAuthority('report:export')")
     public ApiResult<ReportInstance> generate(
             @RequestParam @NotBlank(message = "请选择报表模板") String templateNo,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,

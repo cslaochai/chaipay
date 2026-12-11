@@ -146,8 +146,8 @@ onMounted(() => {
             <el-button link type="primary" size="small" @click="showDetail(row)">详情</el-button>
             <el-button v-if="row.status === 'CHARGEBACK_OPENED'" v-perm="'dispute:operate'" link type="primary" size="small" @click="evidence(row)">举证</el-button>
             <template v-if="row.status === 'EVIDENCE_SUBMITTED'">
-              <el-button v-perm="'dispute:operate'" link type="success" size="small" @click="judge(row, true)">裁决胜</el-button>
-              <el-button v-perm="'dispute:operate'" link type="danger" size="small" @click="judge(row, false)">裁决败</el-button>
+              <el-button v-perm="'dispute:arbitrate'" link type="success" size="small" @click="judge(row, true)">裁决胜</el-button>
+              <el-button v-perm="'dispute:arbitrate'" link type="danger" size="small" @click="judge(row, false)">裁决败</el-button>
             </template>
           </template>
         </el-table-column>

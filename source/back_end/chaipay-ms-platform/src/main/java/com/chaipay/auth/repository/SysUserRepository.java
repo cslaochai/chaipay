@@ -16,4 +16,9 @@ public interface SysUserRepository extends JpaRepository<SysUser, Long> {
     boolean existsByUsername(String username);
 
     List<SysUser> findAllByOrderByCreatedAtDesc();
+
+    /** 按归属主体查账号：商户端子账号列表用。 */
+    List<SysUser> findBySubjectTypeAndSubjectNoOrderByCreatedAtAsc(
+            com.chaipay.common.enums.Enums.SubjectType subjectType, String subjectNo);
 }
+

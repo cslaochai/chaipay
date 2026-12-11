@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
  * 结算保证金接口：暂扣、释放、到期批量释放与按批次计提。
@@ -75,6 +76,7 @@ public class ReserveController {
      * @return 暂扣行
      */
     @PostMapping("/accrue")
+    @PreAuthorize("hasAuthority('settlement:run')")
     public ApiResult<ReserveService.HoldRow> accrue(
             @RequestParam @NotBlank(message = "商户号不能为空") String merchantNo,
             @RequestParam @NotBlank(message = "结算币种不能为空")
@@ -92,6 +94,7 @@ public class ReserveController {
      * @return 新增的暂扣行
      */
     @PostMapping("/accrue/batch/{batchNo}")
+    @PreAuthorize("hasAuthority('settlement:run')")
     public ApiResult<List<ReserveService.HoldRow>> accrueForBatch(@PathVariable String batchNo) {
         return ApiResult.ok(service.accrueForBatch(batchNo));
     }
@@ -103,6 +106,7 @@ public class ReserveController {
      * @return 释放后的暂扣行
      */
     @PostMapping("/{holdNo}/release")
+    @PreAuthorize("hasAuthority('settlement:approve')")
     public ApiResult<ReserveService.HoldRow> release(@PathVariable String holdNo) {
         return ApiResult.ok(service.release(holdNo));
     }
@@ -113,6 +117,7 @@ public class ReserveController {
      * @return 本次释放的暂扣行
      */
     @PostMapping("/release-due")
+    @PreAuthorize("hasAuthority('settlement:approve')")
     public ApiResult<List<ReserveService.HoldRow>> releaseDue() {
         return ApiResult.ok(service.releaseDue());
     }

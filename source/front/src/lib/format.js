@@ -404,11 +404,16 @@ export function auditModuleText(v) {
 /** 审计动作 */
 export const AUDIT_ACTION = {
   CREATE: '新增', UPDATE: '修改', DELETE: '删除', RUN: '跑批', ACCRUE: '计提',
-  RELEASE: '释放', TOGGLE: '启停', APPROVE: '通过', REJECT: '驳回',
+  RELEASE: '释放', RELEASE_DUE: '到期释放', TOGGLE: '启停', APPROVE: '通过', REJECT: '驳回',
   SUBMIT: '提交', CLOSE: '关闭', RETRY: '重试', COMPLETE: '完成',
-  CANCEL: '撤销', CONFIRM: '确认', HANDLE: '处理', FREEZE: '冻结',
-  UNFREEZE: '解冻', PAYOUT: '打款', GENERATE: '生成', ROTATE: '轮换',
-  RESOLVE: '差错处理', TEST: '试算', SYNC: '同步'
+  CANCEL: '撤销', CONFIRM: '确认', CONFIRM_3DS: '3DS 确认', HANDLE: '处理',
+  FREEZE: '冻结', UNFREEZE: '解冻', PAYOUT: '打款', GENERATE: '生成', ROTATE: '轮换',
+  RESOLVE: '差错处理', RESOLVE_UNKNOWN: '未知态查证', TEST: '试算', SYNC: '同步',
+  CAPTURE: '请款', REFUND: '退款', PAY: '支付', DEBIT: '扣款',
+  FAIL: '置失败', RETURN: '退票', SETTLE: '结算', PROCESSING: '受理出款',
+  ACCEPT: '受理争议', EVIDENCE: '举证', RESERVE: '留存', CIRCUIT: '熔断',
+  PRECREATE: '代客下单', RESET_PASSWORD: '重置密码', CHANGE_PASSWORD: '修改密码',
+  RATE_CHANGE: '费率变更', STATUS: '状态变更', QUOTE: '报价', SCHEDULE: '排期', GRANT: '授权'
 }
 
 export function auditActionText(v) {
@@ -416,9 +421,84 @@ export function auditActionText(v) {
 }
 
 export function auditActionType(v) {
-  if (v === 'RUN' || v === 'PAYOUT' || v === 'RELEASE' || v === 'APPROVE') return 'success'
-  if (v === 'DELETE' || v === 'REJECT' || v === 'FREEZE') return 'danger'
-  if (v === 'UPDATE' || v === 'TOGGLE') return 'warning'
+  if (v === 'RUN' || v === 'PAYOUT' || v === 'RELEASE' || v === 'RELEASE_DUE'
+    || v === 'APPROVE' || v === 'CAPTURE' || v === 'SETTLE' || v === 'RESERVE') return 'success'
+  if (v === 'DELETE' || v === 'REJECT' || v === 'FREEZE' || v === 'FAIL'
+    || v === 'DEBIT' || v === 'RESET_PASSWORD' || v === 'CIRCUIT') return 'danger'
+  if (v === 'UPDATE' || v === 'TOGGLE' || v === 'RETURN' || v === 'REFUND' || v === 'STATUS') return 'warning'
+  return 'info'
+}
+
+/** 进件申请类型 */
+export const APPLY_TYPE = { NEW: '新进件', UPGRADE: '升级', CHANGE: '变更', RE_KYC: '复审' }
+
+export function applyTypeText(v) {
+  return APPLY_TYPE[v] || v || '-'
+}
+
+/** 进件主体类型 */
+export const SUBJECT_TYPE = { ENTERPRISE: '企业', INDIVIDUAL: '个体工商户', PERSON: '个人' }
+
+export function subjectTypeText(v) {
+  return SUBJECT_TYPE[v] || v || '-'
+}
+
+/** 进件状态 */
+export const APPLY_STATUS = {
+  DRAFT: '草稿', SUBMITTED: '待审核', REVIEWING: '审核中', SUPPLEMENT: '待补件',
+  CHANNEL_PENDING: '通道审核中', APPROVED: '已通过', REJECTED: '已驳回'
+}
+
+export function applyStatusText(v) {
+  return APPLY_STATUS[v] || v || '-'
+}
+
+export function applyStatusType(v) {
+  if (v === 'APPROVED') return 'success'
+  if (v === 'REJECTED') return 'danger'
+  if (v === 'SUPPLEMENT') return 'warning'
+  if (v === 'DRAFT') return 'info'
+  return 'primary'
+}
+
+/** 审核结论 */
+export const AUDIT_RESULT = { PASS: '通过', REJECT: '驳回', RETURN: '退回补件' }
+
+export function auditResultText(v) {
+  return AUDIT_RESULT[v] || v || '-'
+}
+
+/** 工单状态 */
+export const TICKET_STATUS = { OPEN: '待受理', PROCESSING: '处理中', RESOLVED: '已解决', CLOSED: '已归档' }
+
+export function ticketStatusText(v) {
+  return TICKET_STATUS[v] || v || '-'
+}
+
+export function ticketStatusType(v) {
+  if (v === 'RESOLVED') return 'success'
+  if (v === 'CLOSED') return 'info'
+  if (v === 'PROCESSING') return 'warning'
+  return 'danger'
+}
+
+/** 工单分类 */
+export const TICKET_CATEGORY = { SETTLE: '结算', TRADE: '交易', TECH: '技术', COMPLIANCE: '合规' }
+
+export function ticketCategoryText(v) {
+  return TICKET_CATEGORY[v] || v || '-'
+}
+
+/** 工单优先级 */
+export const TICKET_PRIORITY = { P1: '紧急', P2: '较高', P3: '一般' }
+
+export function ticketPriorityText(v) {
+  return TICKET_PRIORITY[v] || v || '-'
+}
+
+export function ticketPriorityType(v) {
+  if (v === 'P1') return 'danger'
+  if (v === 'P2') return 'warning'
   return 'info'
 }
 

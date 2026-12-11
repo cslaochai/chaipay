@@ -19,4 +19,7 @@ public interface DisputeRepository extends JpaRepository<Dispute, Long> {
 
     /** 后台列表：新案件排前面。 */
     List<Dispute> findAllByOrderByIdDesc();
+
+    /** 商户端列表：只看自己的案件。 */
+    List<Dispute> findByMerchantNoOrderByIdDesc(String merchantNo);
 }

@@ -30,4 +30,8 @@ public interface PaymentAttemptRepository extends JpaRepository<PaymentAttempt, 
     List<PaymentAttempt> findByCreatedAtBetweenOrderByIdAsc(java.time.LocalDateTime from, java.time.LocalDateTime to);
 
     long countByStatusAndSettledFalse(com.chaipay.common.enums.Enums.AttemptStatus status);
+
+    /** 某状态在时间窗口内的数量：首页「今日待处理」只看当天，不累计历史。 */
+    long countByStatusAndCreatedAtAfter(com.chaipay.common.enums.Enums.AttemptStatus status,
+                                        java.time.LocalDateTime since);
 }

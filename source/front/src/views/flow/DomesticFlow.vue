@@ -1,20 +1,19 @@
 <script setup>
-import { computed } from 'vue'
 import mapflowApi from '@/api/mapflow'
 import { buildDomesticLinks } from '@/lib/flowMap'
 import { DOMESTIC_CLEARING } from '@/lib/geo'
-import { amount, currencyText, time } from '@/lib/format'
+import { amount, time } from '@/lib/format'
 import FlowMapPanel from './FlowMapPanel.vue'
 
 const latest = (s) => (s?.flows || [])[0]
-const hospitalCount = (s) => (s?.flows || []).filter(f => f.source === 'HIS').length
-const merchantCount = (s) => (s?.flows || []).filter(f => f.source === 'MERCHANT').length
+/** 出发城市数：后端按城市聚合回来的链路条数，等于国内图上有几个省市的钱在往北京走 */
+const cityCount = (s) => (s?.links || []).length
 </script>
 
 <template>
   <FlowMapPanel
     title="国内支付流转"
-    subtitle="国内本币收单 / 院内扫码 → 北京·央行清算总中心"
+    subtitle="商户收单（含 HIS 院内扫码）→ 北京·央行清算总中心"
     map-name="china"
     :zoom="1.62"
     :center="[104.2, 35.2]"
@@ -24,7 +23,7 @@ const merchantCount = (s) => (s?.flows || []).filter(f => f.source === 'MERCHANT
     :loader="mapflowApi.domestic"
     :builder="buildDomesticLinks"
   >
-    <template #summary="{ summary }">
+    <template #summary="{ summary, flowCount }">
       <div class="kpis">
         <div class="kpi">
           <div class="kpi-label">今日国内笔数</div>
@@ -35,17 +34,16 @@ const merchantCount = (s) => (s?.flows || []).filter(f => f.source === 'MERCHANT
           <div class="kpi-text">{{ amount(summary?.totalAmountMinor, 'CNY') }}<span class="kpi-unit">元</span></div>
         </div>
         <div class="kpi">
-          <div class="kpi-label">来源构成（最近 120 笔）</div>
-          <div class="kpi-text">
-            院内扫码 {{ hospitalCount(summary) }} <span class="sep">/</span> 商户收单 {{ merchantCount(summary) }}
-          </div>
+          <div class="kpi-label">在飞链路</div>
+          <div class="kpi-value">{{ flowCount || 0 }}<span class="kpi-unit">条</span></div>
+          <div class="kpi-foot">{{ cityCount(summary) }} 个出发城市 → 北京</div>
         </div>
         <div class="kpi">
           <div class="kpi-label">最新一笔</div>
           <div class="kpi-text">
             <template v-if="latest(summary)">
               {{ amount(latest(summary).amountMinor, 'CNY') }}<span class="kpi-unit">元</span>
-              <span class="kpi-sub">{{ time(latest(summary).at).slice(11) }}</span>
+              <span class="kpi-sub">{{ latest(summary).from }} {{ time(latest(summary).at).slice(11) }}</span>
             </template>
             <template v-else>-</template>
           </div>
@@ -106,8 +104,9 @@ const merchantCount = (s) => (s?.flows || []).filter(f => f.source === 'MERCHANT
   margin-left: 6px;
 }
 
-.sep {
-  color: #c3d6e8;
-  margin: 0 4px;
+.kpi-foot {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
 }
 </style>

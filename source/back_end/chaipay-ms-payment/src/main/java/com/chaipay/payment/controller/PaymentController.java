@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
  * 支付主流程的运营侧接口：查询、请款、撤销、退款、3DS 确认、异常查证与重试。
@@ -80,6 +81,7 @@ public class PaymentController {
      * @return 最新详情
      */
     @PostMapping("/{intentNo}/capture")
+    @PreAuthorize("hasAuthority('payment:operate')")
     public ApiResult<PaymentDetailVO> capture(@PathVariable String intentNo) {
         return ApiResult.ok(paymentService.capture(intentNo));
     }
@@ -91,6 +93,7 @@ public class PaymentController {
      * @return 最新详情
      */
     @PostMapping("/{intentNo}/cancel")
+    @PreAuthorize("hasAuthority('payment:operate')")
     public ApiResult<PaymentDetailVO> cancel(@PathVariable String intentNo) {
         return ApiResult.ok(paymentService.cancel(intentNo));
     }
@@ -103,6 +106,7 @@ public class PaymentController {
      * @return 最新详情
      */
     @PostMapping("/{intentNo}/refund")
+    @PreAuthorize("hasAuthority('refund:create')")
     public ApiResult<PaymentDetailVO> refund(@PathVariable String intentNo,
                                              @Valid @RequestBody PaymentRefundDTO request) {
         return ApiResult.ok(paymentService.refund(intentNo, request.amountMinor(), request.reason()));
@@ -116,6 +120,7 @@ public class PaymentController {
      * @return 最新详情
      */
     @PostMapping("/{intentNo}/confirm-3ds")
+    @PreAuthorize("hasAuthority('payment:operate')")
     public ApiResult<PaymentDetailVO> confirm3ds(@PathVariable String intentNo,
                                                  @Valid @RequestBody PaymentConfirmDTO request) {
         return ApiResult.ok(paymentService.confirm3ds(intentNo, request.approve()));
@@ -128,6 +133,7 @@ public class PaymentController {
      * @return 最新详情
      */
     @PostMapping("/{intentNo}/resolve-unknown")
+    @PreAuthorize("hasAuthority('payment:operate')")
     public ApiResult<PaymentDetailVO> resolveUnknown(@PathVariable String intentNo) {
         return ApiResult.ok(paymentService.resolveUnknown(intentNo));
     }
@@ -140,6 +146,7 @@ public class PaymentController {
      * @return 最新详情
      */
     @PostMapping("/{intentNo}/retry")
+    @PreAuthorize("hasAuthority('payment:retry')")
     public ApiResult<PaymentDetailVO> retry(@PathVariable String intentNo,
                                             @Valid @RequestBody(required = false) PaymentRetryDTO request) {
         return ApiResult.ok(paymentService.retry(intentNo, request == null ? null : request.strategy()));

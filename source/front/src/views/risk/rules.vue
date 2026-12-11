@@ -4,7 +4,11 @@ import { ElMessage } from 'element-plus'
 import riskRuleApi from '@/api/riskRule'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
+import { hasPerm } from '@/lib/auth'
 import { riskActionText, riskActionType, riskRuleGroupText, time } from '@/lib/format'
+
+/** 规则维护是写动作：没有 risk:rule 的岗位（含平台管理员）只能看，新建/编辑/启停都收起 */
+const canEditRule = computed(() => hasPerm('risk:rule'))
 
 const GROUPS = [
   { value: 'FRAUD', label: '欺诈' },
@@ -166,7 +170,7 @@ onMounted(load)
         </el-form>
         <div class="query-actions">
           <el-button :loading="loading" @click="load">刷新</el-button>
-          <el-button type="primary" @click="openCreate">新建规则</el-button>
+          <el-button v-perm="'risk:rule'" type="primary" @click="openCreate">新建规则</el-button>
         </div>
       </div>
     </el-card>
@@ -198,7 +202,7 @@ onMounted(load)
         <el-table-column align="right" prop="version" label="版本" width="80" />
         <el-table-column label="启用" width="80">
           <template #default="{ row }">
-            <el-switch :model-value="row.enabled" size="small" @change="onToggle(row)" />
+            <el-switch :model-value="row.enabled" :disabled="!canEditRule" size="small" @change="onToggle(row)" />
           </template>
         </el-table-column>
         <el-table-column label="更新时间" width="160">
@@ -206,7 +210,7 @@ onMounted(load)
         </el-table-column>
         <el-table-column fixed="right" label="操作" width="80">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
+            <el-button v-perm="'risk:rule'" link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
           </template>
         </el-table-column>
       </el-table>

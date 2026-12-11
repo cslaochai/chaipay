@@ -1,8 +1,8 @@
 package com.chaipay.platform.service;
 
 import com.chaipay.common.enums.Enums;
-import com.chaipay.open.entity.ChaipayTrade;
-import com.chaipay.open.repository.ChaipayTradeRepository;
+import com.chaipay.open.wallet.trade.entity.ChaipayTrade;
+import com.chaipay.open.wallet.trade.repository.ChaipayTradeRepository;
 import com.chaipay.payment.entity.PaymentIntent;
 import com.chaipay.payment.repository.PaymentIntentRepository;
 import org.springframework.data.domain.PageRequest;
@@ -105,16 +105,16 @@ public class MapFlowService {
         List<FlowPoint> flows = new ArrayList<>();
         for (PaymentIntent intent : intents.recentCross(dayStart, SETTLED, PageRequest.of(0, MAX_FLOWS))) {
             flows.add(new FlowPoint(intent.getIntentNo(), intent.getCountry() == null ? "XX" : intent.getCountry(),
-                    intent.getCurrency(), intent.getAmountMinor(), "MERCHANT", intent.getCapturedAt()));
+                    intent.getCurrency(), intent.getAmountMinor(), intent.getCapturedAt()));
         }
-        flows.sort(Comparator.comparing(FlowPoint::at).reversed());
+        flows.sort(Comparator.comparing(FlowPoint::at, Comparator.nullsLast(Comparator.reverseOrder())));
         return new GlobalFlow(totalCount, totalAmount, currencies, links, flows);
     }
 
-    /** 国内本币流转：商户国内收单 + HIS 收费台扫码付款 → 北京央行清算总中心 */
+    /** 国内本币流转：商户收单（含 HIS 收费台院内扫码）→ 北京央行清算总中心 */
     public DomesticFlow domestic() {
         LocalDateTime dayStart = LocalDate.now().atStartOfDay();
-        LocalDateTime dayEnd = LocalDate.now().plusDays(1).atStartOfDay();
+        LocalDateTime dayEnd = dayStart.plusDays(1);
 
         Object[] agg = firstRow(intents.domesticSummary(dayStart, SETTLED));
         long totalCount = num(agg, 0);
@@ -124,24 +124,27 @@ public class MapFlowService {
         Map<String, LocalDateTime> latestByCity = new LinkedHashMap<>();
         List<FlowPoint> flows = new ArrayList<>();
 
+        // 收单逐笔：付款事实统一取 payment_intent，钱包通道 CH_CHAIPAY 也算在内。
+        // 支付报文里没有买家城市，按单号散列落到全国城市池，同一笔单归属稳定。
         for (PaymentIntent intent : intents.recentDomestic(dayStart, SETTLED, PageRequest.of(0, SAMPLE_ROWS))) {
             String city = pickCity(intent.getIntentNo());
             bucket(byCity, city, intent.getAmountMinor());
             latestByCity.merge(city, intent.getCapturedAt(), (a, b) -> a.isAfter(b) ? a : b);
             flows.add(new FlowPoint(intent.getIntentNo(), city, intent.getCurrency(),
-                    intent.getAmountMinor(), "MERCHANT", intent.getCapturedAt()));
+                    intent.getAmountMinor(), intent.getCapturedAt()));
         }
 
-        // HIS 收费台的扫码付款落的是 chaipay_trade 而不是收单 intent：
-        // 本地医院不支持跨境，它只会出现在国内图上
-        Object[] his = firstRow(chaipayTrades.paidSummaryBetween(dayStart, dayEnd));
+        // HIS 收费台直连网关下单，没有对应的支付单，是 payment_intent 之外唯一还要补的一路。
+        // 它只走本币，本地医院也不支持跨境，所以只进国内图。院内扫码同样属于商户收单，
+        // 不再单列「HIS」来源；出发地就是医院所在的长沙。
+        Object[] his = firstRow(chaipayTrades.gatewayOnlySummaryBetween(dayStart, dayEnd, "CNY"));
         totalCount += num(his, 0);
         totalAmount += num(his, 1);
-        for (ChaipayTrade trade : chaipayTrades.recentPaidBetween(dayStart, dayEnd, PageRequest.of(0, SAMPLE_ROWS))) {
+        for (ChaipayTrade trade : chaipayTrades.recentGatewayOnlyBetween(dayStart, dayEnd, "CNY", PageRequest.of(0, SAMPLE_ROWS))) {
             bucket(byCity, HOSPITAL_CITY, trade.getAmountMinor());
             latestByCity.merge(HOSPITAL_CITY, trade.getPaidAt(), (a, b) -> a.isAfter(b) ? a : b);
             flows.add(new FlowPoint(trade.getOutTradeNo(), HOSPITAL_CITY, "CNY",
-                    trade.getAmountMinor(), "HIS", trade.getPaidAt()));
+                    trade.getAmountMinor(), trade.getPaidAt()));
         }
 
         List<DomesticLink> links = new ArrayList<>();
@@ -183,12 +186,17 @@ public class MapFlowService {
         return DOMESTIC_CITIES[h % DOMESTIC_CITIES.length];
     }
 
-    /** 最新 N 笔：地图按时间倒序取，画出来的是最近这一刻真实发生的资金流 */
+    /**
+     * 最新 N 笔：先按时间倒序再截断。
+     *
+     * <p>顺序反过来会出大问题——两路流水是先后拼起来的，收单那一段（旧单）永远排在前面，
+     * 截断后最新的一批全被切掉，图上「最新一笔」就停在旧时刻不动了。
+     */
     private List<FlowPoint> recent(List<FlowPoint> flows) {
+        flows.sort(Comparator.comparing(FlowPoint::at, Comparator.nullsLast(Comparator.reverseOrder())));
         if (flows.size() > MAX_FLOWS) {
-            flows = new ArrayList<>(flows.subList(0, MAX_FLOWS));
+            return new ArrayList<>(flows.subList(0, MAX_FLOWS));
         }
-        flows.sort(Comparator.comparing(FlowPoint::at).reversed());
         return flows;
     }
 
@@ -210,8 +218,8 @@ public class MapFlowService {
                                LocalDateTime latestAt) {
     }
 
-    /** 逐笔资金流：from 是全球图的国家码、国内图的出发城市；source 区分商户收单与 HIS 收费 */
+    /** 逐笔资金流：from 是全球图的国家码、国内图的出发城市 */
     public record FlowPoint(String no, String from, String currency, long amountMinor,
-                            String source, LocalDateTime at) {
+                            LocalDateTime at) {
     }
 }
