@@ -1,13 +1,12 @@
 <script setup>
 import { onMounted, reactive, ref, computed } from 'vue'
-import { useRouter } from 'vue-router'
 import api from '@/api'
 import DetailDialog from '@/components/DetailDialog.vue'
+import PaymentDetailDialog from '@/components/PaymentDetailDialog.vue'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
 import { amount, statusText, statusType, time, channelName, countryText, currencyText, intentTail } from '@/lib/format'
 
-const router = useRouter()
 const loading = ref(false)
 const data = ref([])
 const filter = reactive({ hours: 24, type: '' })
@@ -22,9 +21,11 @@ const TYPES = {
 const list = computed(() => (filter.type ? data.value.filter(r => r.type === filter.type) : data.value))
 const { page, size, total, rows } = usePager(list)
 
-const detail = reactive({ open: false, subject: '', subtitle: '', status: null, fields: [] })
+const detail = reactive({ open: false, subject: '', subtitle: '', status: null, fields: [], intentNo: '' })
+const payDialog = reactive({ open: false, intentNo: '' })
 
 function showDetail(row) {
+  detail.intentNo = row.intentNo || ''
   detail.subject = row.intentNo ? intentTail(row.intentNo) : '未知交易'
   detail.subtitle = `${row.merchantName || '未知商户'} · ${countryText(row.country)}`
   detail.status = { text: typeText(row.type), type: typeTag(row.type) }
@@ -69,8 +70,10 @@ function search() {
   page.value = 1
 }
 
-function goPayment(row) {
-  router.push({ path: '/payments', query: { intentNo: row.intentNo } })
+function openPayment(intentNo) {
+  if (!intentNo) return
+  payDialog.intentNo = intentNo
+  payDialog.open = true
 }
 
 onMounted(load)
@@ -174,7 +177,7 @@ onMounted(load)
         <el-table-column fixed="right" label="操作" width="140">
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click="showDetail(row)">详情</el-button>
-            <el-button link type="primary" size="small" @click="goPayment(row)">去处理</el-button>
+            <el-button link type="primary" size="small" @click="openPayment(row.intentNo)">去处理</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -198,7 +201,13 @@ onMounted(load)
       :status="detail.status"
       :fields="detail.fields"
       width="620px"
-    />
+    >
+      <template #actions>
+        <el-button v-if="detail.intentNo" size="small" type="primary" plain @click="openPayment(detail.intentNo)">查看该笔交易</el-button>
+      </template>
+    </DetailDialog>
+
+    <PaymentDetailDialog v-model="payDialog.open" :intent-no="payDialog.intentNo" />
   </div>
 </template>
 

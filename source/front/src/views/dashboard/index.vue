@@ -1,10 +1,12 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '@/api'
+import PaymentDetailDialog from '@/components/PaymentDetailDialog.vue'
 import { amount, percent, statusText, statusType, time, channelName, currencyText, intentTail } from '@/lib/format'
 
 const router = useRouter()
+const payDialog = reactive({ open: false, intentNo: '' })
 const data = ref(null)
 const loading = ref(false)
 const autoRefresh = ref(true)
@@ -109,7 +111,7 @@ onUnmounted(() => timer && clearInterval(timer))
             </el-table-column>
             <el-table-column fixed="right" label="操作" width="80">
               <template #default="{ row }">
-                <el-button link type="primary" size="small" @click="router.push({ path: '/payments', query: { intentNo: row.intentNo } })">详情</el-button>
+                <el-button link type="primary" size="small" @click="payDialog.intentNo = row.intentNo; payDialog.open = true">详情</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -143,6 +145,8 @@ onUnmounted(() => timer && clearInterval(timer))
         </div>
       </div>
     </template>
+
+    <PaymentDetailDialog v-model="payDialog.open" :intent-no="payDialog.intentNo" @changed="load" />
   </div>
 </template>
 

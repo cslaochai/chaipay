@@ -1,9 +1,12 @@
 package com.chaipay.open.entity;
 
+import com.chaipay.common.enums.Enums;
 import com.chaipay.common.util.id.SnowflakeId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
@@ -66,8 +69,9 @@ public class PayAccount {
     private long frozenMinor;
 
     /** ACTIVE / FROZEN（只进不出）/ CLOSED */
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
-    private String status = "ACTIVE";
+    private Enums.PayAccountStatus status = Enums.PayAccountStatus.ACTIVE;
 
     /** 单笔限额（分），0 表示不限额 */
     @Column(name = "single_limit_minor", nullable = false)

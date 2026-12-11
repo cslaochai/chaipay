@@ -1,11 +1,15 @@
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import api from '@/api'
 import DetailDialog from '@/components/DetailDialog.vue'
+import { hasPerm } from '@/lib/auth'
 import { percent, statusType, time, channelName, channelType, currencyText, countryText, codeList } from '@/lib/format'
 
 const list = ref([])
 const loading = ref(false)
+
+/** 熔断是写操作：没 channel:edit 的人只看状态标签，不给开关 */
+const canEditChannel = computed(() => hasPerm('channel:edit'))
 
 const detail = reactive({ open: false, subject: '', subtitle: '', status: null, fields: [] })
 
@@ -98,7 +102,10 @@ onMounted(load)
         </el-table-column>
         <el-table-column label="熔断" width="90">
           <template #default="{ row }">
-            <el-switch :model-value="row.circuitOpen" size="small" @change="toggleCircuit(row)" />
+            <el-switch v-if="canEditChannel" :model-value="row.circuitOpen" size="small" @change="toggleCircuit(row)" />
+            <el-tag v-else size="small" :type="row.circuitOpen ? 'danger' : 'info'" effect="plain">
+              {{ row.circuitOpen ? '熔断' : '正常' }}
+            </el-tag>
           </template>
         </el-table-column>
         <el-table-column fixed="right" label="操作" width="150">

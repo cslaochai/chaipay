@@ -1,9 +1,12 @@
 package com.chaipay.auth.entity;
 
+import com.chaipay.common.enums.Enums;
 import com.chaipay.common.util.id.SnowflakeId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
@@ -37,12 +40,14 @@ public class SysRole {
     private String roleName;
 
     /** PLATFORM / MERCHANT / AGENT，当前只启用 PLATFORM */
+    @Enumerated(EnumType.STRING)
     @Column(name = "role_type", nullable = false, length = 16)
-    private String roleType = "PLATFORM";
+    private Enums.SubjectType roleType = Enums.SubjectType.PLATFORM;
 
     /** 状态：启用 / 停用。 */
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
-    private String status = "ENABLED";
+    private Enums.RoleStatus status = Enums.RoleStatus.ENABLED;
 
     /** 备注。 */
     @Column(length = 200)

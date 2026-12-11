@@ -54,7 +54,7 @@ public class RiskService {
             return reject(merchant, intentNo, 90, "单笔金额超过 50,000 " + currency + " 上限");
         }
 
-        if (merchant.getRiskLevel() != null && "HIGH".equalsIgnoreCase(merchant.getRiskLevel())) {
+        if (merchant.getRiskLevel() == com.chaipay.common.enums.Enums.RiskLevel.HIGH) {
             score += 40;
             reason = "商户风险等级 HIGH，强制升验";
             return stepUp(merchant, intentNo, score, reason);

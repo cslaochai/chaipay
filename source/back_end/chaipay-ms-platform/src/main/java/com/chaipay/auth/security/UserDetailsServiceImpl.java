@@ -28,8 +28,8 @@ public class UserDetailsServiceImpl implements UserDetailsService {
     private final SysRolePermissionRepository rolePermissions;
     private final SysPermissionRepository permissions;
 
-    /** 演示阶段体验账号权限全通；上线置 false 后完全按角色授权 */
-    @Value("${chaipay.auth.demo-full-access:true}")
+    /** 体验账号权限全通开关：默认关闭，按 sys_role_permission 的角色授权装配；仅演示时可置 true */
+    @Value("${chaipay.auth.demo-full-access:false}")
     private boolean demoFullAccess;
 
     public UserDetailsServiceImpl(SysUserRepository users, SysUserRoleRepository userRoles,

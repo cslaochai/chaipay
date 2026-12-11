@@ -1,9 +1,12 @@
 package com.chaipay.outbox;
 
+import com.chaipay.common.enums.Enums;
 import com.chaipay.common.util.id.SnowflakeId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Lob;
@@ -46,8 +49,9 @@ public class OutboxEvent {
     @Column(nullable = false, columnDefinition = "LONGTEXT")
     private String payload;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 12)
-    private String status = "PENDING";
+    private Enums.OutboxStatus status = Enums.OutboxStatus.PENDING;
 
     @Column(nullable = false)
     private int retryCount = 0;

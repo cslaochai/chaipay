@@ -52,6 +52,7 @@ public class AuthSeedData implements CommandLineRunner {
             new Perm("merchant:view", "商户查询", "MENU", "merchant", 70),
             new Perm("merchant:create", "商户进件", "BUTTON", "merchant", 71),
             new Perm("merchant:edit", "商户状态与费率", "BUTTON", "merchant", 72),
+            new Perm("merchant:rate:approve", "费率变更审核", "BUTTON", "merchant", 75),
             new Perm("merchant:review", "进件审核/补件", "BUTTON", "merchant", 73),
                      new Perm("merchant:freeze", "商户冻结/解冻", "BUTTON", "merchant", 74),
             new Perm("settlement:view", "清算与结算", "MENU", "settlement", 80),
@@ -177,7 +178,8 @@ public class AuthSeedData implements CommandLineRunner {
         ));
         ROLE_PERMS.put("10007", List.of(
                 "dashboard:view", "payment:view", "risk:view", "risk:approve",
-                "dispute:view", "dispute:arbitrate", "audit:view"
+                "dispute:view", "dispute:arbitrate", "audit:view", "merchant:view",
+                "merchant:rate:approve"
         ));
         ROLE_PERMS.put("10008", List.of(
                 "dashboard:view", "payment:view", "refund:view", "merchant:view",
@@ -236,7 +238,7 @@ public class AuthSeedData implements CommandLineRunner {
     );
 
     private static final List<UserSeed> USERS = List.of(
-            new UserSeed("admin", "陈默", "平台治理中心", "admin123", "10001", "PLATFORM", null),
+            new UserSeed("admin", "管理员", "平台治理中心", "admin123", "10001", "PLATFORM", null),
                          new UserSeed("lixiang", "李想", "交易运营部", "admin123", "10002", "PLATFORM", null),
             new UserSeed("suxing", "苏醒", "商户运营部", "admin123", "10002", "PLATFORM", null),
                          new UserSeed("hechuan", "何川", "交易运营部", "admin123", "10002", "PLATFORM", null),
@@ -287,7 +289,7 @@ public class AuthSeedData implements CommandLineRunner {
 
     /** 曾经写进姓名列的占位值（角色名与早前批次的姓名），启动时按当前清单纠正 */
     private static final java.util.Set<String> STALE_REAL_NAMES = java.util.Set.of(
-            "系统管理员", "运营专员", "财务专员", "风控专员",
+            "系统管理员", "运营专员", "财务专员", "风控专员", "陈默",
             "林泽宇", "赵一帆", "孙浩然", "周晓雯", "陈佳怡", "黄志强",
             "王雨晴", "吴静怡", "郑凯文", "何书颖", "徐博文", "马嘉欣", "罗欣怡"
     );

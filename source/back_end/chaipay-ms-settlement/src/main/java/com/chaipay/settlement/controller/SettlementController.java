@@ -1,6 +1,7 @@
 package com.chaipay.settlement.controller;
 
 import com.chaipay.common.base.ApiResult;
+import com.chaipay.common.enums.Enums;
 import com.chaipay.settlement.entity.PayoutItem;
 import com.chaipay.settlement.entity.PayoutSchedule;
 import com.chaipay.settlement.entity.SettlementBatch;
@@ -169,7 +170,7 @@ public class SettlementController {
     @PostMapping("/payout-orders/{payoutNo}/fail")
     public ApiResult<SettlementPayout> failPayout(@PathVariable String payoutNo,
                                                   @RequestParam(required = false) String reason) {
-        return ApiResult.ok(payoutService.reverse(payoutNo, SettlementPayout.FAILED, reason));
+        return ApiResult.ok(payoutService.reverse(payoutNo, Enums.PayoutStatus.FAILED, reason));
     }
 
     /**
@@ -182,7 +183,7 @@ public class SettlementController {
     @PostMapping("/payout-orders/{payoutNo}/return")
     public ApiResult<SettlementPayout> returnPayout(@PathVariable String payoutNo,
                                                     @RequestParam(required = false) String reason) {
-        return ApiResult.ok(payoutService.reverse(payoutNo, SettlementPayout.RETURNED, reason));
+        return ApiResult.ok(payoutService.reverse(payoutNo, Enums.PayoutStatus.RETURNED, reason));
     }
 
     /** 结算文件：带 BOM，Excel 直接打开不乱码 */

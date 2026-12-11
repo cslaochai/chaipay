@@ -1,10 +1,11 @@
 <script setup>
 import { onMounted, reactive, ref, computed } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import merchantApi from '@/api/merchant'
 import api from '@/api'
 import refundApi from '@/api/refund'
+import PaymentDetailDialog from '@/components/PaymentDetailDialog.vue'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
 import {
@@ -12,7 +13,6 @@ import {
   countryText, currencyFull, percent, intentTail
 } from '@/lib/format'
 
-const router = useRouter()
 const route = useRoute()
 const loading = ref(false)
 const list = ref([])
@@ -79,7 +79,8 @@ const createForm = reactive({
 const feeDialog = reactive({ open: false, submitting: false })
 const feeForm = reactive({ merchantNo: '', name: '', feeRateBps: 0, fixedFeeAmount: 0, currency: 'USD' })
 
-const drawer = reactive({ open: false, loading: false, merchant: null, payments: [], disputes: [] })
+const drawer = reactive({ open: false, loading: false, merchant: null, payments: [], refunds: [], disputes: [] })
+const payDialog = reactive({ open: false, intentNo: '' })
 
 async function load() {
   loading.value = true
@@ -147,6 +148,9 @@ async function submitFee() {
     ElMessage.success('费率已更新，新交易按新费率计费')
     feeDialog.open = false
     await load()
+    if (drawer.open && drawer.merchant) {
+      drawer.merchant = await merchantApi.detail(feeForm.merchantNo)
+    }
   } finally {
     feeDialog.submitting = false
   }
@@ -163,7 +167,9 @@ async function toggleStatus(row) {
   await load()
 }
 
-async function openDetail(row) {
+/** 列表上的「交易 / 退款」不再跳页，直接在详情弹框里切到对应页签 */
+async function openDetail(row, initialTab = 'payments') {
+  tab.value = initialTab
   drawer.open = true
   drawer.loading = true
   drawer.merchant = null
@@ -186,16 +192,9 @@ async function openDetail(row) {
   }
 }
 
-function goPayments(merchantNo) {
-  router.push({ path: '/payments', query: { merchantNo } })
-}
-
-function goPayment(intentNo) {
-  router.push({ path: '/payments', query: { intentNo } })
-}
-
-function goRefunds(merchantNo) {
-  router.push({ path: '/refunds', query: { merchantNo } })
+function openPayment(row) {
+  payDialog.intentNo = row.intentNo
+  payDialog.open = true
 }
 
 onMounted(async () => {
@@ -282,8 +281,8 @@ onMounted(async () => {
         <el-table-column fixed="right" label="操作" width="265">
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click.stop="openDetail(row)">详情</el-button>
-            <el-button link type="primary" size="small" @click.stop="goPayments(row.merchantNo)">交易</el-button>
-            <el-button link type="primary" size="small" @click.stop="goRefunds(row.merchantNo)">退款</el-button>
+            <el-button link type="primary" size="small" @click.stop="openDetail(row, 'payments')">交易</el-button>
+            <el-button link type="primary" size="small" @click.stop="openDetail(row, 'refunds')">退款</el-button>
             <el-button v-perm="'merchant:edit'" link type="primary" size="small" @click.stop="openFee(row)">费率</el-button>
             <el-button v-perm="'merchant:edit'" link :type="row.status === 'ACTIVE' ? 'danger' : 'success'" size="small"
               @click.stop="toggleStatus(row)">
@@ -353,7 +352,7 @@ onMounted(async () => {
               </el-table-column>
               <el-table-column fixed="right" label="操作" width="70">
                 <template #default="{ row }">
-                  <el-button link type="primary" size="small" @click="goPayment(row.intentNo)">详情</el-button>
+                  <el-button link type="primary" size="small" @click="openPayment(row)">详情</el-button>
                 </template>
               </el-table-column>
             </el-table>
@@ -399,11 +398,15 @@ onMounted(async () => {
             </el-table>
           </el-tab-pane>
         </el-tabs>
-
-        <div class="toolbar" style="margin-top: 12px">
-          <el-button v-perm="'merchant:edit'" size="small" @click="openFee(drawer.merchant)">改费率</el-button>
-        </div>
       </div>
+
+      <template #footer>
+        <div class="dlg-footer">
+          <el-button v-if="drawer.merchant" v-perm="'merchant:edit'" size="small" @click="openFee(drawer.merchant)">改费率</el-button>
+          <span v-else />
+          <el-button size="small" @click="drawer.open = false">关闭</el-button>
+        </div>
+      </template>
     </el-dialog>
 
     <el-dialog v-model="createDialog.open" title="新增商户（进件）" width="560px">
@@ -462,12 +465,14 @@ onMounted(async () => {
         <el-button type="primary" :loading="feeDialog.submitting" @click="submitFee">保存</el-button>
       </template>
     </el-dialog>
+
+    <PaymentDetailDialog v-model="payDialog.open" :intent-no="payDialog.intentNo" />
   </div>
 </template>
 
 <style scoped>
 .drawer-body {
-  padding: 4px 24px 32px;
+  padding: 4px 0;
 }
 
 .drawer-head {
@@ -480,5 +485,11 @@ onMounted(async () => {
 .drawer-title {
   font-size: 17px;
   font-weight: 700;
+}
+
+.dlg-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 </style>

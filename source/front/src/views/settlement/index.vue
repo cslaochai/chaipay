@@ -183,6 +183,23 @@ async function openOrder(order) {
   }
 }
 
+/** 出款单弹框脚部的动作：先在弹框里把事办完，办完就地刷新，不用退出去找行 */
+async function actOrder(kind) {
+  const row = orderDrawer.order
+  if (!row) return
+  try {
+    if (kind === 'submit') await submitOrder(row)
+    if (kind === 'complete') await completeOrder(row)
+    if (kind === 'fail') await failOrder(row)
+    if (kind === 'return') await returnOrder(row)
+    if (kind === 'file') await exportOrder(row)
+  } catch {
+    // 取消确认框会走这里，不改状态
+  }
+  const fresh = payoutOrders.value.find(o => o.payoutNo === row.payoutNo)
+  if (fresh) orderDrawer.order = fresh
+}
+
 async function submitOrder(row) {
   await ElMessageBox.confirm(
     `提交银行后，平台备付金立即减少 ${money(row.netMinor, row.currency)}，确认提交？`,
@@ -522,7 +539,7 @@ onMounted(async () => {
                   size="small"
                   @click="returnOrder(row)"
                 >退票</el-button>
-                <el-button link size="small" @click="exportOrder(row)">结算文件</el-button>
+                <el-button v-perm="'settlement:payout'" link size="small" @click="exportOrder(row)">结算文件</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -667,6 +684,9 @@ onMounted(async () => {
           </el-table-column>
         </el-table>
       </div>
+      <template #footer>
+        <el-button size="small" @click="drawer.open = false">关闭</el-button>
+      </template>
     </el-dialog>
 
     <el-dialog v-model="orderDrawer.open" title="出款单明细" width="900px" top="8vh" destroy-on-close>
@@ -724,6 +744,23 @@ onMounted(async () => {
           </el-table-column>
         </el-table>
       </div>
+      <template #footer>
+        <div v-if="orderDrawer.order" class="dlg-footer">
+          <div class="dlg-footer-main">
+            <el-button v-if="orderDrawer.order.status === 'CALCULATED'" v-perm="'settlement:payout'" type="primary" size="small"
+              @click="actOrder('submit')">提交银行</el-button>
+            <el-button v-if="orderDrawer.order.status === 'SUBMITTED'" v-perm="'settlement:payout'" type="success" size="small"
+              @click="actOrder('complete')">确认到账</el-button>
+            <el-button v-if="orderDrawer.order.status === 'SUBMITTED'" v-perm="'settlement:payout'" type="danger" size="small"
+              @click="actOrder('fail')">出款失败</el-button>
+            <el-button v-if="orderDrawer.order.status === 'SUBMITTED' || orderDrawer.order.status === 'SUCCESS'"
+              v-perm="'settlement:return'" size="small" @click="actOrder('return')">银行退票</el-button>
+            <el-button size="small" @click="actOrder('file')">结算文件</el-button>
+          </div>
+          <el-button size="small" @click="orderDrawer.open = false">关闭</el-button>
+        </div>
+        <el-button v-else size="small" @click="orderDrawer.open = false">关闭</el-button>
+      </template>
     </el-dialog>
 
     <el-dialog v-model="scheduleDialog.open" title="结算政策" width="480px" append-to-body>
@@ -847,5 +884,20 @@ onMounted(async () => {
   background: #fff6f6;
   color: #b42318;
   font-size: 13px;
+}
+
+/* 出款单脚部：左边是状态相关的出款动作，右边关闭 */
+.dlg-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dlg-footer-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 </style>

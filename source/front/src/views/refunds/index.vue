@@ -1,15 +1,15 @@
 <script setup>
 import { onMounted, reactive, ref, computed } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import refundApi from '@/api/refund'
 import api from '@/api'
 import DetailDialog from '@/components/DetailDialog.vue'
+import PaymentDetailDialog from '@/components/PaymentDetailDialog.vue'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
 import { amount, money, decimals, statusText, statusType, time } from '@/lib/format'
 
-const router = useRouter()
 const route = useRoute()
 const loading = ref(false)
 const list = ref([])
@@ -30,9 +30,11 @@ const filtered = computed(() => {
 
 const { page, size, total, rows } = usePager(filtered)
 
-const detail = reactive({ open: false, subject: '', subtitle: '', status: null, fields: [] })
+const detail = reactive({ open: false, subject: '', subtitle: '', status: null, fields: [], intentNo: '' })
+const payDialog = reactive({ open: false, intentNo: '' })
 
 function showDetail(row) {
+  detail.intentNo = row.intentNo || ''
   detail.subject = row.refundNo
   detail.subtitle = `原交易 ${row.intentNo} · ${row.merchantNo}`
   detail.status = { text: statusText(row.status), type: statusType(row.status) }
@@ -116,8 +118,13 @@ async function load() {
   try {
     const params = { limit: filter.limit }
     if (filter.merchantNo) params.merchantNo = filter.merchantNo.trim()
+    if (filter.intentNo) params.intentNo = filter.intentNo.trim()
+    if (filter.refundNo) params.refundNo = filter.refundNo.trim()
     if (filter.status) params.status = filter.status
-    list.value = await refundApi.list(params)
+    const all = await refundApi.list(params)
+    list.value = filter.refundNo
+      ? (all || []).filter(r => r.refundNo === filter.refundNo.trim())
+      : (all || [])
   } finally {
     loading.value = false
   }
@@ -137,8 +144,10 @@ function reset() {
   load()
 }
 
-function goPayment(row) {
-  router.push({ path: '/payments', query: { intentNo: row.intentNo } })
+function openPayment(intentNo) {
+  if (!intentNo) return
+  payDialog.intentNo = intentNo
+  payDialog.open = true
 }
 
 onMounted(() => {
@@ -154,6 +163,9 @@ onMounted(() => {
     <div class="page-head">
       <div>
         <h2>退款管理</h2>
+      </div>
+      <div class="toolbar">
+        <el-button v-perm="'refund:create'" type="primary" @click="openCreate">发起退款</el-button>
       </div>
     </div>
 
@@ -211,7 +223,7 @@ onMounted(() => {
         <el-table-column class-name="font-mono" prop="refundNo" label="退款单号" min-width="180" />
         <el-table-column label="原交易号" min-width="190">
           <template #default="{ row }">
-            <el-button link type="primary" @click="goPayment(row)">{{ row.intentNo }}</el-button>
+            <el-button link type="primary" @click="openPayment(row.intentNo)">{{ row.intentNo }}</el-button>
           </template>
         </el-table-column>
         <el-table-column prop="merchantNo" label="商户号" width="140" />
@@ -261,8 +273,43 @@ onMounted(() => {
       :status="detail.status"
       :fields="detail.fields"
       width="600px"
-    />
+    >
+      <template #actions>
+        <el-button v-if="detail.intentNo" size="small" type="primary" plain @click="openPayment(detail.intentNo)">查看原交易</el-button>
+      </template>
+    </DetailDialog>
 
+    <el-dialog v-model="createDialog.open" title="发起退款" width="520px">
+      <el-form label-width="96px" size="small">
+        <el-form-item label="原交易单号">
+          <div style="display: flex; gap: 8px; width: 100%">
+            <el-input v-model="createDialog.intentNo" placeholder="按交易单号带出可退余额" @keyup.enter="loadIntent" />
+            <el-button :loading="createDialog.loadingIntent" @click="loadIntent">带出</el-button>
+          </div>
+        </el-form-item>
+        <el-form-item v-if="createDialog.intent" label="原交易">
+          <span>
+            {{ createDialog.intent.merchantName }} ·
+            {{ money(createDialog.intent.amountMinor, createDialog.intent.currency) }}
+            <span class="muted">，可退 {{ money(refundable, createDialog.intent.currency) }}</span>
+          </span>
+        </el-form-item>
+        <el-form-item label="退款金额">
+          <el-input v-model.number="createDialog.amount" :disabled="!createDialog.intent" type="number" min="0.01">
+            <template #append>{{ createDialog.intent ? createDialog.intent.currency : '币种' }}</template>
+          </el-input>
+        </el-form-item>
+        <el-form-item label="退款原因">
+          <el-input v-model="createDialog.reason" maxlength="120" placeholder="如 商品未发货、客户取消" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button size="small" @click="createDialog.open = false">取消</el-button>
+        <el-button size="small" type="primary" :loading="createDialog.submitting" @click="submitRefund">确认退款</el-button>
+      </template>
+    </el-dialog>
+
+    <PaymentDetailDialog v-model="payDialog.open" :intent-no="payDialog.intentNo" />
   </div>
 </template>
 

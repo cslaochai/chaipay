@@ -27,6 +27,15 @@ export function roleNames() {
   return (auth.user?.roleNames || []).join(' / ')
 }
 
+/** 登录后落点：取菜单里第一个有权限的页面，避免角色没有看板权限时来回跳 */
+export function landingPath() {
+  for (const group of auth.menus || []) {
+    const item = (group.children || []).find(i => i.path)
+    if (item) return item.path
+  }
+  return '/dashboard'
+}
+
 export async function login(payload) {
   const data = await request.post('/auth/login', payload)
   auth.token = data.token

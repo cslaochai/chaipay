@@ -1,5 +1,6 @@
 package com.chaipay.settlement.repository;
 
+import com.chaipay.common.enums.Enums;
 import com.chaipay.settlement.entity.PayoutSchedule;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -16,5 +17,5 @@ public interface PayoutScheduleRepository extends JpaRepository<PayoutSchedule, 
     List<PayoutSchedule> findAllByOrderByIdAsc();
 
     /** 生效中的全局政策：跑批与出款都以它为准 */
-    List<PayoutSchedule> findByScopeAndStatusOrderByIdDesc(String scope, String status);
+    List<PayoutSchedule> findByScopeAndStatusOrderByIdDesc(Enums.ScheduleScope scope, Enums.ScheduleStatus status);
 }

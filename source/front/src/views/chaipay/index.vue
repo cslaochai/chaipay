@@ -274,11 +274,16 @@ onMounted(load)
     </el-row>
 
     <el-dialog v-model="billDialog.open" title="财付宝对账单" width="720px">
-      <div class="toolbar" style="margin-bottom: 10px">
-        <el-date-picker v-model="billDialog.date" type="date" value-format="YYYY-MM-DD" size="small" style="width: 160px" />
-        <el-button size="small" :loading="billDialog.loading" @click="loadBill">重新拉取</el-button>
-      </div>
+      <el-form label-width="72px" size="small">
+        <el-form-item label="对账日">
+          <el-date-picker v-model="billDialog.date" type="date" value-format="YYYY-MM-DD" size="small" style="width: 170px" />
+        </el-form-item>
+      </el-form>
       <el-input v-model="billDialog.csv" type="textarea" :rows="16" readonly class="mono" />
+      <template #footer>
+        <el-button size="small" :loading="billDialog.loading" @click="loadBill">重新拉取</el-button>
+        <el-button size="small" @click="billDialog.open = false">关闭</el-button>
+      </template>
     </el-dialog>
   </div>
 </template>

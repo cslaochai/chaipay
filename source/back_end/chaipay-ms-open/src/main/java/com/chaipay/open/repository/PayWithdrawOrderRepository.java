@@ -1,5 +1,6 @@
 package com.chaipay.open.repository;
 
+import com.chaipay.common.enums.Enums;
 import com.chaipay.open.entity.PayWithdrawOrder;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -23,7 +24,7 @@ public interface PayWithdrawOrderRepository extends JpaRepository<PayWithdrawOrd
 
     Page<PayWithdrawOrder> findByAccountNoOrderByIdDesc(String accountNo, Pageable pageable);
 
-    List<PayWithdrawOrder> findByStatusIn(List<String> statuses);
+    List<PayWithdrawOrder> findByStatusIn(List<Enums.WithdrawStatus> statuses);
 
     /**
      * 出款结果也要幂等：银行回调重发是常态。
@@ -33,15 +34,15 @@ public interface PayWithdrawOrderRepository extends JpaRepository<PayWithdrawOrd
     @Query("update PayWithdrawOrder w set w.status = :target, w.channelTxnNo = :channelTxnNo, "
             + "w.finishedAt = :finishedAt where w.withdrawNo = :withdrawNo and w.status in :fromStatuses")
     int finish(@Param("withdrawNo") String withdrawNo,
-               @Param("target") String target,
+               @Param("target") Enums.WithdrawStatus target,
                @Param("channelTxnNo") String channelTxnNo,
                @Param("finishedAt") LocalDateTime finishedAt,
-               @Param("fromStatuses") List<String> fromStatuses);
+               @Param("fromStatuses") List<Enums.WithdrawStatus> fromStatuses);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update PayWithdrawOrder w set w.status = :processing where w.withdrawNo = :withdrawNo "
             + "and w.status = :applied")
     int markProcessing(@Param("withdrawNo") String withdrawNo,
-                       @Param("processing") String processing,
-                       @Param("applied") String applied);
+                       @Param("processing") Enums.WithdrawStatus processing,
+                       @Param("applied") Enums.WithdrawStatus applied);
 }

@@ -33,10 +33,6 @@ import java.util.List;
 public class WithdrawService {
 
     private static final Logger log = LoggerFactory.getLogger(WithdrawService.class);
-    private static final String APPLIED = "APPLIED";
-    private static final String PROCESSING = "PROCESSING";
-    private static final String SUCCESS = "SUCCESS";
-    private static final String FAILED = "FAILED";
 
     private final PayWithdrawOrderRepository orders;
     private final PayAccountRepository accounts;
@@ -62,7 +58,7 @@ public class WithdrawService {
             throw new BizException("提现金额必须大于 0");
         }
         PayAccount account = accountService.require(accountNo);
-        if (!Enums.PayAccountStatus.ACTIVE.name().equals(account.getStatus())) {
+        if (!Enums.PayAccountStatus.ACTIVE.equals(account.getStatus())) {
             throw new BizException("账户状态为 " + account.getStatus() + "，不能提现");
         }
         if (account.getSingleLimitMinor() > 0 && amountMinor > account.getSingleLimitMinor()) {
@@ -78,7 +74,7 @@ public class WithdrawService {
         }
 
         int rows = accounts.withdrawApply(accountNo, amountMinor, total,
-                Enums.PayAccountStatus.ACTIVE.name());
+                Enums.PayAccountStatus.ACTIVE);
         if (rows == 0) {
             throw new BizException("提现受理失败：余额不足或账户不可用，可能存在并发提现");
         }
@@ -89,7 +85,7 @@ public class WithdrawService {
         order.setAmountMinor(amountMinor);
         order.setFeeMinor(fee);
         order.setCurrency(account.getCurrency());
-        order.setStatus(APPLIED);
+        order.setStatus(Enums.WithdrawStatus.APPLIED);
         order.setArriveDate(LocalDate.now().plusDays(props.getWithdrawArriveDays()));
         order.setChannelTxnNo("CARD-" + bankCardNo.substring(Math.max(0, bankCardNo.length() - 4)));
         orders.save(order);
@@ -108,7 +104,7 @@ public class WithdrawService {
     @Transactional
     public PayWithdrawOrder processing(String withdrawNo) {
         PayWithdrawOrder order = get(withdrawNo);
-        orders.markProcessing(withdrawNo, PROCESSING, APPLIED);
+        orders.markProcessing(withdrawNo, Enums.WithdrawStatus.PROCESSING, Enums.WithdrawStatus.APPLIED);
         return get(withdrawNo);
     }
 
@@ -118,11 +114,11 @@ public class WithdrawService {
     @Transactional
     public PayWithdrawOrder settle(String withdrawNo) {
         PayWithdrawOrder order = get(withdrawNo);
-        int rows = orders.finish(withdrawNo, SUCCESS, order.getChannelTxnNo(), LocalDateTime.now(),
-                List.of(APPLIED, PROCESSING));
+        int rows = orders.finish(withdrawNo, Enums.WithdrawStatus.SUCCESS, order.getChannelTxnNo(),
+                LocalDateTime.now(), List.of(Enums.WithdrawStatus.APPLIED, Enums.WithdrawStatus.PROCESSING));
         if (rows == 0) {
             PayWithdrawOrder latest = get(withdrawNo);
-            if (SUCCESS.equals(latest.getStatus())) {
+            if (Enums.WithdrawStatus.SUCCESS == latest.getStatus()) {
                 return latest;
             }
             throw new BizException("提现单状态为 " + latest.getStatus() + "，不能出款");
@@ -147,11 +143,11 @@ public class WithdrawService {
     @Transactional
     public PayWithdrawOrder fail(String withdrawNo, String reason) {
         PayWithdrawOrder order = get(withdrawNo);
-        int rows = orders.finish(withdrawNo, FAILED, order.getChannelTxnNo(), LocalDateTime.now(),
-                List.of(APPLIED, PROCESSING));
+        int rows = orders.finish(withdrawNo, Enums.WithdrawStatus.FAILED, order.getChannelTxnNo(),
+                LocalDateTime.now(), List.of(Enums.WithdrawStatus.APPLIED, Enums.WithdrawStatus.PROCESSING));
         if (rows == 0) {
             PayWithdrawOrder latest = get(withdrawNo);
-            if (FAILED.equals(latest.getStatus())) {
+            if (Enums.WithdrawStatus.FAILED == latest.getStatus()) {
                 return latest;
             }
             throw new BizException("提现单状态为 " + latest.getStatus() + "，不能置为失败");

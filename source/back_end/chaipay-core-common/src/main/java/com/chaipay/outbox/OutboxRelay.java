@@ -1,5 +1,6 @@
 package com.chaipay.outbox;
 
+import com.chaipay.common.enums.Enums;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -30,12 +31,12 @@ public class OutboxRelay {
     @Scheduled(fixedDelay = 5000)
     @Transactional
     public void relay() {
-        List<OutboxEvent> pending = repository.findTop20ByStatusOrderByIdAsc("PENDING");
+        List<OutboxEvent> pending = repository.findTop20ByStatusOrderByIdAsc(Enums.OutboxStatus.PENDING);
         for (OutboxEvent event : pending) {
             try {
                 // 模拟投递：真实实现为 HTTP 调用 + 签名 + 退避重试
                 log.info("outbox dispatch eventId={} type={} ref={}", event.getEventId(), event.getEventType(), event.getRefNo());
-                event.setStatus("SENT");
+                event.setStatus(Enums.OutboxStatus.SENT);
                 event.setSentAt(LocalDateTime.now());
             } catch (Exception e) {
                 event.setRetryCount(event.getRetryCount() + 1);

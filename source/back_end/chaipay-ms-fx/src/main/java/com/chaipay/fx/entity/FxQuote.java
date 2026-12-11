@@ -1,9 +1,12 @@
 package com.chaipay.fx.entity;
 
+import com.chaipay.common.enums.Enums;
 import com.chaipay.common.util.id.SnowflakeId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
@@ -61,8 +64,9 @@ public class FxQuote {
     private int spreadBps;
 
     /** 报价单状态：ACTIVE / USED / EXPIRED。 */
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
-    private String status = "ACTIVE";
+    private Enums.FxQuoteStatus status = Enums.FxQuoteStatus.ACTIVE;
 
     /** 锁汇到期时间，过期后不可再用。 */
     @Column(nullable = false)

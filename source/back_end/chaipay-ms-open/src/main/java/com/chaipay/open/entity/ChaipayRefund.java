@@ -1,9 +1,12 @@
 package com.chaipay.open.entity;
 
+import com.chaipay.common.enums.Enums;
 import com.chaipay.common.util.id.SnowflakeId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
@@ -30,8 +33,6 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 public class ChaipayRefund {
 
-    public static final String REFUND_SUCCESS = "REFUND_SUCCESS";
-
     @Id
     @SnowflakeId
     private Long id;
@@ -55,8 +56,9 @@ public class ChaipayRefund {
     @Column(nullable = false, length = 3)
     private String currency;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    private String status = REFUND_SUCCESS;
+    private Enums.ChaipayRefundStatus status = Enums.ChaipayRefundStatus.REFUND_SUCCESS;
 
     @Column(length = 200)
     private String reason;

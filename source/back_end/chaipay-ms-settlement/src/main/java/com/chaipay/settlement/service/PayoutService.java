@@ -97,8 +97,8 @@ public class PayoutService {
         boolean pending = payouts.findAllByOrderByIdDesc().stream()
                 .anyMatch(p -> p.getMerchantNo().equals(merchantNo)
                         && p.getCurrency().equals(currency)
-                        && (SettlementPayout.CALCULATED.equals(p.getStatus())
-                        || SettlementPayout.SUBMITTED.equals(p.getStatus())));
+                        && (p.getStatus() == Enums.PayoutStatus.CALCULATED
+                        || p.getStatus() == Enums.PayoutStatus.SUBMITTED));
         if (pending) {
             throw new BizException(HttpStatus.BAD_REQUEST, "该商户已有未完成的出款单，请先处理完再发起");
         }
@@ -159,7 +159,7 @@ public class PayoutService {
         payout.setFxCostMinor(0);
         payout.setAdjustMinor(adjust);
         payout.setNetMinor(payable);
-        payout.setStatus(SettlementPayout.CALCULATED);
+        payout.setStatus(Enums.PayoutStatus.CALCULATED);
         payouts.save(payout);
 
         for (PayoutItem line : lines) {
@@ -186,7 +186,7 @@ public class PayoutService {
     @Transactional
     public SettlementPayout submit(String payoutNo) {
         SettlementPayout payout = load(payoutNo);
-        if (!SettlementPayout.CALCULATED.equals(payout.getStatus())) {
+        if (payout.getStatus() != Enums.PayoutStatus.CALCULATED) {
             throw new BizException(HttpStatus.BAD_REQUEST, "只有待提交的出款单可以提交，当前：" + payout.getStatus());
         }
         long amount = payout.getNetMinor();
@@ -197,7 +197,7 @@ public class PayoutService {
                 Enums.AccountType.ASSET, amount, payout.getCurrency()));
         ledgerService.post(Enums.LedgerBizType.MERCHANT_PAYOUT, payout.getPayoutNo(), postings);
 
-        payout.setStatus(SettlementPayout.SUBMITTED);
+        payout.setStatus(Enums.PayoutStatus.SUBMITTED);
         payout.setSubmittedAt(LocalDateTime.now());
         payout.setBankReceiptNo(IdGen.next("BRC"));
         payouts.save(payout);
@@ -211,10 +211,10 @@ public class PayoutService {
     @Transactional
     public SettlementPayout complete(String payoutNo) {
         SettlementPayout payout = load(payoutNo);
-        if (!SettlementPayout.SUBMITTED.equals(payout.getStatus())) {
+        if (payout.getStatus() != Enums.PayoutStatus.SUBMITTED) {
             throw new BizException(HttpStatus.BAD_REQUEST, "只有已提交的出款单可以确认到账");
         }
-        payout.setStatus(SettlementPayout.SUCCESS);
+        payout.setStatus(Enums.PayoutStatus.SUCCESS);
         payout.setCompletedAt(LocalDateTime.now());
         payouts.save(payout);
         outbox.publish("merchant.payout.success", payout.getPayoutNo(),
@@ -225,10 +225,10 @@ public class PayoutService {
 
     /** 出款失败或银行退票：钱回到商户待结算，负债重新挂起 */
     @Transactional
-    public SettlementPayout reverse(String payoutNo, String targetStatus, String reason) {
+    public SettlementPayout reverse(String payoutNo, Enums.PayoutStatus targetStatus, String reason) {
         SettlementPayout payout = load(payoutNo);
-        if (!SettlementPayout.SUBMITTED.equals(payout.getStatus())
-                && !SettlementPayout.SUCCESS.equals(payout.getStatus())) {
+        if (payout.getStatus() != Enums.PayoutStatus.SUBMITTED
+                && payout.getStatus() != Enums.PayoutStatus.SUCCESS) {
             throw new BizException(HttpStatus.BAD_REQUEST, "当前状态不能退票或置失败：" + payout.getStatus());
         }
         long amount = payout.getNetMinor();
@@ -243,7 +243,7 @@ public class PayoutService {
         payout.setFailReason(reason == null || reason.isBlank() ? "银行退回，未说明原因" : reason);
         payouts.save(payout);
         outbox.publish("merchant.payout.reversed", payout.getPayoutNo(),
-                String.format("{\"payoutNo\":\"%s\",\"status\":\"%s\"}", payout.getPayoutNo(), targetStatus));
+                String.format("{\"payoutNo\":\"%s\",\"status\":\"%s\"}", payout.getPayoutNo(), targetStatus.name()));
         return payout;
     }
 
@@ -255,7 +255,7 @@ public class PayoutService {
         sb.append("商户号,").append(payout.getMerchantNo()).append('\n');
         sb.append("币种,").append(payout.getCurrency()).append('\n');
         sb.append("结算周期,").append(payout.getPeriodStart()).append(" ~ ").append(payout.getPeriodEnd()).append('\n');
-        sb.append("状态,").append(payout.getStatus()).append('\n');
+        sb.append("状态,").append(payout.getStatus().name()).append('\n');
         sb.append("银行回执,").append(payout.getBankReceiptNo() == null ? "-" : payout.getBankReceiptNo()).append('\n');
         sb.append('\n');
         sb.append("类型,来源单号,业务日期,金额,币种\n");
@@ -315,15 +315,27 @@ public class PayoutService {
         if (entity.getId() == null) {
             entity.setScheduleNo(IdGen.next("SCH"));
         }
-        entity.setScope(scope == null ? "GLOBAL" : scope);
+        entity.setScope(parseEnum(Enums.ScheduleScope.class, scope, Enums.ScheduleScope.GLOBAL, "作用范围"));
         entity.setScopeRef(scopeRef);
-        entity.setCycleType(cycleType == null ? PayoutSchedule.T0 : cycleType);
+        entity.setCycleType(parseEnum(Enums.SettleCycle.class, cycleType, Enums.SettleCycle.T0, "结算周期"));
         entity.setCutoffTime(cutoffTime == null ? "23:59:59" : cutoffTime);
         entity.setMinAmountMinor(Math.max(0, minAmountMinor));
         entity.setCurrency(currency == null ? "*" : currency);
-        entity.setHolidayRule(holidayRule == null ? "NEXT" : holidayRule);
-        entity.setStatus("ENABLED");
+        entity.setHolidayRule(parseEnum(Enums.HolidayRule.class, holidayRule, Enums.HolidayRule.NEXT, "节假日规则"));
+        entity.setStatus(Enums.ScheduleStatus.ENABLED);
         return schedules.save(entity);
+    }
+
+    /** 对外接口传的是字符串，落库前统一转枚举，非法值直接 400 */
+    private <E extends Enum<E>> E parseEnum(Class<E> type, String value, E fallback, String label) {
+        if (value == null || value.isBlank()) {
+            return fallback;
+        }
+        try {
+            return Enum.valueOf(type, value.trim().toUpperCase(java.util.Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new BizException(HttpStatus.BAD_REQUEST, "无效的" + label + "：" + value);
+        }
     }
 
     /**
@@ -333,13 +345,15 @@ public class PayoutService {
     public PayoutSchedule toggleSchedule(String scheduleNo) {
         PayoutSchedule entity = schedules.findByScheduleNo(scheduleNo)
                 .orElseThrow(() -> new BizException(HttpStatus.NOT_FOUND, "政策不存在：" + scheduleNo));
-        entity.setStatus("ENABLED".equals(entity.getStatus()) ? "DISABLED" : "ENABLED");
+        entity.setStatus(entity.getStatus() == Enums.ScheduleStatus.ENABLED
+                ? Enums.ScheduleStatus.DISABLED : Enums.ScheduleStatus.ENABLED);
         return schedules.save(entity);
     }
 
     /** 当前生效的全局政策：没有就按 T0、无起打额 */
     public PayoutSchedule currentPolicy() {
-        return schedules.findByScopeAndStatusOrderByIdDesc("GLOBAL", "ENABLED").stream()
+        return schedules.findByScopeAndStatusOrderByIdDesc(Enums.ScheduleScope.GLOBAL, Enums.ScheduleStatus.ENABLED)
+                .stream()
                 .findFirst().orElse(null);
     }
 }

@@ -1,9 +1,12 @@
 package com.chaipay.open.entity;
 
+import com.chaipay.common.enums.Enums;
 import com.chaipay.common.util.id.SnowflakeId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
@@ -29,11 +32,6 @@ import java.time.LocalDateTime;
 @Setter
 @NoArgsConstructor
 public class ChaipayTrade {
-
-    public static final String WAIT_BUYER_PAY = "WAIT_BUYER_PAY";
-    public static final String TRADE_SUCCESS = "TRADE_SUCCESS";
-    public static final String TRADE_CLOSED = "TRADE_CLOSED";
-    public static final String TRADE_FINISHED = "TRADE_FINISHED";
 
     /** 主键。 */
     @Id
@@ -68,9 +66,10 @@ public class ChaipayTrade {
     @Column(nullable = false, length = 3)
     private String currency;
 
-    /** 交易状态：待支付 / 已支付 / 已关闭 / 已退款。 */
+    /** 交易状态：待支付 / 已支付 / 已关闭 / 已退款（协议原词，对外原样输出）。 */
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    private String status = WAIT_BUYER_PAY;
+    private Enums.ChaipayTradeStatus status = Enums.ChaipayTradeStatus.WAIT_BUYER_PAY;
 
     /** 付款方标识。 */
     @Column(name = "buyer_id", length = 64)

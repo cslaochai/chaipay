@@ -1,0 +1,372 @@
+<script setup>
+import { computed, reactive, ref, watch } from 'vue'
+import paymentApi from '@/api/payment'
+import refundApi from '@/api/refund'
+import api from '@/api'
+import {
+  amount, statusText, statusType, time, channelName, currencyText,
+  accountName, accountHint, bizTypeText, reasonText, orderText, intentTail, refText
+} from '@/lib/format'
+
+/**
+ * 交易详情弹框：正文只放明细，脚部收口所有动作。
+ * 关联单据（清算批次 / 对账 / 拒付 / 退款）走二级弹框，不再 router.push 把整页切走。
+ */
+const props = defineProps({
+  modelValue: { type: Boolean, default: false },
+  intentNo: { type: String, default: '' },
+  title: { type: String, default: '交易详情' },
+  width: { type: String, default: '900px' }
+})
+
+const emit = defineEmits(['update:modelValue', 'changed'])
+
+const open = computed({
+  get: () => props.modelValue,
+  set: (v) => emit('update:modelValue', v)
+})
+
+const loading = ref(false)
+const busy = ref(false)
+const detail = ref(null)
+const entries = ref([])
+
+const sub = reactive({ open: false, kind: '', title: '', loading: false, rows: [] })
+
+const settledBatchNo = computed(() => {
+  const attempts = detail.value?.attempts || []
+  return attempts.find(a => a.settlementBatchNo)?.settlementBatchNo || ''
+})
+
+const intent = computed(() => detail.value?.intent || null)
+
+function timelineType(s) {
+  if (s === 'SUCCEEDED') return 'success'
+  if (s === 'FAILED' || s === 'DECLINED') return 'danger'
+  if (s === 'TIMEOUT_UNKNOWN' || s === 'PENDING_3DS') return 'warning'
+  return 'primary'
+}
+
+async function load() {
+  if (!props.intentNo) return
+  loading.value = true
+  detail.value = null
+  entries.value = []
+  try {
+    const [d, e] = await Promise.all([
+      paymentApi.detail(props.intentNo),
+      api.entries({ refNo: props.intentNo })
+    ])
+    detail.value = d
+    entries.value = e || []
+  } finally {
+    loading.value = false
+  }
+}
+
+async function act(kind) {
+  const it = intent.value
+  if (!it) return
+  busy.value = true
+  try {
+    if (kind === 'capture') await paymentApi.capture(it.intentNo)
+    if (kind === 'cancel') await paymentApi.cancel(it.intentNo)
+    if (kind === 'retry') await paymentApi.retry(it.intentNo, 'SUCCESS_RATE_FIRST')
+    if (kind === 'resolve') await paymentApi.resolveUnknown(it.intentNo)
+    await load()
+    emit('changed', it.intentNo)
+  } catch (e) {
+    // 拦截器已提示
+  } finally {
+    busy.value = false
+  }
+}
+
+/** 关联单据二级弹框：同一张单的退款、拒付、对账、清算批次，就地看，不切页面 */
+async function openSub(kind) {
+  const it = intent.value
+  if (!it) return
+  sub.kind = kind
+  sub.open = true
+  sub.loading = true
+  sub.rows = []
+  sub.title = { batch: '清算批次明细', recon: '对账记录', dispute: '拒付与争议', refund: '退款记录' }[kind]
+  try {
+    if (kind === 'batch') {
+      if (!settledBatchNo.value) return
+      sub.title = `清算批次 ${settledBatchNo.value}`
+      sub.rows = await api.settlementItems(settledBatchNo.value)
+    }
+    if (kind === 'recon') {
+      sub.rows = (await api.recon()).filter(r => r.intentNo === it.intentNo)
+    }
+    if (kind === 'dispute') {
+      sub.rows = (await api.disputes()).filter(d => d.intentNo === it.intentNo)
+    }
+    if (kind === 'refund') {
+      sub.rows = await refundApi.list({ intentNo: it.intentNo })
+    }
+  } finally {
+    sub.loading = false
+  }
+}
+
+watch(
+  () => [props.modelValue, props.intentNo],
+  ([visible]) => {
+    if (visible) load()
+  },
+  { immediate: true }
+)
+</script>
+
+<template>
+  <el-dialog v-model="open" :title="title" :width="width" top="6vh" destroy-on-close class="detail-dialog">
+    <div v-if="loading" style="padding: 20px"><el-skeleton :rows="8" animated /></div>
+    <div v-else-if="detail" class="drawer-body">
+      <div class="drawer-head">
+        <div>
+          <div class="drawer-title">订单 {{ orderText(intent.orderNo) }}</div>
+          <div class="drawer-sub">
+            <span>{{ intent.merchantName }}</span>
+            <span class="muted">· 平台单号 {{ intentTail(intent.intentNo) }}</span>
+          </div>
+        </div>
+        <el-tag :type="statusType(intent.status)" effect="dark">{{ statusText(intent.status) }}</el-tag>
+      </div>
+
+      <div class="panel flat">
+        <div class="kv">
+          <dt>交易金额</dt><dd class="num">{{ amount(intent.amountMinor, intent.currency) }}<span class="unit">{{ currencyText(intent.currency) }}</span></dd>
+          <dt>结算金额</dt><dd class="num">{{ amount(intent.settleAmountMinor, intent.settleCurrency) }}<span class="unit">{{ currencyText(intent.settleCurrency) }}</span></dd>
+          <dt>锁汇单号</dt><dd>{{ intent.fxQuoteNo ? refText(intent.fxQuoteNo) : '同币种，无需换汇' }}</dd>
+          <dt>汇率</dt><dd>{{ intent.fxRate || '-' }}</dd>
+          <dt>平台手续费</dt><dd class="num">{{ amount(intent.platformFeeMinor, intent.settleCurrency) }}<span class="unit">{{ currencyText(intent.settleCurrency) }}</span></dd>
+          <dt>渠道成本</dt><dd class="num">{{ amount(intent.channelCostMinor, intent.settleCurrency) }}<span class="unit">{{ currencyText(intent.settleCurrency) }}</span></dd>
+          <dt>商户实收</dt><dd class="num">
+            {{ amount(intent.settleAmountMinor - intent.feeMinor, intent.settleCurrency) }}<span class="unit">{{ currencyText(intent.settleCurrency) }}</span>
+          </dd>
+          <dt>风控</dt><dd>{{ statusText(intent.riskDecision) }} · {{ intent.riskReason || '无拦截' }}</dd>
+          <template v-if="intent.refundedAmountMinor > 0">
+            <dt>退款金额</dt>
+            <dd class="num">{{ amount(intent.refundedAmountMinor, intent.currency) }}<span class="unit">{{ currencyText(intent.currency) }}</span></dd>
+          </template>
+        </div>
+      </div>
+
+      <div class="panel flat" style="margin-top: 12px">
+        <div class="panel-title"><h3>通道尝试记录</h3></div>
+        <el-timeline>
+          <el-timeline-item v-for="a in detail.attempts" :key="a.attemptNo" :type="timelineType(a.status)"
+            :timestamp="time(a.createdAt)">
+            <div class="tl-row">
+              <strong>{{ channelName(a.channelCode) }}</strong>
+              <el-tag size="small" :type="statusType(a.status)">{{ statusText(a.status) }}</el-tag>
+              <span v-if="a.declineCode" class="muted">拒付码 {{ a.declineCode }}</span>
+              <span class="muted">{{ a.latencyMs }}ms</span>
+            </div>
+            <div class="timeline-note">{{ reasonText(a.routeReason) }}</div>
+            <div v-if="a.channelRef" class="timeline-note">
+              渠道流水号 {{ refText(a.channelRef) }} · 手续费 {{ amount(a.feeMinor, a.currency) }} {{ currencyText(a.currency) }}
+            </div>
+          </el-timeline-item>
+        </el-timeline>
+      </div>
+
+      <div class="panel flat" style="margin-top: 12px">
+        <div class="panel-title"><h3>账务分录</h3></div>
+        <el-table :data="entries" size="small">
+          <el-table-column label="科目" min-width="200">
+            <template #default="{ row }">
+              <div>{{ accountName(row.accountNo) }}</div>
+              <div class="no sub">{{ accountHint(row.accountNo) }}</div>
+            </template>
+          </el-table-column>
+          <el-table-column label="方向" width="70">
+            <template #default="{ row }">
+              <el-tag size="small" :type="row.direction === 'DEBIT' ? 'warning' : 'success'">
+                {{ row.direction === 'DEBIT' ? '借' : '贷' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="金额" width="160" align="right">
+            <template #default="{ row }">
+              <span class="num">{{ amount(row.amountMinor, row.currency) }}</span>
+              <span class="unit">{{ currencyText(row.currency) }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="摘要" min-width="120">
+            <template #default="{ row }">{{ bizTypeText(row.bizType) }}</template>
+          </el-table-column>
+        </el-table>
+      </div>
+    </div>
+
+    <template #footer>
+      <div class="dlg-footer">
+        <div class="dlg-footer-main">
+          <el-button size="small" :disabled="!settledBatchNo" @click="openSub('batch')">清算批次</el-button>
+          <el-button size="small" @click="openSub('recon')">对账记录</el-button>
+          <el-button size="small" @click="openSub('dispute')">拒付争议</el-button>
+          <el-button size="small" @click="openSub('refund')">退款记录</el-button>
+        </div>
+        <div class="dlg-footer-side">
+          <el-button v-if="intent && intent.status === 'AUTHORIZED'" v-perm="'payment:operate'" type="primary" size="small"
+            :loading="busy" @click="act('capture')">确认收款</el-button>
+          <el-button v-if="intent && (intent.status === 'CREATED' || intent.status === 'AUTHORIZING')"
+            v-perm="'payment:operate'" size="small" :loading="busy" @click="act('cancel')">撤销</el-button>
+          <el-button v-if="intent && intent.status === 'AUTHORIZING'" v-perm="'payment:operate'" type="warning" size="small"
+            :loading="busy" @click="act('resolve')">查证未知结果</el-button>
+          <el-button v-if="intent && intent.status === 'FAILED'" v-perm="'payment:retry'" type="primary" size="small"
+            :loading="busy" @click="act('retry')">换道重试</el-button>
+          <el-button size="small" @click="open = false">关闭</el-button>
+        </div>
+      </div>
+    </template>
+
+    <el-dialog v-model="sub.open" :title="sub.title" width="820px" top="12vh" append-to-body>
+      <el-table v-if="sub.kind === 'batch'" v-loading="sub.loading" :data="sub.rows" size="small" stripe max-height="420">
+        <el-table-column label="支付单号" min-width="150">
+          <template #default="{ row }">
+            <el-tooltip :content="row.intentNo" placement="top"><span class="font-mono">{{ intentTail(row.intentNo) }}</span></el-tooltip>
+          </template>
+        </el-table-column>
+        <el-table-column label="交易额" width="140" align="right">
+          <template #default="{ row }"><span class="num">{{ amount(row.grossMinor, intent.settleCurrency) }}</span></template>
+        </el-table-column>
+        <el-table-column label="渠道成本" width="130" align="right">
+          <template #default="{ row }"><span class="num muted">{{ amount(row.channelCostMinor, intent.settleCurrency) }}</span></template>
+        </el-table-column>
+        <el-table-column label="净额" width="130" align="right">
+          <template #default="{ row }"><span class="num strong">{{ amount(row.netMinor, intent.settleCurrency) }}</span></template>
+        </el-table-column>
+      </el-table>
+
+      <el-table v-else-if="sub.kind === 'recon'" v-loading="sub.loading" :data="sub.rows" size="small" stripe max-height="420">
+        <el-table-column prop="reconId" label="对账ID" min-width="180" />
+        <el-table-column prop="reconDate" label="对账日" width="110" />
+        <el-table-column label="渠道" width="150">
+          <template #default="{ row }">{{ channelName(row.channelCode) }}</template>
+        </el-table-column>
+        <el-table-column label="内部/渠道" width="190" align="right">
+          <template #default="{ row }">
+            <span class="num">{{ amount(row.internalAmountMinor, row.currency) }} / {{ amount(row.channelAmountMinor, row.currency) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="120">
+          <template #default="{ row }">
+            <el-tag size="small" :type="statusType(row.status)">{{ statusText(row.status) }}</el-tag>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <el-table v-else-if="sub.kind === 'dispute'" v-loading="sub.loading" :data="sub.rows" size="small" stripe max-height="420">
+        <el-table-column prop="disputeNo" label="争议号" min-width="180" />
+        <el-table-column prop="reasonCode" label="原因码" width="90" />
+        <el-table-column label="金额" width="140" align="right">
+          <template #default="{ row }"><span class="num">{{ amount(row.amountMinor, row.currency) }}</span></template>
+        </el-table-column>
+        <el-table-column label="状态" width="120">
+          <template #default="{ row }">
+            <el-tag size="small" :type="statusType(row.status)">{{ statusText(row.status) }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="发起时间" width="160">
+          <template #default="{ row }"><span class="muted">{{ time(row.createdAt) }}</span></template>
+        </el-table-column>
+      </el-table>
+
+      <el-table v-else v-loading="sub.loading" :data="sub.rows" size="small" stripe max-height="420">
+        <el-table-column prop="refundNo" label="退款单号" min-width="190" />
+        <el-table-column label="金额" width="140" align="right">
+          <template #default="{ row }"><span class="num">{{ amount(row.amountMinor, row.currency) }}</span></template>
+        </el-table-column>
+        <el-table-column label="状态" width="110">
+          <template #default="{ row }">
+            <el-tag size="small" :type="statusType(row.status)">{{ statusText(row.status) }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="reason" label="原因" min-width="150" show-overflow-tooltip />
+        <el-table-column label="发起时间" width="160">
+          <template #default="{ row }"><span class="muted">{{ time(row.createdAt) }}</span></template>
+        </el-table-column>
+      </el-table>
+      <el-empty v-if="!sub.loading && !sub.rows.length" description="没有关联单据" :image-size="72" />
+      <template #footer>
+        <el-button size="small" @click="sub.open = false">关闭</el-button>
+      </template>
+    </el-dialog>
+  </el-dialog>
+</template>
+
+<style scoped>
+.drawer-body {
+  padding: 0 0 4px;
+}
+
+.drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 0 14px;
+}
+
+.drawer-title {
+  font-size: 18px;
+  font-weight: 700;
+  font-family: 'SF Mono', Consolas, monospace;
+}
+
+.drawer-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 12px;
+}
+
+.panel.flat {
+  box-shadow: none;
+  background: #fbfcfe;
+}
+
+.unit {
+  margin-left: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.no.sub {
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 400;
+  color: #9bb0c2;
+}
+
+.tl-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 2px;
+}
+
+/* 脚部：左边是关联单据（读），右边是主操作 + 关闭 */
+.dlg-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dlg-footer-main,
+.dlg-footer-side {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dlg-footer-main {
+  min-width: 0;
+}
+</style>

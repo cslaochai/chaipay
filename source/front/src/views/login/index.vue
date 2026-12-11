@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Lock, User } from '@element-plus/icons-vue'
 import authApi from '@/api/auth'
-import { auth } from '@/lib/auth'
+import { auth, landingPath } from '@/lib/auth'
 
 const router = useRouter()
 const route = useRoute()
@@ -30,9 +30,10 @@ const rules = {
 }
 
 /* 一键登录弹窗里的凭据清单：与后端 AuthSeedData 的平台账号一一对应，顺序按角色编码排，
-   便于 spanMethod 合并角色列；登录名即姓名全拼，初始口令统一 admin123 */
+   便于 spanMethod 合并角色列；登录名即姓名全拼，初始口令统一 admin123。
+   一键登录走正常登录链路（验证码照样由后端校验），因此每个账号都能直接进。 */
 const demoAccounts = [
-  { label: '超级管理员', realName: '陈默', username: 'admin', password: 'admin123' },
+  { label: '超级管理员', realName: '管理员', username: 'admin', password: 'admin123' },
   { label: '运营专员', realName: '李想', username: 'lixiang', password: 'admin123' },
   { label: '运营专员', realName: '苏醒', username: 'suxing', password: 'admin123' },
   { label: '运营专员', realName: '何川', username: 'hechuan', password: 'admin123' },
@@ -130,7 +131,7 @@ async function submit() {
     localStorage.setItem('chaipay.login.username', form.username.trim())
     localStorage.setItem('chaipay.login.remember', remember.value ? '1' : '0')
     ElMessage.success('登录成功')
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/dashboard'
+    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : landingPath()
     router.replace(redirect)
   } catch {
     // 失败原因由请求层统一提示；验证码是一次性的，失败后必须换一张
@@ -159,7 +160,7 @@ async function quickLogin(item) {
 
     await applyLogin(item.username, item.password, false)
     ElMessage.success('登录成功')
-    router.replace('/dashboard')
+    router.replace(landingPath())
   } catch {
     // 失败原因由请求层统一提示（口令被改过、账号停用等），这里只把一次性验证码换新
     loadCaptcha()
@@ -276,6 +277,12 @@ onMounted(() => loadCaptcha(true))
             </template>
           </el-table-column>
         </el-table>
+        <template #footer>
+          <div class="cred-footer">
+            <span class="cred-note">每个账号只拿到自己角色的菜单与按钮；商户、代理账号在用户管理里维护</span>
+            <el-button size="small" @click="credVisible = false">关闭</el-button>
+          </div>
+        </template>
       </el-dialog>
     </section>
   </div>
@@ -516,6 +523,18 @@ onMounted(() => loadCaptcha(true))
 .cred-code {
   font-family: Consolas, Menlo, monospace;
   color: var(--his-text);
+}
+
+.cred-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cred-note {
+  color: var(--his-muted);
+  font-size: 12px;
 }
 
 /* 弹窗里的账号行：与 HIS 登录页的「一键登录」同款轻量文字按钮 */

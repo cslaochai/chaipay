@@ -23,11 +23,4 @@ public record PageResult<T>(List<T> list, long total, int pageNum, int pageSize,
         return new PageResult<>(page.getContent().stream().map(mapper).toList(),
                 page.getTotalElements(), page.getNumber() + 1, page.getSize(), page.getTotalPages());
     }
-
-    /**
-     * 构造空分页结果，保持无数据时的返回结构一致。
-     */
-    public static <T> PageResult<T> empty(int pageNum, int pageSize) {
-        return new PageResult<>(List.of(), 0, pageNum, pageSize, 0);
-    }
 }

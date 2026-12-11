@@ -1,6 +1,5 @@
 package com.chaipay.platform.service;
 
-import com.chaipay.channel.entity.Channel;
 import com.chaipay.channel.service.ChannelService;
 import com.chaipay.common.enums.Enums;
 import com.chaipay.ledger.service.LedgerService;
@@ -64,7 +63,7 @@ public class MetricsService {
         double successRate = todayAttempts.isEmpty() ? 0.0 : (double) succeeded / todayAttempts.size();
 
         List<ChannelSnapshot> channels = channelService.list().stream()
-                .map(c -> new ChannelSnapshot(c.getCode(), c.getName(), c.getStatus(), c.getAuthRate(),
+                .map(c -> new ChannelSnapshot(c.getCode(), c.getName(), c.getStatus().name(), c.getAuthRate(),
                         c.getCostBps(), c.getPriority(), c.isCircuitOpen()))
                 .toList();
 

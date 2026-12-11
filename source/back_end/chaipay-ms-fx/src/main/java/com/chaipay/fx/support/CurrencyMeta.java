@@ -29,12 +29,4 @@ public final class CurrencyMeta {
     public static long toMinor(BigDecimal major, String currency) {
         return major.movePointRight(decimals(currency)).setScale(0, RoundingMode.HALF_UP).longValueExact();
     }
-
-    /** 最小单位金额转展示用字符串，如 1234 USD → "12.34 USD"。 */
-    public static String display(long minor, String currency) {
-        return BigDecimal.valueOf(minor)
-                .movePointLeft(decimals(currency))
-                .setScale(decimals(currency), RoundingMode.UNNECESSARY)
-                .toPlainString() + " " + currency;
-    }
 }

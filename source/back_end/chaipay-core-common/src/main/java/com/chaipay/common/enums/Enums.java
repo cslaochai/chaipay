@@ -72,4 +72,100 @@ public final class Enums {
     public enum PayAccountStatus {
         ACTIVE, FROZEN, CLOSED
     }
+
+    /** 通道运行状态：ACTIVE 正常、SUSPENDED 人工暂停、DOWN 通联故障。 */
+    public enum ChannelStatus {
+        ACTIVE, SUSPENDED, DOWN
+    }
+
+    /** 商户状态：ACTIVE 可收款、SUSPENDED 暂停收款、CLOSED 注销。 */
+    public enum MerchantStatus {
+        ACTIVE, SUSPENDED, CLOSED
+    }
+
+    /** 商户风险等级，影响路由与人工审核。 */
+    public enum RiskLevel {
+        LOW, NORMAL, HIGH
+    }
+
+    /** 锁汇报价单状态：ACTIVE 可成交、USED 已成交、EXPIRED 已过期。 */
+    public enum FxQuoteStatus {
+        ACTIVE, USED, EXPIRED
+    }
+
+    /** 结算政策作用范围。 */
+    public enum ScheduleScope {
+        GLOBAL, MERCHANT, CHANNEL, CURRENCY
+    }
+
+    /** 结算周期：T+N 或周结、月结。 */
+    public enum SettleCycle {
+        T0, T1, T3, WEEKLY, MONTHLY
+    }
+
+    /** 节假日处理规则。 */
+    public enum HolidayRule {
+        NEXT, WORKDAY, NONE
+    }
+
+    public enum ScheduleStatus {
+        ENABLED, DISABLED
+    }
+
+    /** 出款单状态机：CALCULATED → SUBMITTED → SUCCESS / FAILED / RETURNED。 */
+    public enum PayoutStatus {
+        CALCULATED, SUBMITTED, SUCCESS, FAILED, RETURNED
+    }
+
+    /** 充值单：PENDING 待支付、SUCCESS 已入账、FAILED 失败、CLOSED 已关闭。 */
+    public enum RechargeStatus {
+        PENDING, SUCCESS, FAILED, CLOSED
+    }
+
+    /** 提现单：APPLIED 已受理、PROCESSING 银行处理中、SUCCESS 已到账、FAILED 失败。 */
+    public enum WithdrawStatus {
+        APPLIED, PROCESSING, SUCCESS, FAILED
+    }
+
+    /**
+     * 财付宝网关交易状态。这些是支付宝协议里的原词，对外报文必须原样输出，
+     * 不允许为了本地命名习惯改写，所以枚举常量名与协议完全一致。
+     */
+    public enum ChaipayTradeStatus {
+        WAIT_BUYER_PAY, TRADE_SUCCESS, TRADE_CLOSED, TRADE_FINISHED
+    }
+
+    /** 财付宝退款状态，同样是协议原词。 */
+    public enum ChaipayRefundStatus {
+        REFUND_SUCCESS, REFUND_FAILED
+    }
+
+    /** 异步通知任务状态。 */
+    public enum ChaipayNotifyStatus {
+        PENDING, SUCCESS, FAILED
+    }
+
+    /** 系统用户状态：ACTIVE 正常、LOCKED 锁定、DISABLED 停用。 */
+    public enum UserStatus {
+        ACTIVE, LOCKED, DISABLED
+    }
+
+    /** 账号归属主体：平台 / 商户 / 代理服务商。 */
+    public enum SubjectType {
+        PLATFORM, MERCHANT, AGENT
+    }
+
+    public enum RoleStatus {
+        ENABLED, DISABLED
+    }
+
+    /** outbox 事件投递状态。 */
+    public enum OutboxStatus {
+        PENDING, SENT, FAILED
+    }
+
+    /** 幂等记录状态。 */
+    public enum IdempotencyStatus {
+        IN_PROGRESS, COMPLETED, FAILED
+    }
 }

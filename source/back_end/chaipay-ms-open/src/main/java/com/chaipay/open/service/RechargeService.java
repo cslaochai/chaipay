@@ -31,9 +31,6 @@ import java.util.List;
 public class RechargeService {
 
     private static final Logger log = LoggerFactory.getLogger(RechargeService.class);
-    private static final String PENDING = "PENDING";
-    private static final String SUCCESS = "SUCCESS";
-    private static final String CLOSED = "CLOSED";
 
     private final PayRechargeOrderRepository orders;
     private final PayAccountRepository accounts;
@@ -59,7 +56,7 @@ public class RechargeService {
             throw new BizException("充值金额必须大于 0");
         }
         PayAccount account = accountService.require(accountNo);
-        if (!Enums.PayAccountStatus.ACTIVE.name().equals(account.getStatus())) {
+        if (!Enums.PayAccountStatus.ACTIVE.equals(account.getStatus())) {
             throw new BizException("账户状态为 " + account.getStatus() + "，不能充值");
         }
         if (account.getSingleLimitMinor() > 0 && amountMinor > account.getSingleLimitMinor()) {
@@ -67,7 +64,8 @@ public class RechargeService {
         }
 
         LocalDate today = LocalDate.now();
-        long usedToday = orders.sumSuccessBetween(accountNo, today.atStartOfDay(), today.plusDays(1).atStartOfDay());
+        long usedToday = orders.sumSuccessBetween(accountNo, Enums.RechargeStatus.SUCCESS,
+                today.atStartOfDay(), today.plusDays(1).atStartOfDay());
         if (account.getDailyLimitMinor() > 0 && usedToday + amountMinor > account.getDailyLimitMinor()) {
             throw new BizException("超过日累计限额：" + account.getDailyLimitMinor() + " 分，今日已入金 "
                     + usedToday + " 分");
@@ -79,7 +77,7 @@ public class RechargeService {
         order.setAmountMinor(amountMinor);
         order.setCurrency(account.getCurrency());
         order.setChannel(channel == null ? "BANK_SIM" : channel);
-        order.setStatus(PENDING);
+        order.setStatus(Enums.RechargeStatus.PENDING);
         order.setExpireAt(LocalDateTime.now().plusMinutes(props.getRechargeExpireMinutes()));
         return orders.save(order);
     }
@@ -96,10 +94,11 @@ public class RechargeService {
         PayRechargeOrder order = orders.findByRechargeNo(rechargeNo)
                 .orElseThrow(() -> new BizException(HttpStatus.NOT_FOUND, "充值单不存在：" + rechargeNo));
 
-        int rows = orders.markSuccess(rechargeNo, channelTxnNo, LocalDateTime.now(), PENDING, SUCCESS);
+        int rows = orders.markSuccess(rechargeNo, channelTxnNo, LocalDateTime.now(),
+                Enums.RechargeStatus.PENDING, Enums.RechargeStatus.SUCCESS);
         if (rows == 0) {
             PayRechargeOrder latest = orders.findByRechargeNo(rechargeNo).orElseThrow();
-            if (SUCCESS.equals(latest.getStatus())) {
+            if (Enums.RechargeStatus.SUCCESS == latest.getStatus()) {
                 log.info("充值重复回调，按幂等处理 rechargeNo={} channelTxnNo={}", rechargeNo, channelTxnNo);
                 return latest;
             }
@@ -108,7 +107,7 @@ public class RechargeService {
 
         PayAccount account = accountService.require(order.getAccountNo());
         int credited = accounts.creditAvailable(order.getAccountNo(), order.getAmountMinor(),
-                Enums.PayAccountStatus.ACTIVE.name());
+                Enums.PayAccountStatus.ACTIVE);
         if (credited == 0) {
             throw new BizException("入账失败：账户不可用（可能已冻结或关闭）");
         }
@@ -128,10 +127,11 @@ public class RechargeService {
     public PayRechargeOrder close(String rechargeNo, String reason) {
         PayRechargeOrder order = orders.findByRechargeNo(rechargeNo)
                 .orElseThrow(() -> new BizException(HttpStatus.NOT_FOUND, "充值单不存在：" + rechargeNo));
-        if (SUCCESS.equals(order.getStatus())) {
+        if (Enums.RechargeStatus.SUCCESS == order.getStatus()) {
             throw new BizException("已入金的充值单不能关闭");
         }
-        orders.closePending(rechargeNo, reason == null ? "人工关单" : reason, PENDING, CLOSED);
+        orders.closePending(rechargeNo, reason == null ? "人工关单" : reason,
+                Enums.RechargeStatus.PENDING, Enums.RechargeStatus.CLOSED);
         return orders.findByRechargeNo(rechargeNo).orElseThrow();
     }
 
@@ -161,9 +161,11 @@ public class RechargeService {
     @Scheduled(fixedDelay = 60_000)
     @Transactional
     public void closeExpired() {
-        List<PayRechargeOrder> expired = orders.findByStatusAndExpireAtBefore(PENDING, LocalDateTime.now());
+        List<PayRechargeOrder> expired = orders.findByStatusAndExpireAtBefore(
+                Enums.RechargeStatus.PENDING, LocalDateTime.now());
         for (PayRechargeOrder order : expired) {
-            if (orders.closePending(order.getRechargeNo(), "超时未支付", PENDING, CLOSED) > 0) {
+            if (orders.closePending(order.getRechargeNo(), "超时未支付",
+                    Enums.RechargeStatus.PENDING, Enums.RechargeStatus.CLOSED) > 0) {
                 log.info("充值单超时关单 rechargeNo={}", order.getRechargeNo());
             }
         }

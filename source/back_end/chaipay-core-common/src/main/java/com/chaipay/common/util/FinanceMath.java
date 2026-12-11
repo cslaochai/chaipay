@@ -22,9 +22,4 @@ public final class FinanceMath {
                 .divide(BigDecimal.valueOf(10_000), 0, RoundingMode.HALF_UP)
                 .longValueExact();
     }
-
-    /** 把金额夹在 [min, max] 区间内，用于限额校验后的封顶处理。 */
-    public static long clamp(long value, long min, long max) {
-        return Math.max(min, Math.min(max, value));
-    }
 }

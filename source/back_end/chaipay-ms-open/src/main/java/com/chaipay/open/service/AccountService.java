@@ -57,7 +57,7 @@ public class AccountService {
                     account.setCurrency(req.currency() == null ? "CNY" : req.currency());
                     account.setAvailableMinor(0);
                     account.setFrozenMinor(0);
-                    account.setStatus(Enums.PayAccountStatus.ACTIVE.name());
+                    account.setStatus(Enums.PayAccountStatus.ACTIVE);
                     account.setSingleLimitMinor(req.singleLimitMinor() == null
                             ? props.getDefaultSingleLimitMinor() : req.singleLimitMinor());
                     account.setDailyLimitMinor(req.dailyLimitMinor() == null
@@ -106,7 +106,7 @@ public class AccountService {
             throw new BizException("冻结金额必须大于 0");
         }
         PayAccount account = require(accountNo);
-        int rows = accounts.freeze(accountNo, amountMinor, Enums.PayAccountStatus.ACTIVE.name());
+        int rows = accounts.freeze(accountNo, amountMinor, Enums.PayAccountStatus.ACTIVE);
         if (rows == 0) {
             throw new BizException("冻结失败：可用余额不足或账户不可用，当前可用 "
                     + account.getAvailableMinor() + " 分");
@@ -131,7 +131,7 @@ public class AccountService {
     @Transactional
     public PayAccountTxn debit(String accountNo, long amountMinor, String bizNo, String remark) {
         PayAccount account = require(accountNo);
-        int rows = accounts.debitAvailable(accountNo, amountMinor, Enums.PayAccountStatus.ACTIVE.name());
+        int rows = accounts.debitAvailable(accountNo, amountMinor, Enums.PayAccountStatus.ACTIVE);
         if (rows == 0) {
             throw new BizException("扣款失败：可用余额不足或账户不可用");
         }
@@ -157,13 +157,13 @@ public class AccountService {
         }
 
         PayAccount account = require(req.accountNo());
-        if (!Enums.PayAccountStatus.ACTIVE.name().equals(account.getStatus())) {
+        if (!Enums.PayAccountStatus.ACTIVE.equals(account.getStatus())) {
             throw new BizException("账户状态为 " + account.getStatus() + "，不能支付");
         }
         checkSingleLimit(account, req.amountMinor());
 
         if (accounts.freeze(account.getAccountNo(), req.amountMinor(),
-                Enums.PayAccountStatus.ACTIVE.name()) == 0) {
+                Enums.PayAccountStatus.ACTIVE) == 0) {
             throw new BizException("余额不足：当前可用 " + account.getAvailableMinor() + " 分");
         }
         record(account.getAccountNo(), "FREEZE", "OUT", req.amountMinor(), req.outTradeNo(), "余额支付预冻结");

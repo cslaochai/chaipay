@@ -76,7 +76,8 @@ public class SettlementService {
         }
 
         // 结算政策决定「哪些流水今天可结」：T+1 的通道，今天的交易要等到明天
-        int delayDays = schedules.findByScopeAndStatusOrderByIdDesc("GLOBAL", "ENABLED").stream()
+        int delayDays = schedules.findByScopeAndStatusOrderByIdDesc(
+                        Enums.ScheduleScope.GLOBAL, Enums.ScheduleStatus.ENABLED).stream()
                 .findFirst().map(PayoutSchedule::settleDelayDays).orElse(0);
         LocalDate cutoff = settleDate.minusDays(delayDays);
 

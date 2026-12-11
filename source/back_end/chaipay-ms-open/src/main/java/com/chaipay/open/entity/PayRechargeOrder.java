@@ -1,9 +1,12 @@
 package com.chaipay.open.entity;
 
+import com.chaipay.common.enums.Enums;
 import com.chaipay.common.util.id.SnowflakeId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
@@ -56,8 +59,9 @@ public class PayRechargeOrder {
     private String channel;
 
     /** PENDING / SUCCESS / CLOSED / FAILED */
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
-    private String status = "PENDING";
+    private Enums.RechargeStatus status = Enums.RechargeStatus.PENDING;
 
     /** 渠道侧流水号，回调带回来用于二次核对，防「拿 A 单的回调给 B 单入账」 */
     @Column(name = "channel_txn_no", length = 64)

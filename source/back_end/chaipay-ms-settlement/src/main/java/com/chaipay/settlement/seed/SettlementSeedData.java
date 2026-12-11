@@ -1,5 +1,6 @@
 package com.chaipay.settlement.seed;
 
+import com.chaipay.common.enums.Enums;
 import com.chaipay.common.util.IdGen;
 import com.chaipay.settlement.entity.PayoutSchedule;
 import com.chaipay.settlement.repository.PayoutScheduleRepository;
@@ -30,21 +31,22 @@ public class SettlementSeedData implements CommandLineRunner {
      */
     @Override
     public void run(String... args) {
-        boolean exists = schedules.findByScopeAndStatusOrderByIdDesc("GLOBAL", "ENABLED").stream()
+        boolean exists = schedules.findByScopeAndStatusOrderByIdDesc(
+                        Enums.ScheduleScope.GLOBAL, Enums.ScheduleStatus.ENABLED).stream()
                 .anyMatch(s -> "*".equals(s.getCurrency()));
         if (exists) {
             return;
         }
         PayoutSchedule policy = new PayoutSchedule();
         policy.setScheduleNo(IdGen.next("SCH"));
-        policy.setScope("GLOBAL");
+        policy.setScope(Enums.ScheduleScope.GLOBAL);
         policy.setScopeRef(null);
-        policy.setCycleType(PayoutSchedule.T0);
+        policy.setCycleType(Enums.SettleCycle.T0);
         policy.setCutoffTime("23:59:59");
         policy.setMinAmountMinor(0);
         policy.setCurrency("*");
-        policy.setHolidayRule("NEXT");
-        policy.setStatus("ENABLED");
+        policy.setHolidayRule(Enums.HolidayRule.NEXT);
+        policy.setStatus(Enums.ScheduleStatus.ENABLED);
         schedules.save(policy);
         log.info("settlement seed: default GLOBAL T+0 policy created");
     }

@@ -1,5 +1,6 @@
 package com.chaipay.payment.service;
 
+import com.chaipay.common.enums.Enums;
 import com.chaipay.payment.entity.IdempotencyRecord;
 import com.chaipay.payment.repository.IdempotencyRepository;
 import org.springframework.stereotype.Component;
@@ -32,7 +33,7 @@ public class IdempotencyStore {
         record.setMerchantNo(merchantNo);
         record.setIdemKey(idemKey);
         record.setRequestHash(requestHash);
-        record.setStatus("IN_PROGRESS");
+        record.setStatus(Enums.IdempotencyStatus.IN_PROGRESS);
         repository.saveAndFlush(record);
     }
 
@@ -57,7 +58,7 @@ public class IdempotencyStore {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void complete(String merchantNo, String idemKey, String responseRef) {
         repository.findByMerchantNoAndIdemKey(merchantNo, idemKey).ifPresent(r -> {
-            r.setStatus("COMPLETED");
+            r.setStatus(Enums.IdempotencyStatus.COMPLETED);
             r.setResponseRef(responseRef);
             repository.save(r);
         });

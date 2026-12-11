@@ -2,6 +2,7 @@ package com.chaipay.channel.service;
 
 import com.chaipay.channel.entity.Channel;
 import com.chaipay.channel.repository.ChannelRepository;
+import com.chaipay.common.enums.Enums;
 import com.chaipay.common.exception.BizException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -48,9 +49,15 @@ public class ChannelService {
     @Transactional
     public Channel changeStatus(String code, String status) {
         Channel c = require(code);
-        c.setStatus(status.toUpperCase());
+        Enums.ChannelStatus target;
+        try {
+            target = Enums.ChannelStatus.valueOf(status.trim().toUpperCase());
+        } catch (RuntimeException e) {
+            throw new BizException(HttpStatus.BAD_REQUEST, "无效的通道状态：" + status);
+        }
+        c.setStatus(target);
         // 重新启用时同时复位熔断，避免「恢复了但还熔断」的隐形故障
-        if ("ACTIVE".equalsIgnoreCase(status)) {
+        if (target == Enums.ChannelStatus.ACTIVE) {
             c.setCircuitOpen(false);
         }
         return c;
@@ -68,11 +75,5 @@ public class ChannelService {
         Channel c = require(code);
         c.setCircuitOpen(open);
         return c;
-    }
-
-    /** 登记新通道，一般由初始化脚本或后台录入使用。 */
-    @Transactional
-    public Channel register(Channel channel) {
-        return repository.save(channel);
     }
 }

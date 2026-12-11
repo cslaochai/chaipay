@@ -1,9 +1,12 @@
 package com.chaipay.open.entity;
 
+import com.chaipay.common.enums.Enums;
 import com.chaipay.common.util.id.SnowflakeId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Lob;
@@ -25,10 +28,6 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 public class ChaipayNotifyTask {
 
-    public static final String PENDING = "PENDING";
-    public static final String SUCCESS = "SUCCESS";
-    public static final String FAILED = "FAILED";
-
     @Id
     @SnowflakeId
     private Long id;
@@ -39,8 +38,9 @@ public class ChaipayNotifyTask {
     @Column(nullable = false)
     private int attempt = 0;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 12)
-    private String state = PENDING;
+    private Enums.ChaipayNotifyStatus state = Enums.ChaipayNotifyStatus.PENDING;
 
     /**
      * 通知报文整条 JSON，含 RSA2 签名（光签名就 300+ 字节）。

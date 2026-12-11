@@ -8,7 +8,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.util.Optional;
 
 @Service
 /**
@@ -67,17 +66,6 @@ public class IdempotencyService {
      */
     public void complete(String merchantNo, String idemKey, String ref) {
         store.complete(merchantNo, idemKey, ref);
-    }
-
-    /**
-     * 查询幂等记录，排查问题时用。
-     *
-     * @param merchantNo 商户号
-     * @param idemKey    幂等键
-     * @return 幂等记录，可能为空
-     */
-    public Optional<IdempotencyRecord> find(String merchantNo, String idemKey) {
-        return repository.findByMerchantNoAndIdemKey(merchantNo, idemKey);
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.chaipay.open.repository;
 
+import com.chaipay.common.enums.Enums;
 import com.chaipay.open.entity.PayRechargeOrder;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -23,7 +24,7 @@ public interface PayRechargeOrderRepository extends JpaRepository<PayRechargeOrd
 
     Page<PayRechargeOrder> findByAccountNoOrderByIdDesc(String accountNo, Pageable pageable);
 
-    List<PayRechargeOrder> findByStatusAndExpireAtBefore(String status, LocalDateTime time);
+    List<PayRechargeOrder> findByStatusAndExpireAtBefore(Enums.RechargeStatus status, LocalDateTime time);
 
     /**
      * 入账的幂等闸门：只有 PENDING 且未过期的单能被改成 SUCCESS，返回 1 才允许加钱。
@@ -36,21 +37,22 @@ public interface PayRechargeOrderRepository extends JpaRepository<PayRechargeOrd
     int markSuccess(@Param("rechargeNo") String rechargeNo,
                     @Param("channelTxnNo") String channelTxnNo,
                     @Param("paidAt") LocalDateTime paidAt,
-                    @Param("pending") String pending,
-                    @Param("success") String success);
+                    @Param("pending") Enums.RechargeStatus pending,
+                    @Param("success") Enums.RechargeStatus success);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update PayRechargeOrder r set r.status = :closed, r.closeReason = :reason "
             + "where r.rechargeNo = :rechargeNo and r.status = :pending")
     int closePending(@Param("rechargeNo") String rechargeNo,
                      @Param("reason") String reason,
-                     @Param("pending") String pending,
-                     @Param("closed") String closed);
+                     @Param("pending") Enums.RechargeStatus pending,
+                     @Param("closed") Enums.RechargeStatus closed);
 
     /** 日累计限额统计口径：按入账时间算，不按创建时间，否则跨零点的大额单会被算到前一天 */
     @Query("select coalesce(sum(r.amountMinor), 0) from PayRechargeOrder r "
-            + "where r.accountNo = :accountNo and r.status = 'SUCCESS' and r.paidAt >= :from and r.paidAt < :to")
+            + "where r.accountNo = :accountNo and r.status = :success and r.paidAt >= :from and r.paidAt < :to")
     long sumSuccessBetween(@Param("accountNo") String accountNo,
+                           @Param("success") Enums.RechargeStatus success,
                            @Param("from") LocalDateTime from,
                            @Param("to") LocalDateTime to);
 }

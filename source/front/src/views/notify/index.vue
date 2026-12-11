@@ -1,16 +1,16 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import notifyApi from '@/api/notify'
 import DetailDialog from '@/components/DetailDialog.vue'
+import PaymentDetailDialog from '@/components/PaymentDetailDialog.vue'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
 import { statusText, statusType, time } from '@/lib/format'
 
-const router = useRouter()
 const tab = ref('tasks')
 const loading = ref(false)
+const payDialog = reactive({ open: false, intentNo: '' })
 const taskList = ref([])
 const eventList = ref([])
 const idemList = ref([])
@@ -142,7 +142,8 @@ async function retryEvent(row) {
 
 function goPayment(refNo) {
   if (!refNo || !String(refNo).startsWith('PAY')) return
-  router.push({ path: '/payments', query: { intentNo: refNo } })
+  payDialog.intentNo = String(refNo)
+  payDialog.open = true
 }
 
 function onTabChange() {
@@ -324,5 +325,7 @@ onMounted(load)
       :fields="detail.fields"
       width="620px"
     />
+
+    <PaymentDetailDialog v-model="payDialog.open" :intent-no="payDialog.intentNo" />
   </div>
 </template>

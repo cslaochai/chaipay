@@ -69,8 +69,9 @@ public class Channel {
     private int priority;
 
     /** 运行状态：ACTIVE / SUSPENDED / DOWN，非 ACTIVE 不参与路由。 */
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 12)
-    private String status = "ACTIVE";
+    private Enums.ChannelStatus status = Enums.ChannelStatus.ACTIVE;
 
     /**
      * 是否参与通用路由。chaipay 这类「专属支付产品」通道只能由产品模块指定，

@@ -76,6 +76,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/payments/**").hasAuthority("payment:operate")
                         .requestMatchers(HttpMethod.PATCH, "/api/merchants/**").hasAuthority("merchant:edit")
                         .requestMatchers(HttpMethod.POST, "/api/merchants").hasAuthority("merchant:create")
+                        .requestMatchers(HttpMethod.POST, "/api/merchants/rate-changes/*/approve",
+                                "/api/merchants/rate-changes/*/reject").hasAuthority("merchant:rate:approve")
+                        .requestMatchers(HttpMethod.POST, "/api/merchants/*/rate-changes").hasAuthority("merchant:edit")
                         .requestMatchers(HttpMethod.PATCH, "/api/channels/**").hasAuthority("channel:edit")
                         .requestMatchers(HttpMethod.POST, "/api/settlements/run").hasAuthority("settlement:run")
                         .requestMatchers(HttpMethod.POST, "/api/settlements/payout").hasAuthority("settlement:payout")

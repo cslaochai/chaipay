@@ -40,7 +40,7 @@ public class IdempotencyController {
                 ? repository.findAllByOrderByIdDesc()
                 : repository.findByMerchantNoOrderByIdDesc(merchantNo);
         return ApiResult.ok(source.stream()
-                .filter(r -> status == null || status.isBlank() || r.getStatus().equalsIgnoreCase(status))
+                .filter(r -> status == null || status.isBlank() || r.getStatus().name().equalsIgnoreCase(status))
                 .limit(Math.max(1, Math.min(500, limit)))
                 .toList());
     }

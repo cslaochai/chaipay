@@ -44,7 +44,7 @@ public class RouterService {
 
         for (Channel channel : channelRepository.findAllByOrderByPriorityDesc()) {
             String reject = null;
-            if (!"ACTIVE".equalsIgnoreCase(channel.getStatus())) {
+            if (channel.getStatus() != Enums.ChannelStatus.ACTIVE) {
                 reject = "通道状态为 " + channel.getStatus();
             } else if (channel.isCircuitOpen()) {
                 reject = "熔断中";

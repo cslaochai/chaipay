@@ -93,7 +93,7 @@ public class ChaipayService {
         ChaipayTrade trade = requireTrade(intentNo);
         if (!trade.isApplied()) {
             Map<String, String> response = client.query(intentNo);
-            if (ChaipayTrade.TRADE_SUCCESS.equals(response.get("trade_status"))) {
+            if (Enums.ChaipayTradeStatus.TRADE_SUCCESS.equals(response.get("trade_status"))) {
                 applyPaid(trade, response.get("total_amount"), response.get("buyer_id"), response.get("gmt_payment"));
             }
         }
@@ -109,7 +109,7 @@ public class ChaipayService {
             throw new BizException(HttpStatus.CONFLICT, "交易已支付，不能关单，请走退款");
         }
         client.close(intentNo);
-        trade.setStatus(ChaipayTrade.TRADE_CLOSED);
+        trade.setStatus(Enums.ChaipayTradeStatus.TRADE_CLOSED);
         trade.setUpdatedAt(LocalDateTime.now());
         trades.save(trade);
 
@@ -166,7 +166,7 @@ public class ChaipayService {
             return "failure";
         }
         // 通知只认「已支付」，其它状态（关单、退款）不驱动本地入账
-        if (!ChaipayTrade.TRADE_SUCCESS.equals(params.get("trade_status"))) {
+        if (!Enums.ChaipayTradeStatus.TRADE_SUCCESS.equals(params.get("trade_status"))) {
             return "success";
         }
         if (trade.isApplied()) {
@@ -215,7 +215,7 @@ public class ChaipayService {
 
         payments.confirmPaid(trade.getOutTradeNo(), trade.getTradeNo(), paidMinor);
 
-        trade.setStatus(ChaipayTrade.TRADE_SUCCESS);
+        trade.setStatus(Enums.ChaipayTradeStatus.TRADE_SUCCESS);
         trade.setBuyerId(buyerId == null || buyerId.isBlank() ? "2088default" : buyerId);
         trade.setPaidAt(gmtPayment == null || gmtPayment.isBlank()
                 ? LocalDateTime.now() : LocalDateTime.parse(gmtPayment, TS));

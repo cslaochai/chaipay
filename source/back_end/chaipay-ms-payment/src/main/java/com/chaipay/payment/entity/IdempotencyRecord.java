@@ -1,9 +1,12 @@
 package com.chaipay.payment.entity;
 
+import com.chaipay.common.enums.Enums;
 import com.chaipay.common.util.id.SnowflakeId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
@@ -41,8 +44,9 @@ public class IdempotencyRecord {
     @Column(nullable = false, length = 64)
     private String requestHash;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 15)
-    private String status = "IN_PROGRESS";
+    private Enums.IdempotencyStatus status = Enums.IdempotencyStatus.IN_PROGRESS;
 
     /** 成功后缓存业务单据号，重复请求直接回放 */
     @Column(length = 80)

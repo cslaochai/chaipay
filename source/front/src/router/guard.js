@@ -1,5 +1,5 @@
 import { ElMessage } from 'element-plus'
-import { auth, clearAuth, currentToken, hasPerm, loadProfile } from '@/lib/auth'
+import { auth, clearAuth, currentToken, hasPerm, landingPath, loadProfile } from '@/lib/auth'
 
 /**
  * 路由守卫：未登录去登录页，已登录但资料/菜单未加载时先拉一次，最后按 meta.perm 拦模块。
@@ -10,7 +10,7 @@ export default function guard(router) {
     const token = currentToken()
 
     if (to.meta?.public) {
-      if (token && to.path === '/login') return '/dashboard'
+      if (token && to.path === '/login') return landingPath()
       return true
     }
 
@@ -29,7 +29,9 @@ export default function guard(router) {
 
     if (to.meta?.perm && !hasPerm(to.meta.perm)) {
       ElMessage.warning({ message: '当前账号没有该模块的访问权限', duration: 5000 })
-      return to.path === '/dashboard' ? '/login' : '/dashboard'
+      const fallback = landingPath()
+      // 兜底：没有菜单可落时不再互相跳，直接渲染让后端 403 说话，避免死循环
+      return fallback === to.path ? true : fallback
     }
     return true
   })

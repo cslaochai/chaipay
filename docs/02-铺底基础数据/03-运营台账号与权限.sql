@@ -15,7 +15,7 @@ USE `chaipay`;
 -- 商户账号 subject_no 指向 merchant.merchant_no，代理账号指向 agent.agent_no
 -- ----------------------------
 INSERT INTO `sys_user` (`id`, `username`, `real_name`, `password_hash`, `mobile`, `dept`, `subject_type`, `subject_no`, `status`, `last_login_at`, `last_login_ip`, `login_count`, `password_updated_at`, `updated_at`, `created_at`) VALUES
-(1, 'admin', '陈默', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000001', '平台治理中心', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(1, 'admin', '管理员', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000001', '平台治理中心', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
 (2, 'lixiang', '李想', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000002', '交易运营部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
 (3, 'suxing', '苏醒', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000003', '商户运营部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
 (4, 'hechuan', '何川', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000004', '交易运营部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),

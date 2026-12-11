@@ -45,6 +45,13 @@ const open = computed({
 
       <slot />
     </div>
+
+    <template #footer>
+      <div class="detail-footer">
+        <div class="detail-footer-actions"><slot name="actions" /></div>
+        <el-button size="small" @click="open = false">关闭</el-button>
+      </div>
+    </template>
   </el-dialog>
 </template>
 
@@ -76,5 +83,18 @@ const open = computed({
 
 .kv dd.strong {
   font-weight: 700;
+}
+
+.detail-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.detail-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 </style>

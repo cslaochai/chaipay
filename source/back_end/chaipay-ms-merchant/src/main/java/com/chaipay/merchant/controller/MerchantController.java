@@ -1,15 +1,22 @@
 package com.chaipay.merchant.controller;
 
 import com.chaipay.common.base.ApiResult;
+import com.chaipay.common.base.PageParam;
+import com.chaipay.common.base.PageResult;
 import com.chaipay.merchant.dto.MerchantCreateDTO;
+import com.chaipay.merchant.dto.MerchantPageQuery;
+import com.chaipay.merchant.dto.RateChangeReviewDTO;
+import com.chaipay.merchant.dto.RateChangeSubmitDTO;
 import com.chaipay.merchant.entity.Merchant;
+import com.chaipay.merchant.entity.MerchantRateChange;
 import com.chaipay.merchant.service.MerchantService;
+import com.chaipay.merchant.vo.MerchantOptionVO;
+import com.chaipay.merchant.vo.RateChangeVO;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,10 +25,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.security.Principal;
 import java.util.List;
 
 /**
- * 商户管理接口：进件、列表、详情、状态与费率维护。
+ * 商户管理接口：进件、分页列表、详情、状态维护，以及费率变更的提交与审核。
  */
 @Validated
 @RestController
@@ -48,13 +56,64 @@ public class MerchantController {
     }
 
     /**
-     * 商户列表，新进件的排前面。
+     * 商户列表，新进件的排前面。全量接口保留给内部调用，后台页面走 /page。
      *
      * @return 商户列表
      */
     @GetMapping
     public ApiResult<List<Merchant>> list() {
         return ApiResult.ok(service.list());
+    }
+
+    /**
+     * 后台分页检索。
+     *
+     * @param query 关键字、注册地、状态与分页参数
+     * @return 分页结果
+     */
+    @GetMapping("/page")
+    public ApiResult<PageResult<Merchant>> page(@ModelAttribute MerchantPageQuery query) {
+        return ApiResult.ok(service.page(query));
+    }
+
+    /**
+     * 商户下拉选项，远程检索前 20 条。
+     *
+     * @param keyword 商户号或名称关键字，可空
+     * @param limit   条数，默认 20，最多 50
+     * @return 选项列表
+     */
+    @GetMapping("/options")
+    public ApiResult<List<MerchantOptionVO>> options(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "20") int limit) {
+        return ApiResult.ok(service.options(keyword, limit));
+    }
+
+    /**
+     * 费率变更列表：可按商户号或状态过滤。
+     *
+     * @param merchantNo 商户号，可空
+     * @param status     状态，可空
+     * @param param      分页参数
+     * @return 分页结果
+     */
+    @GetMapping("/rate-changes")
+    public ApiResult<PageResult<RateChangeVO>> rateChanges(
+            @RequestParam(required = false) String merchantNo,
+            @RequestParam(required = false) String status,
+            @ModelAttribute PageParam param) {
+        return ApiResult.ok(service.pageRateChanges(merchantNo, status, param));
+    }
+
+    /**
+     * 待审核费率变更数量，页面角标用。
+     *
+     * @return 待审核条数
+     */
+    @GetMapping("/rate-changes/pending-count")
+    public ApiResult<Long> pendingRateChangeCount() {
+        return ApiResult.ok(service.pendingRateChangeCount());
     }
 
     /**
@@ -82,19 +141,70 @@ public class MerchantController {
     }
 
     /**
-     * 调整商户费率。
+     * 提交费率变更申请。提交后不立即生效，需审核通过。
      *
-     * @param merchantNo    商户号
-     * @param feeRateBps    手续费万分比，0~10000
-     * @param fixedFeeMinor 每笔固定手续费，默认 0
-     * @return 更新后的商户
+     * @param merchantNo 商户号
+     * @param request    调整后费率、固定手续费与变更原因
+     * @param principal  当前登录人
+     * @return 新建的申请
      */
-    @PatchMapping("/{merchantNo}/fee")
-    public ApiResult<Merchant> updateFee(@PathVariable String merchantNo,
-                                         @RequestParam @Min(value = 0, message = "费率不能小于 0")
-                                         @Max(value = 10000, message = "费率不能超过 10000 bps（100%）") int feeRateBps,
-                                         @RequestParam(defaultValue = "0")
-                                         @Min(value = 0, message = "固定手续费不能小于 0") long fixedFeeMinor) {
-        return ApiResult.ok(service.updateFee(merchantNo, feeRateBps, fixedFeeMinor));
+    @PostMapping("/{merchantNo}/rate-changes")
+    public ApiResult<RateChangeVO> submitRateChange(@PathVariable String merchantNo,
+                                                    @Valid @RequestBody RateChangeSubmitDTO request,
+                                                    Principal principal) {
+        MerchantRateChange change = service.submitRateChange(merchantNo, request.feeRateBps(),
+                request.fixedFeeMinor(), request.reason(), operator(principal));
+        return ApiResult.ok(RateChangeVO.of(change, service.require(merchantNo).getName()));
+    }
+
+    /**
+     * 某商户的费率变更历史。
+     *
+     * @param merchantNo 商户号
+     * @param param      分页参数
+     * @return 分页结果
+     */
+    @GetMapping("/{merchantNo}/rate-changes")
+    public ApiResult<PageResult<RateChangeVO>> merchantRateChanges(@PathVariable String merchantNo,
+                                                                   @ModelAttribute PageParam param) {
+        return ApiResult.ok(service.pageRateChanges(merchantNo, null, param));
+    }
+
+    /**
+     * 审核通过费率变更，通过后新费率立即生效。
+     *
+     * @param changeNo  变更单号
+     * @param request   审核意见
+     * @param principal 当前登录人
+     * @return 审核后的申请
+     */
+    @PostMapping("/rate-changes/{changeNo}/approve")
+    public ApiResult<RateChangeVO> approveRateChange(@PathVariable String changeNo,
+                                                     @Valid @RequestBody(required = false) RateChangeReviewDTO request,
+                                                     Principal principal) {
+        MerchantRateChange change = service.approveRateChange(changeNo, operator(principal),
+                request == null ? null : request.remark());
+        return ApiResult.ok(RateChangeVO.of(change, service.require(change.getMerchantNo()).getName()));
+    }
+
+    /**
+     * 驳回费率变更，商户费率保持不变。
+     *
+     * @param changeNo  变更单号
+     * @param request   驳回原因
+     * @param principal 当前登录人
+     * @return 审核后的申请
+     */
+    @PostMapping("/rate-changes/{changeNo}/reject")
+    public ApiResult<RateChangeVO> rejectRateChange(@PathVariable String changeNo,
+                                                    @Valid @RequestBody(required = false) RateChangeReviewDTO request,
+                                                    Principal principal) {
+        MerchantRateChange change = service.rejectRateChange(changeNo, operator(principal),
+                request == null ? null : request.remark());
+        return ApiResult.ok(RateChangeVO.of(change, service.require(change.getMerchantNo()).getName()));
+    }
+
+    private static String operator(Principal principal) {
+        return principal == null || principal.getName() == null ? "system" : principal.getName();
     }
 }

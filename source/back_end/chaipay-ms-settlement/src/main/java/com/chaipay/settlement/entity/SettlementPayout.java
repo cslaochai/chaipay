@@ -1,9 +1,12 @@
 package com.chaipay.settlement.entity;
 
+import com.chaipay.common.enums.Enums;
 import com.chaipay.common.util.id.SnowflakeId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
@@ -31,12 +34,6 @@ import java.time.LocalDateTime;
 @Setter
 @NoArgsConstructor
 public class SettlementPayout {
-
-    public static final String CALCULATED = "CALCULATED";
-    public static final String SUBMITTED = "SUBMITTED";
-    public static final String SUCCESS = "SUCCESS";
-    public static final String FAILED = "FAILED";
-    public static final String RETURNED = "RETURNED";
 
     /** 主键。 */
     @Id
@@ -102,8 +99,9 @@ public class SettlementPayout {
     private long netMinor;
 
     /** 状态：已计算 / 已提交 / 已完成 / 失败 / 退票。 */
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
-    private String status = CALCULATED;
+    private Enums.PayoutStatus status = Enums.PayoutStatus.CALCULATED;
 
     /** 提交银行时间。 */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")

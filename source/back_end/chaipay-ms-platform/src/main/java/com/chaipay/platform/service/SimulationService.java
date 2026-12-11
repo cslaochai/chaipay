@@ -47,7 +47,7 @@ public class SimulationService {
                 ? merchantService.list()
                 : List.of(merchantService.require(merchantNo));
         List<Channel> channels = channelService.list().stream()
-                .filter(c -> "ACTIVE".equalsIgnoreCase(c.getStatus()) && !c.isCircuitOpen())
+                .filter(c -> c.getStatus() == com.chaipay.common.enums.Enums.ChannelStatus.ACTIVE && !c.isCircuitOpen())
                 .toList();
 
         if (merchants.isEmpty() || channels.isEmpty()) {

@@ -1,5 +1,6 @@
 package com.chaipay.open.repository;
 
+import com.chaipay.common.enums.Enums;
 import com.chaipay.open.entity.PayAccount;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -34,7 +35,7 @@ public interface PayAccountRepository extends JpaRepository<PayAccount, Long> {
             + "where a.accountNo = :accountNo and a.status = :activeStatus and a.availableMinor >= :amount")
     int freeze(@Param("accountNo") String accountNo,
                @Param("amount") long amount,
-               @Param("activeStatus") String activeStatus);
+               @Param("activeStatus") Enums.PayAccountStatus activeStatus);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update PayAccount a set a.availableMinor = a.availableMinor + :amount, "
@@ -52,7 +53,7 @@ public interface PayAccountRepository extends JpaRepository<PayAccount, Long> {
             + "where a.accountNo = :accountNo and a.status = :activeStatus")
     int creditAvailable(@Param("accountNo") String accountNo,
                         @Param("amount") long amount,
-                        @Param("activeStatus") String activeStatus);
+                        @Param("activeStatus") Enums.PayAccountStatus activeStatus);
 
     /** 直接扣减可用余额：用于演示「并发重复扣款」，条件更新保证只有余额够的那条能扣成 */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
@@ -60,7 +61,7 @@ public interface PayAccountRepository extends JpaRepository<PayAccount, Long> {
             + "where a.accountNo = :accountNo and a.status = :activeStatus and a.availableMinor >= :amount")
     int debitAvailable(@Param("accountNo") String accountNo,
                        @Param("amount") long amount,
-                       @Param("activeStatus") String activeStatus);
+                       @Param("activeStatus") Enums.PayAccountStatus activeStatus);
 
     /** 提现受理：本金与手续费一起从可用扣走，本金进冻结等银行回执 */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
@@ -70,7 +71,7 @@ public interface PayAccountRepository extends JpaRepository<PayAccount, Long> {
     int withdrawApply(@Param("accountNo") String accountNo,
                       @Param("amount") long amount,
                       @Param("total") long total,
-                      @Param("activeStatus") String activeStatus);
+                      @Param("activeStatus") Enums.PayAccountStatus activeStatus);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update PayAccount a set a.frozenMinor = a.frozenMinor - :amount, a.updatedAt = CURRENT_TIMESTAMP "

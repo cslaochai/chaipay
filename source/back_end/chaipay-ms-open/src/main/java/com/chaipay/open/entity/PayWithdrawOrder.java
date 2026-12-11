@@ -1,9 +1,12 @@
 package com.chaipay.open.entity;
 
+import com.chaipay.common.enums.Enums;
 import com.chaipay.common.util.id.SnowflakeId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
@@ -56,8 +59,9 @@ public class PayWithdrawOrder {
     private String currency;
 
     /** APPLIED 已受理 / PROCESSING 银行处理中 / SUCCESS 已到账 / FAILED 出款失败 */
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
-    private String status = "APPLIED";
+    private Enums.WithdrawStatus status = Enums.WithdrawStatus.APPLIED;
 
     /** 预计到账日：T+1 */
     @Column(name = "arrive_date", nullable = false)

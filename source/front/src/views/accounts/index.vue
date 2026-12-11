@@ -237,7 +237,7 @@ onMounted(async () => {
         <h2>支付账户</h2>
       </div>
       <div class="toolbar">
-        <el-dropdown size="small" trigger="click">
+        <el-dropdown v-perm="'account:operate'" size="small" trigger="click">
           <el-button size="small" type="primary" plain :loading="busy">快捷操作</el-button>
           <template #dropdown>
             <el-dropdown-menu>

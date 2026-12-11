@@ -89,7 +89,7 @@ public class ChaipayGatewayService {
         trade.setAmountMinor(amountMinor);
         trade.setCurrency(currency);
         trade.setNotifyUrl(params.getOrDefault("notify_url", props.getNotifyUrl()));
-        trade.setStatus(ChaipayTrade.WAIT_BUYER_PAY);
+        trade.setStatus(Enums.ChaipayTradeStatus.WAIT_BUYER_PAY);
         trade.setQrCode(props.getCashierUrl() + "?trade_no=" + trade.getTradeNo());
         trades.save(trade);
 
@@ -123,8 +123,8 @@ public class ChaipayGatewayService {
         if (trade.paid()) {
             throw new BizException(HttpStatus.CONFLICT, "交易已支付，不能关单，请走退款：" + trade.getTradeNo());
         }
-        if (!ChaipayTrade.TRADE_CLOSED.equals(trade.getStatus())) {
-            trade.setStatus(ChaipayTrade.TRADE_CLOSED);
+        if (!Enums.ChaipayTradeStatus.TRADE_CLOSED.equals(trade.getStatus())) {
+            trade.setStatus(Enums.ChaipayTradeStatus.TRADE_CLOSED);
             trade.setUpdatedAt(LocalDateTime.now());
             trades.save(trade);
         }
@@ -224,11 +224,11 @@ public class ChaipayGatewayService {
             return ok(Map.of("trade_no", trade.getTradeNo(), "trade_status", trade.getStatus(),
                     "msg", "交易已支付，重复付款被忽略"));
         }
-        if (ChaipayTrade.TRADE_CLOSED.equals(trade.getStatus())) {
+        if (Enums.ChaipayTradeStatus.TRADE_CLOSED.equals(trade.getStatus())) {
             throw new BizException(HttpStatus.CONFLICT, "交易已关闭，不能再付：" + trade.getTradeNo());
         }
 
-        trade.setStatus(ChaipayTrade.TRADE_SUCCESS);
+        trade.setStatus(Enums.ChaipayTradeStatus.TRADE_SUCCESS);
         trade.setBuyerId(buyerId == null || buyerId.isBlank() ? "2088default" : buyerId);
         trade.setPaidAt(LocalDateTime.now());
         trade.setUpdatedAt(LocalDateTime.now());
@@ -279,7 +279,7 @@ public class ChaipayGatewayService {
     private void enqueueNotify(ChaipayTrade trade) {
         ChaipayNotifyTask task = new ChaipayNotifyTask();
         task.setTradeNo(trade.getTradeNo());
-        task.setState(ChaipayNotifyTask.PENDING);
+        task.setState(Enums.ChaipayNotifyStatus.PENDING);
         task.setPayload(notifyBody(trade));
         task.setNextRetryAt(LocalDateTime.now());
         tasks.save(task);
@@ -316,7 +316,7 @@ public class ChaipayGatewayService {
      */
     @Scheduled(fixedDelay = 2000)
     public void dispatchNotifications() {
-        List<ChaipayNotifyTask> pending = tasks.findByStateOrderByNextRetryAtAsc(ChaipayNotifyTask.PENDING);
+        List<ChaipayNotifyTask> pending = tasks.findByStateOrderByNextRetryAtAsc(Enums.ChaipayNotifyStatus.PENDING);
         LocalDateTime now = LocalDateTime.now();
         for (ChaipayNotifyTask task : pending) {
             if (task.getNextRetryAt().isAfter(now)) {
@@ -329,7 +329,7 @@ public class ChaipayGatewayService {
     private void deliver(ChaipayNotifyTask task) {
         ChaipayTrade trade = trades.findByTradeNo(task.getTradeNo()).orElse(null);
         if (trade == null || task.getPayload() == null) {
-            task.setState(ChaipayNotifyTask.FAILED);
+            task.setState(Enums.ChaipayNotifyStatus.FAILED);
             task.setLastResponse("交易不存在");
             tasks.save(task);
             return;
@@ -352,7 +352,7 @@ public class ChaipayGatewayService {
             task.setAttempt(task.getAttempt() + 1);
             task.setLastResponse(truncate(response));
             if (response != null && response.trim().equalsIgnoreCase("success")) {
-                task.setState(ChaipayNotifyTask.SUCCESS);
+                task.setState(Enums.ChaipayNotifyStatus.SUCCESS);
             } else {
                 retryLater(task);
             }
@@ -368,7 +368,7 @@ public class ChaipayGatewayService {
 
     private void retryLater(ChaipayNotifyTask task) {
         if (task.getAttempt() >= props.getNotifyMaxRetry()) {
-            task.setState(ChaipayNotifyTask.FAILED);
+            task.setState(Enums.ChaipayNotifyStatus.FAILED);
             return;
         }
         task.setNextRetryAt(LocalDateTime.now().plusSeconds((long) Math.pow(2, task.getAttempt())));

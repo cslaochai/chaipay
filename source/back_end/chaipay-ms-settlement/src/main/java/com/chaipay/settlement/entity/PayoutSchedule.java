@@ -1,9 +1,12 @@
 package com.chaipay.settlement.entity;
 
+import com.chaipay.common.enums.Enums;
 import com.chaipay.common.util.id.SnowflakeId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
@@ -27,9 +30,6 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 public class PayoutSchedule {
 
-    /** 周期类型：T0 实时 / T1 / T3 / WEEKLY 周结 / MONTHLY 月结 */
-    public static final String T0 = "T0";
-
     /** 主键。 */
     @Id
     @SnowflakeId
@@ -40,16 +40,18 @@ public class PayoutSchedule {
     private String scheduleNo;
 
     /** 作用范围：GLOBAL / MERCHANT / CHANNEL / CURRENCY */
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
-    private String scope = "GLOBAL";
+    private Enums.ScheduleScope scope = Enums.ScheduleScope.GLOBAL;
 
     /** 范围取值，GLOBAL 时留空 */
     @Column(name = "scope_ref", length = 40)
     private String scopeRef;
 
     /** 结算周期：T0 当日结、T1 次日结、WEEKLY 周结。 */
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
-    private String cycleType = T0;
+    private Enums.SettleCycle cycleType = Enums.SettleCycle.T0;
 
     /** 当日截单时间，超过顺延到下一个周期。 */
     @Column(nullable = false, length = 8)
@@ -64,12 +66,14 @@ public class PayoutSchedule {
     private String currency = "*";
 
     /** 节假日规则：NEXT 顺延 / WORKDAY 提前 / NONE 不顺延 */
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
-    private String holidayRule = "NEXT";
+    private Enums.HolidayRule holidayRule = Enums.HolidayRule.NEXT;
 
     /** 状态：启用 / 停用。 */
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 12)
-    private String status = "ENABLED";
+    private Enums.ScheduleStatus status = Enums.ScheduleStatus.ENABLED;
 
     @Column(nullable = false)
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
@@ -86,12 +90,11 @@ public class PayoutSchedule {
     /** T+N 的 N；周结/月结按 7 / 30 天粗算，够跑演示 */
     public int settleDelayDays() {
         return switch (cycleType) {
-            case "T0" -> 0;
-            case "T1" -> 1;
-            case "T3" -> 3;
-            case "WEEKLY" -> 7;
-            case "MONTHLY" -> 30;
-            default -> 0;
+            case T0 -> 0;
+            case T1 -> 1;
+            case T3 -> 3;
+            case WEEKLY -> 7;
+            case MONTHLY -> 30;
         };
     }
 }

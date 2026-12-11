@@ -1,9 +1,12 @@
 package com.chaipay.auth.entity;
 
+import com.chaipay.common.enums.Enums;
 import com.chaipay.common.util.id.SnowflakeId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
@@ -44,15 +47,17 @@ public class SysUser {
     private String dept;
 
     /** 账号归属：PLATFORM 平台 / MERCHANT 商户 / AGENT 代理与服务商 */
+    @Enumerated(EnumType.STRING)
     @Column(name = "subject_type", nullable = false, length = 16)
-    private String subjectType = "PLATFORM";
+    private Enums.SubjectType subjectType = Enums.SubjectType.PLATFORM;
 
     /** 归属主体号：商户号 merchant_no / 代理号 agent_no，平台账号为空 */
     @Column(name = "subject_no", length = 40)
     private String subjectNo;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
-    private String status = "ACTIVE";
+    private Enums.UserStatus status = Enums.UserStatus.ACTIVE;
 
     @Column(name = "last_login_at")
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")

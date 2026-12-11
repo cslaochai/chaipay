@@ -25,20 +25,27 @@ public class RefundController {
     }
 
     /**
-     * 退款单列表，可按商户号与状态过滤。
+     * 退款单列表，可按商户号、原交易号与状态过滤。
      *
      * @param merchantNo 商户号，可空
+     * @param intentNo   原交易号，可空；交易详情里看这张单的退款记录就靠它
      * @param status     退款状态，可空
      * @param limit      返回条数，1~500
      * @return 退款单列表
      */
     @GetMapping
     public ApiResult<List<Refund>> list(@RequestParam(required = false) String merchantNo,
+                                        @RequestParam(required = false) String intentNo,
                                         @RequestParam(required = false) String status,
                                         @RequestParam(defaultValue = "100") int limit) {
-        List<Refund> source = (merchantNo == null || merchantNo.isBlank())
-                ? refunds.findAllByOrderByIdDesc()
-                : refunds.findByMerchantNoOrderByIdDesc(merchantNo);
+        List<Refund> source;
+        if (intentNo != null && !intentNo.isBlank()) {
+            source = refunds.findByIntentNoOrderByIdAsc(intentNo);
+        } else if (merchantNo == null || merchantNo.isBlank()) {
+            source = refunds.findAllByOrderByIdDesc();
+        } else {
+            source = refunds.findByMerchantNoOrderByIdDesc(merchantNo);
+        }
         int max = Math.max(1, Math.min(500, limit));
         return ApiResult.ok(source.stream()
                 .filter(r -> status == null || status.isBlank() || r.getStatus().name().equalsIgnoreCase(status))

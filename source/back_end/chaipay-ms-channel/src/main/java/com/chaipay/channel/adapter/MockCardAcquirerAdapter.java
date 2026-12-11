@@ -5,7 +5,6 @@ import com.chaipay.common.enums.Enums;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
-import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * 模拟卡收单行。用 attemptNo 做确定性散列，保证「同一次尝试重放结果一致」，

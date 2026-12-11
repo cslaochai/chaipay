@@ -1,9 +1,12 @@
 package com.chaipay.merchant.entity;
 
+import com.chaipay.common.enums.Enums;
 import com.chaipay.common.util.id.SnowflakeId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
@@ -58,12 +61,14 @@ public class Merchant {
     private long fixedFeeMinor;
 
     /** 风控等级：LOW / NORMAL / HIGH，影响路由与人工审核策略。 */
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
-    private String riskLevel = "NORMAL";
+    private Enums.RiskLevel riskLevel = Enums.RiskLevel.NORMAL;
 
     /** 商户状态：ACTIVE 可收款，SUSPENDED 暂停，CLOSED 注销。 */
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 12)
-    private String status = "ACTIVE";
+    private Enums.MerchantStatus status = Enums.MerchantStatus.ACTIVE;
 
     /** 进件时间。 */
     @Column(nullable = false)

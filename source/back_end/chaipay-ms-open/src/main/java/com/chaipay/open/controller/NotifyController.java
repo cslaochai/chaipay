@@ -55,7 +55,7 @@ public class NotifyController {
     public ApiResult<ChaipayNotifyTask> retryTask(@PathVariable Long id) {
         ChaipayNotifyTask task = tasks.findById(id)
                 .orElseThrow(() -> new BizException(HttpStatus.NOT_FOUND, "通知任务不存在：" + id));
-        task.setState(ChaipayNotifyTask.PENDING);
+        task.setState(Enums.ChaipayNotifyStatus.PENDING);
         task.setAttempt(0);
         task.setLastResponse("人工重发");
         task.setNextRetryAt(LocalDateTime.now());
