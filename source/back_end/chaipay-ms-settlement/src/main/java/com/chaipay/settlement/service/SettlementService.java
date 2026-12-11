@@ -1,12 +1,13 @@
 package com.chaipay.settlement.service;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chaipay.common.enums.Enums;
 import com.chaipay.common.exception.BizException;
 import com.chaipay.common.util.IdGen;
 import com.chaipay.ledger.dto.PostingDTO;
 import com.chaipay.ledger.entity.LedgerAccount;
 import com.chaipay.ledger.entity.LedgerEntry;
-import com.chaipay.ledger.repository.LedgerEntryRepository;
+import com.chaipay.ledger.mapper.LedgerEntryMapper;
 import com.chaipay.ledger.service.LedgerService;
 import com.chaipay.outbox.OutboxService;
 import com.chaipay.payment.entity.PaymentAttempt;
@@ -46,13 +47,13 @@ public class SettlementService {
     private final SettlementBatchRepository batches;
     private final SettlementItemRepository items;
     private final LedgerService ledgerService;
-    private final LedgerEntryRepository entries;
+    private final LedgerEntryMapper entries;
     private final OutboxService outbox;
     private final PayoutScheduleRepository schedules;
 
     public SettlementService(PaymentAttemptRepository attempts, PaymentIntentRepository intents,
                              SettlementBatchRepository batches, SettlementItemRepository items,
-                             LedgerService ledgerService, LedgerEntryRepository entries, OutboxService outbox,
+                             LedgerService ledgerService, LedgerEntryMapper entries, OutboxService outbox,
                              PayoutScheduleRepository schedules) {
         this.attempts = attempts;
         this.intents = intents;
@@ -268,7 +269,10 @@ public class SettlementService {
 
     /** 打款记录。账本里只有 MERCHANT_PAYOUT 分录，没有单独的打款表，页面口径以此为准 */
     public List<PayoutRow> payouts() {
-        return entries.findByBizTypeOrderByIdDesc(Enums.LedgerBizType.MERCHANT_PAYOUT).stream()
+        return entries.selectList(Wrappers.<LedgerEntry>lambdaQuery()
+                        .eq(LedgerEntry::getBizType, Enums.LedgerBizType.MERCHANT_PAYOUT)
+                        .orderByDesc(LedgerEntry::getId))
+                .stream()
                 .filter(e -> e.getDirection() == Enums.Direction.DEBIT)
                 .limit(200)
                 .map(e -> {

@@ -27,6 +27,18 @@ spring:
 server:
   port: 8099
 
+# 持久层：MyBatis-Plus。列名下发划线转驼峰，主键统一雪花号（ASSIGN_ID）
+mybatis-plus:
+  global-config:
+    banner: false
+    db-config:
+      id-type: assign_id
+      table-underline: true
+  configuration:
+    map-underscore-to-camel-case: true
+    # SQL 日志默认不打，排查时把 org.apache.ibatis 的 level 调成 DEBUG 即可
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+
 springdoc:
   swagger-ui:
     path: /swagger-ui.html

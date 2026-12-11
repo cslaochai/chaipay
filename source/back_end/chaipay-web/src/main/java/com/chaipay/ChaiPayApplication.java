@@ -1,6 +1,7 @@
 package com.chaipay;
 
 import com.chaipay.open.config.ChaipayProperties;
+import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.domain.EntityScan;
@@ -19,6 +20,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @SpringBootApplication(scanBasePackages = "com.chaipay")
 @EntityScan(basePackages = "com.chaipay")
 @EnableJpaRepositories(basePackages = "com.chaipay")
+@MapperScan("com.chaipay.**.mapper")
 @ConfigurationPropertiesScan(basePackages = "com.chaipay")
 @EnableConfigurationProperties(ChaipayProperties.class)
 @EnableScheduling

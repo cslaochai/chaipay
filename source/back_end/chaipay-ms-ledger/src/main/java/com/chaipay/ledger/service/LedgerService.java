@@ -1,18 +1,20 @@
 package com.chaipay.ledger.service;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chaipay.common.enums.Enums;
 import com.chaipay.common.exception.BizException;
 import com.chaipay.common.util.IdGen;
 import com.chaipay.ledger.dto.PostingDTO;
 import com.chaipay.ledger.entity.LedgerAccount;
 import com.chaipay.ledger.entity.LedgerEntry;
-import com.chaipay.ledger.repository.LedgerAccountRepository;
-import com.chaipay.ledger.repository.LedgerEntryRepository;
+import com.chaipay.ledger.mapper.LedgerAccountMapper;
+import com.chaipay.ledger.mapper.LedgerEntryMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * 双分录账本内核。
@@ -22,12 +24,12 @@ import java.util.List;
 @Service
 public class LedgerService {
 
-    private final LedgerAccountRepository accountRepository;
-    private final LedgerEntryRepository entryRepository;
+    private final LedgerAccountMapper accountMapper;
+    private final LedgerEntryMapper entryMapper;
 
-    public LedgerService(LedgerAccountRepository accountRepository, LedgerEntryRepository entryRepository) {
-        this.accountRepository = accountRepository;
-        this.entryRepository = entryRepository;
+    public LedgerService(LedgerAccountMapper accountMapper, LedgerEntryMapper entryMapper) {
+        this.accountMapper = accountMapper;
+        this.entryMapper = entryMapper;
     }
 
     /**
@@ -80,53 +82,59 @@ public class LedgerService {
             entry.setCurrency(p.currency());
             entry.setBizType(bizType);
             entry.setRefNo(refNo);
-            entryRepository.save(entry);
+            entryMapper.insert(entry);
         }
         return txnId;
     }
 
     /** 供上层预热科目用：并发首次记账时两个线程同时建同一个科目，会撞唯一键 */
     public void ensureAccount(PostingDTO p) {
-        accountRepository.findByAccountNo(p.accountNo()).orElseGet(() -> {
-            LedgerAccount account = new LedgerAccount();
-            account.setAccountNo(p.accountNo());
-            account.setName(p.accountName());
-            account.setType(p.accountType());
-            account.setCurrency(p.currency());
-            account.setOwnerRef(p.accountName());
-            return accountRepository.save(account);
-        });
+        LedgerAccount exists = accountMapper.selectOne(
+                Wrappers.<LedgerAccount>lambdaQuery().eq(LedgerAccount::getAccountNo, p.accountNo()));
+        if (exists != null) {
+            return;
+        }
+        LedgerAccount account = new LedgerAccount();
+        account.setAccountNo(p.accountNo());
+        account.setName(p.accountName());
+        account.setType(p.accountType());
+        account.setCurrency(p.currency());
+        account.setOwnerRef(p.accountName());
+        accountMapper.insert(account);
     }
 
     /** 科目余额：借减贷，按科目类型解读正负。 */
     public long balanceOf(String accountNo) {
-        return entryRepository.balanceOf(accountNo);
+        return entryMapper.balanceOf(accountNo);
     }
 
     /** 查一笔记账批次的全部分录。 */
     public List<LedgerEntry> entriesOfTxn(String txnId) {
-        return entryRepository.findByTxnIdOrderByIdAsc(txnId);
+        return entryMapper.selectList(Wrappers.<LedgerEntry>lambdaQuery()
+                .eq(LedgerEntry::getTxnId, txnId)
+                .orderByAsc(LedgerEntry::getId));
     }
 
     /** 按业务单号查分录，用于「这笔支付在账上怎么走的」追溯。 */
     public List<LedgerEntry> entriesOfRef(String refNo) {
-        return entryRepository.findAllByOrderByIdDesc().stream()
-                .filter(e -> e.getRefNo().equals(refNo))
-                .toList();
+        return entryMapper.selectList(Wrappers.<LedgerEntry>lambdaQuery()
+                .eq(LedgerEntry::getRefNo, refNo)
+                .orderByDesc(LedgerEntry::getId));
     }
 
     /** 全部科目，按编码排序。 */
     public List<LedgerAccount> accounts() {
-        return accountRepository.findAllByOrderByAccountNoAsc();
+        return accountMapper.selectList(Wrappers.<LedgerAccount>lambdaQuery()
+                .orderByAsc(LedgerAccount::getAccountNo));
     }
 
     /** 试算平衡：逐币种比对借贷合计，diff 应为 0。 */
     public List<TrialBalanceRow> trialBalance() {
-        return entryRepository.trialBalance().stream()
+        return entryMapper.trialBalance().stream()
                 .map(row -> {
-                    String currency = (String) row[0];
-                    long debit = ((Number) row[1]).longValue();
-                    long credit = ((Number) row[2]).longValue();
+                    String currency = String.valueOf(row.get("currency"));
+                    long debit = ((Number) row.get("debit")).longValue();
+                    long credit = ((Number) row.get("credit")).longValue();
                     return new TrialBalanceRow(currency, debit, credit, debit - credit, debit == credit);
                 })
                 .toList();
