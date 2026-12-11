@@ -27,7 +27,8 @@ const routes = [
 
   { path: '/system/users', component: () => import('@/views/system/users/index.vue'), meta: { title: '用户管理', perm: 'system:user:view' } },
   { path: '/system/roles', component: () => import('@/views/system/roles/index.vue'), meta: { title: '角色权限', perm: 'system:role:view' } },
-  { path: '/system/login-logs', component: () => import('@/views/system/logs/index.vue'), meta: { title: '登录日志', perm: 'system:log:view' } }
+  { path: '/system/login-logs', component: () => import('@/views/system/logs/index.vue'), meta: { title: '登录日志', perm: 'system:log:view' } },
+  { path: '/system/audit', component: () => import('@/views/system/audit/index.vue'), meta: { title: '操作审计', perm: 'audit:view' } }
 ]
 
 const router = createRouter({

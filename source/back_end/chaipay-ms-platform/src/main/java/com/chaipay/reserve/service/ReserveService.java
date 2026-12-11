@@ -1,5 +1,6 @@
 package com.chaipay.reserve.service;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chaipay.common.enums.Enums;
 import com.chaipay.common.exception.BizException;
 import com.chaipay.common.util.IdGen;
@@ -14,10 +15,10 @@ import com.chaipay.settlement.entity.SettlementBatch;
 import com.chaipay.settlement.entity.SettlementHold;
 import com.chaipay.settlement.entity.SettlementItem;
 import com.chaipay.settlement.entity.SettlementRelease;
+import com.chaipay.settlement.mapper.SettlementHoldMapper;
+import com.chaipay.settlement.mapper.SettlementReleaseMapper;
 import com.chaipay.settlement.repository.SettlementBatchRepository;
-import com.chaipay.settlement.repository.SettlementHoldRepository;
 import com.chaipay.settlement.repository.SettlementItemRepository;
-import com.chaipay.settlement.repository.SettlementReleaseRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -41,8 +42,8 @@ public class ReserveService {
 
     private static final Logger log = LoggerFactory.getLogger(ReserveService.class);
 
-    private final SettlementHoldRepository holds;
-    private final SettlementReleaseRepository releases;
+    private final SettlementHoldMapper holds;
+    private final SettlementReleaseMapper releases;
     private final SettlementBatchRepository batches;
     private final SettlementItemRepository batchItems;
     private final PaymentIntentRepository intents;
@@ -50,7 +51,7 @@ public class ReserveService {
     private final LedgerService ledgerService;
     private final OutboxService outbox;
 
-    public ReserveService(SettlementHoldRepository holds, SettlementReleaseRepository releases,
+    public ReserveService(SettlementHoldMapper holds, SettlementReleaseMapper releases,
                           SettlementBatchRepository batches, SettlementItemRepository batchItems,
                           PaymentIntentRepository intents, MerchantRepository merchants,
                           LedgerService ledgerService, OutboxService outbox) {
@@ -74,16 +75,15 @@ public class ReserveService {
     public List<HoldRow> holds(String merchantNo, String status) {
         boolean byMerchant = merchantNo != null && !merchantNo.isBlank();
         Enums.HoldStatus target = parseStatus(status);
-        List<SettlementHold> source;
-        if (byMerchant && target != null) {
-            source = holds.findByMerchantNoAndStatusOrderByIdDesc(merchantNo.trim(), target);
-        } else if (byMerchant) {
-            source = holds.findByMerchantNoOrderByIdDesc(merchantNo.trim());
-        } else if (target != null) {
-            source = holds.findByStatusOrderByIdDesc(target);
-        } else {
-            source = holds.findAllByOrderByIdDesc();
+        var query = Wrappers.<SettlementHold>lambdaQuery();
+        if (byMerchant) {
+            query.eq(SettlementHold::getMerchantNo, merchantNo.trim());
         }
+        if (target != null) {
+            query.eq(SettlementHold::getStatus, target);
+        }
+        query.orderByDesc(SettlementHold::getId);
+        List<SettlementHold> source = holds.selectList(query);
         Map<String, String> names = merchantNames(source);
         return source.stream().map(h -> row(h, names.get(h.getMerchantNo()))).toList();
     }
@@ -93,7 +93,8 @@ public class ReserveService {
      */
     public List<SummaryRow> summary() {
         Map<String, long[]> agg = new TreeMap<>();
-        for (SettlementHold hold : holds.findAllByOrderByIdDesc()) {
+        for (SettlementHold hold : holds.selectList(
+                Wrappers.<SettlementHold>lambdaQuery().orderByDesc(SettlementHold::getId))) {
             long[] v = agg.computeIfAbsent(hold.getCurrency(), k -> new long[4]);
             if (hold.getStatus() == Enums.HoldStatus.HOLDING) {
                 v[0] += hold.getAmountMinor();
@@ -116,9 +117,13 @@ public class ReserveService {
      * @return 释放记录
      */
     public List<SettlementRelease> releases(String holdNo) {
-        return holdNo == null || holdNo.isBlank()
-                ? releases.findAllByOrderByIdDesc()
-                : releases.findByHoldNoOrderByIdDesc(holdNo.trim());
+        if (holdNo == null || holdNo.isBlank()) {
+            return releases.selectList(
+                    Wrappers.<SettlementRelease>lambdaQuery().orderByDesc(SettlementRelease::getId));
+        }
+        return releases.selectList(Wrappers.<SettlementRelease>lambdaQuery()
+                .eq(SettlementRelease::getHoldNo, holdNo.trim())
+                .orderByDesc(SettlementRelease::getId));
     }
 
     /**
@@ -148,7 +153,8 @@ public class ReserveService {
     public List<HoldRow> accrueForBatch(String batchNo) {
         SettlementBatch batch = batches.findByBatchNo(batchNo)
                 .orElseThrow(() -> new BizException(HttpStatus.NOT_FOUND, "结算批次不存在：" + batchNo));
-        if (holds.existsByReasonContaining(batchNo)) {
+        if (holds.selectCount(Wrappers.<SettlementHold>lambdaQuery()
+                .like(SettlementHold::getReason, batchNo)) > 0) {
             throw new BizException(HttpStatus.BAD_REQUEST, "该批次已计提过保证金：" + batchNo);
         }
 
@@ -204,7 +210,9 @@ public class ReserveService {
     public List<HoldRow> releaseDue() {
         List<HoldRow> released = new ArrayList<>();
         LocalDateTime now = LocalDateTime.now();
-        for (SettlementHold hold : holds.findByStatusOrderByIdDesc(Enums.HoldStatus.HOLDING)) {
+        for (SettlementHold hold : holds.selectList(Wrappers.<SettlementHold>lambdaQuery()
+                .eq(SettlementHold::getStatus, Enums.HoldStatus.HOLDING)
+                .orderByDesc(SettlementHold::getId))) {
             if (hold.getHoldType() != Enums.HoldType.RESERVE) {
                 continue;
             }
@@ -253,7 +261,7 @@ public class ReserveService {
                 Enums.AccountType.LIABILITY, amountMinor, currency));
         ledgerService.post(Enums.LedgerBizType.RESERVE_HOLD, hold.getHoldNo(), postings);
 
-        holds.save(hold);
+        holds.insert(hold);
         outbox.publish("settlement.reserve.held", hold.getHoldNo(),
                 String.format("{\"holdNo\":\"%s\",\"merchantNo\":\"%s\",\"amount\":%d,\"currency\":\"%s\",\"type\":\"%s\"}",
                         hold.getHoldNo(), merchantNo, amountMinor, currency, type.name()));
@@ -263,8 +271,11 @@ public class ReserveService {
     }
 
     private SettlementHold releaseOne(String holdNo) {
-        SettlementHold hold = holds.findByHoldNo(holdNo)
-                .orElseThrow(() -> new BizException(HttpStatus.NOT_FOUND, "暂扣不存在：" + holdNo));
+        SettlementHold hold = holds.selectOne(Wrappers.<SettlementHold>lambdaQuery()
+                .eq(SettlementHold::getHoldNo, holdNo));
+        if (hold == null) {
+            throw new BizException(HttpStatus.NOT_FOUND, "暂扣不存在：" + holdNo);
+        }
         if (hold.getStatus() != Enums.HoldStatus.HOLDING) {
             throw new BizException(HttpStatus.BAD_REQUEST, "该暂扣已释放：" + holdNo);
         }
@@ -283,10 +294,10 @@ public class ReserveService {
         release.setHoldNo(hold.getHoldNo());
         release.setAmountMinor(amount);
         release.setReleasedAt(LocalDateTime.now());
-        releases.save(release);
+        releases.insert(release);
 
         hold.setStatus(Enums.HoldStatus.RELEASED);
-        holds.save(hold);
+        holds.updateById(hold);
         outbox.publish("settlement.reserve.released", releaseNo,
                 String.format("{\"releaseNo\":\"%s\",\"holdNo\":\"%s\",\"amount\":%d,\"currency\":\"%s\"}",
                         releaseNo, hold.getHoldNo(), amount, hold.getCurrency()));

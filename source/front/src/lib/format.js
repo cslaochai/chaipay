@@ -389,6 +389,39 @@ export function reportCategoryText(v) {
   return REPORT_CATEGORY[v] || v || '-'
 }
 
+/** 审计模块：后端按接口路径推导，这里只做中文对照 */
+export const AUDIT_MODULE = {
+  MERCHANT: '商户', SETTLEMENT: '结算', PAYMENT: '交易', REFUND: '退款',
+  RISK: '风控', REPORT: '报表', DISPUTE: '拒付', ACCOUNT: '账户',
+  CHANNEL: '通道', FX: '汇率', RECON: '对账', NOTIFY: '通知',
+  SYSTEM: '系统', CHAIPAY: '财付宝', LEDGER: '账本', ANOMALY: '异常', TICKET: '工单'
+}
+
+export function auditModuleText(v) {
+  return AUDIT_MODULE[v] || v || '-'
+}
+
+/** 审计动作 */
+export const AUDIT_ACTION = {
+  CREATE: '新增', UPDATE: '修改', DELETE: '删除', RUN: '跑批', ACCRUE: '计提',
+  RELEASE: '释放', TOGGLE: '启停', APPROVE: '通过', REJECT: '驳回',
+  SUBMIT: '提交', CLOSE: '关闭', RETRY: '重试', COMPLETE: '完成',
+  CANCEL: '撤销', CONFIRM: '确认', HANDLE: '处理', FREEZE: '冻结',
+  UNFREEZE: '解冻', PAYOUT: '打款', GENERATE: '生成', ROTATE: '轮换',
+  RESOLVE: '差错处理', TEST: '试算', SYNC: '同步'
+}
+
+export function auditActionText(v) {
+  return AUDIT_ACTION[v] || v || '-'
+}
+
+export function auditActionType(v) {
+  if (v === 'RUN' || v === 'PAYOUT' || v === 'RELEASE' || v === 'APPROVE') return 'success'
+  if (v === 'DELETE' || v === 'REJECT' || v === 'FREEZE') return 'danger'
+  if (v === 'UPDATE' || v === 'TOGGLE') return 'warning'
+  return 'info'
+}
+
 export function strategyText(v) {
   return STRATEGY[v] || v || '-'
 }

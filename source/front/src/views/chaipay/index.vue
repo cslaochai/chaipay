@@ -60,7 +60,7 @@ async function precreate() {
       currency: form.currency,
       country: form.country,
       subject: form.subject || undefined
-    })
+    }, '运营控制台代客下单')
     current.value = vo
     await load()
     ElMessage.success('已出码，等待买家付款')

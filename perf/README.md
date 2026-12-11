@@ -1,38 +1,56 @@
 # 压测
 
-JMeter 5.6.3，装在本机 `C:\tools\apache-jmeter-5.6.3`。
+JMeter 5.6.3，装在 `D:\tool_jmeter\apache-jmeter-5.6.3`。
 
-## 用法
+桌面有两个入口：
+
+- **Apache JMeter**：打开图形界面，空计划
+- **ChaiPay 压测计划**：菜单，选一个直接载入对应场景
+
+## 三个测试计划
+
+| 文件 | 压什么 | 写库 |
+|---|---|---|
+| `readonly.jmx` | GET /api/payments 列表 | 否 |
+| `chaipay-payment.jmx` | POST /api/payments 下单 | 是 |
+| `mixed.jmx` | 读 30 并发 + 写 20 并发 | 是 |
+
+每个计划都是三层结构：Test Plan 变量 → 前置线程组（登录一次拿 JWT）→ 业务线程组。
+
+## 图形界面怎么用
+
+双击桌面「ChaiPay 压测计划」，输入 1 / 2 / 3，JMeter 打开并载入计划。
+
+界面上：
+
+1. 左侧树展开，能看到「前置：登录取令牌」和业务线程组
+2. 点工具栏绿色三角开始，红色方块停
+3. 跑完看下方「聚合报告」，有平均、中位、90%、95%、99% 和吞吐量
+4. 改并发：点业务线程组，右侧改线程数和时长，不用改脚本
+
+压测时不要在图形界面里跑大数据量，界面本身吃内存。真压用下面的命令行。
+
+## 命令行
 
 ```
-run.bat [host] [port] [threads] [duration]
+run.bat                                  默认 127.0.0.1:8099，20 并发 30 秒
+run.bat 192.168.88.1 8099 50 60          VMware NAT 打宿主机
+run.bat 192.168.0.101 8099 50 60         桥接网络
+run.bat 127.0.0.1 8098 50 60             打 Docker 映射端口
 ```
 
-默认 `127.0.0.1 8099 20 30`。
+跑完看 `report\index.html`。
 
-| 目标 | 命令 |
-|---|---|
-| 本机后端 | `run.bat` |
-| VMware NAT 访问宿主机 | `run.bat 192.168.88.1 8099 50 60` |
-| 桥接网络 | `run.bat 192.168.0.101 8099 50 60` |
-| Docker 容器 | `run.bat 127.0.0.1 8098 50 60` |
+## 参数
 
-跑完看 `report\index.html`，里面是 TPS、响应时间分位、错误率。
+`host`、`port`、`username`、`password`、`merchantNo`、`currency`、`threads`、`duration` 都是 Test Plan 用户定义变量，命令行用 `-Jname=value` 覆盖，例如：
 
-## 压测内容
-
-前置线程组执行一次登录拿 JWT，写入全局属性 `payToken`，之后所有下单线程复用。
-
-下单线程组按固定时长循环打 `POST /api/payments`，每单：
-
-- `Idempotency-Key` 用 `${__UUID()}`，保证不吃幂等回放
-- `orderNo` 用 `LOAD-${__UUID()}`
-- 断言 `$.code == 200`
-
-可调参数：`-JmerchantNo`、`-Jcurrency`、`-JamountMinor`、`-Jusername`、`-Jpassword`。
+```
+jmeter -n -t readonly.jmx -Jthreads=100 -Jduration=120 -l r.jtl -e -o report
+```
 
 ## 注意
 
-下单是写链路，每单会落 intent、attempt、账本分录、outbox。50 并发跑 60 秒大约是六万单，跑之前先想好清理。造出来的单 `orderNo` 统一以 `LOAD-` 开头，便于定位。
+下单是写链路，每单落 intent、attempt、账本分录、outbox。造出来的单 `orderNo` 前缀是 `LOAD-`（单场景）或 `MIX-`（混合场景），清理时按前缀找。
 
-压测时不要开 JMeter 的图形界面，必须走 `-n` 命令行模式。
+压测前确认后端在跑，`http://127.0.0.1:8099` 能通。服务没起的话全是连接被拒。

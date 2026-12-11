@@ -25,7 +25,6 @@ export const api = {
 
   payments: payment.list,
   payment: payment.detail,
-  createPayment: payment.create,
   capture: payment.capture,
   cancel: payment.cancel,
   refund: payment.refund,

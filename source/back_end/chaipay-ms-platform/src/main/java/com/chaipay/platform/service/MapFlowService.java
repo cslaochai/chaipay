@@ -116,7 +116,7 @@ public class MapFlowService {
         LocalDateTime dayStart = LocalDate.now().atStartOfDay();
         LocalDateTime dayEnd = LocalDate.now().plusDays(1).atStartOfDay();
 
-        Object[] agg = intents.domesticSummary(dayStart, SETTLED);
+        Object[] agg = firstRow(intents.domesticSummary(dayStart, SETTLED));
         long totalCount = num(agg, 0);
         long totalAmount = num(agg, 1);
 
@@ -134,7 +134,7 @@ public class MapFlowService {
 
         // HIS 收费台的扫码付款落的是 chaipay_trade 而不是收单 intent：
         // 本地医院不支持跨境，它只会出现在国内图上
-        Object[] his = chaipayTrades.paidSummaryBetween(dayStart, dayEnd);
+        Object[] his = firstRow(chaipayTrades.paidSummaryBetween(dayStart, dayEnd));
         totalCount += num(his, 0);
         totalAmount += num(his, 1);
         for (ChaipayTrade trade : chaipayTrades.recentPaidBetween(dayStart, dayEnd, PageRequest.of(0, SAMPLE_ROWS))) {
@@ -165,6 +165,11 @@ public class MapFlowService {
 
     private static long num(Object[] row, int idx) {
         return row == null || idx >= row.length ? 0L : num(row[idx]);
+    }
+
+    /** 聚合列表只取第一行；无结果时返回 null，由 num 兜底为 0。 */
+    private static Object[] firstRow(List<Object[]> rows) {
+        return rows == null || rows.isEmpty() ? null : rows.get(0);
     }
 
     /**

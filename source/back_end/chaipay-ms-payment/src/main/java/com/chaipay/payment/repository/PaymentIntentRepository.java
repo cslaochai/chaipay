@@ -73,7 +73,7 @@ public interface PaymentIntentRepository extends JpaRepository<PaymentIntent, Lo
             + "where p.status in :statuses and p.capturedAt >= :since "
             + "and (p.country = 'CN' or p.currency = 'CNY') "
             + "and (p.channelCode is null or p.channelCode <> 'CH_CHAIPAY')")
-    Object[] domesticSummary(LocalDateTime since, Collection<Enums.PaymentStatus> statuses);
+    List<Object[]> domesticSummary(LocalDateTime since, Collection<Enums.PaymentStatus> statuses);
 
     /** 国内图逐笔飞线：城市归属靠单号散列，SQL 分不了组，只取最近一段在内存里散列。 */
     @Query("select p from PaymentIntent p where p.status in :statuses and p.capturedAt >= :since "

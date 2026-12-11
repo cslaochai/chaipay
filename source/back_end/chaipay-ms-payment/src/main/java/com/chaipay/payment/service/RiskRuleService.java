@@ -1,11 +1,12 @@
 package com.chaipay.payment.service;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chaipay.common.enums.Enums;
 import com.chaipay.common.exception.BizException;
 import com.chaipay.common.util.IdGen;
 import com.chaipay.fx.support.CurrencyMeta;
 import com.chaipay.payment.entity.RiskRule;
-import com.chaipay.payment.repository.RiskRuleRepository;
+import com.chaipay.payment.mapper.RiskRuleMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -41,9 +42,9 @@ public class RiskRuleService implements ApplicationRunner {
 
     private static final Set<String> FIELDS = Set.of("amount", "country", "cardbin", "currency", "risklevel");
 
-    private final RiskRuleRepository rules;
+    private final RiskRuleMapper rules;
 
-    public RiskRuleService(RiskRuleRepository rules) {
+    public RiskRuleService(RiskRuleMapper rules) {
         this.rules = rules;
     }
 
@@ -56,7 +57,7 @@ public class RiskRuleService implements ApplicationRunner {
     }
 
     private void seed() {
-        if (rules.count() > 0) {
+        if (rules.selectCount(null) > 0) {
             return;
         }
         RiskRule rule = new RiskRule();
@@ -67,7 +68,7 @@ public class RiskRuleService implements ApplicationRunner {
         rule.setAction(Enums.RiskAction.REVIEW);
         rule.setPriority(100);
         rule.setEnabled(false);
-        rules.save(rule);
+        rules.insert(rule);
         log.info("risk rule seed: 1 demo rule created");
     }
 
@@ -76,7 +77,9 @@ public class RiskRuleService implements ApplicationRunner {
      */
     public List<RiskRule> list() {
         Map<String, RiskRule> latest = new LinkedHashMap<>();
-        for (RiskRule rule : rules.findAllByOrderByRuleNoAscVersionDesc()) {
+        for (RiskRule rule : rules.selectList(Wrappers.<RiskRule>lambdaQuery()
+                .orderByAsc(RiskRule::getRuleNo)
+                .orderByDesc(RiskRule::getVersion))) {
             latest.putIfAbsent(rule.getRuleNo(), rule);
         }
         return latest.values().stream()
@@ -111,13 +114,15 @@ public class RiskRuleService implements ApplicationRunner {
         int version = 1;
         String no = ruleNo == null ? "" : ruleNo.trim();
         if (!no.isEmpty()) {
-            List<RiskRule> history = rules.findByRuleNoOrderByVersionDesc(no);
+            List<RiskRule> history = rules.selectList(Wrappers.<RiskRule>lambdaQuery()
+                    .eq(RiskRule::getRuleNo, no)
+                    .orderByDesc(RiskRule::getVersion));
             if (!history.isEmpty()) {
                 version = history.getFirst().getVersion() + 1;
                 for (RiskRule old : history) {
                     old.setEnabled(false);
                     old.setEffectiveTo(LocalDateTime.now());
-                    rules.save(old);
+                    rules.updateById(old);
                 }
             }
         } else {
@@ -133,10 +138,10 @@ public class RiskRuleService implements ApplicationRunner {
         rule.setPriority(order);
         rule.setVersion(version);
         rule.setEnabled(true);
-        RiskRule saved = rules.save(rule);
+        rules.insert(rule);
         log.info("risk rule saved no={} version={} action={} expr={}",
-                saved.getRuleNo(), version, saved.getAction(), saved.getExpression());
-        return saved;
+                rule.getRuleNo(), version, rule.getAction(), rule.getExpression());
+        return rule;
     }
 
     /**
@@ -148,8 +153,9 @@ public class RiskRuleService implements ApplicationRunner {
     @Transactional
     public RiskRule toggle(String ruleNo) {
         RiskRule rule = latest(ruleNo);
-        rule.setEnabled(!rule.isEnabled());
-        return rules.save(rule);
+        rule.setEnabled(!Boolean.TRUE.equals(rule.getEnabled()));
+        rules.updateById(rule);
+        return rule;
     }
 
     /**
@@ -160,7 +166,10 @@ public class RiskRuleService implements ApplicationRunner {
      */
     public Hit evaluate(Ctx ctx) {
         LocalDateTime now = LocalDateTime.now();
-        for (RiskRule rule : rules.findByEnabledTrueOrderByPriorityAscIdAsc()) {
+        for (RiskRule rule : rules.selectList(Wrappers.<RiskRule>lambdaQuery()
+                .eq(RiskRule::getEnabled, true)
+                .orderByAsc(RiskRule::getPriority)
+                .orderByAsc(RiskRule::getId))) {
             if (rule.getEffectiveFrom() != null && rule.getEffectiveFrom().isAfter(now)) {
                 continue;
             }
@@ -320,8 +329,13 @@ public class RiskRuleService implements ApplicationRunner {
     }
 
     private RiskRule latest(String ruleNo) {
-        return rules.findByRuleNoOrderByVersionDesc(ruleNo).stream().findFirst()
-                .orElseThrow(() -> new BizException(HttpStatus.NOT_FOUND, "风控规则不存在：" + ruleNo));
+        List<RiskRule> versions = rules.selectList(Wrappers.<RiskRule>lambdaQuery()
+                .eq(RiskRule::getRuleNo, ruleNo)
+                .orderByDesc(RiskRule::getVersion));
+        if (versions.isEmpty()) {
+            throw new BizException(HttpStatus.NOT_FOUND, "风控规则不存在：" + ruleNo);
+        }
+        return versions.getFirst();
     }
 
     private <E extends Enum<E>> E parseEnum(Class<E> type, String value, E fallback, String label) {

@@ -1,5 +1,6 @@
 package com.chaipay.report.service;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chaipay.common.enums.Enums;
 import com.chaipay.common.exception.BizException;
 import com.chaipay.common.util.IdGen;
@@ -7,8 +8,8 @@ import com.chaipay.payment.entity.PaymentIntent;
 import com.chaipay.payment.repository.PaymentIntentRepository;
 import com.chaipay.report.entity.ReportInstance;
 import com.chaipay.report.entity.ReportTemplate;
-import com.chaipay.report.repository.ReportInstanceRepository;
-import com.chaipay.report.repository.ReportTemplateRepository;
+import com.chaipay.report.mapper.ReportInstanceMapper;
+import com.chaipay.report.mapper.ReportTemplateMapper;
 import com.chaipay.settlement.entity.SettlementBatch;
 import com.chaipay.settlement.repository.SettlementBatchRepository;
 import org.slf4j.Logger;
@@ -46,12 +47,12 @@ public class ReportService implements ApplicationRunner {
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
-    private final ReportTemplateRepository templates;
-    private final ReportInstanceRepository instances;
+    private final ReportTemplateMapper templates;
+    private final ReportInstanceMapper instances;
     private final PaymentIntentRepository intents;
     private final SettlementBatchRepository batches;
 
-    public ReportService(ReportTemplateRepository templates, ReportInstanceRepository instances,
+    public ReportService(ReportTemplateMapper templates, ReportInstanceMapper instances,
                          PaymentIntentRepository intents, SettlementBatchRepository batches) {
         this.templates = templates;
         this.instances = instances;
@@ -68,12 +69,12 @@ public class ReportService implements ApplicationRunner {
     }
 
     private void seedTemplates() {
-        if (templates.count() > 0) {
+        if (templates.selectCount(null) > 0) {
             return;
         }
-        templates.save(template("RPT_TRADE", "交易明细报表", Enums.ReportCategory.TRADE, "payment_intent 按创建时间"));
-        templates.save(template("RPT_SETTLE", "结算批次报表", Enums.ReportCategory.SETTLE, "settlement_batch 按结算日"));
-        templates.save(template("RPT_FEE", "手续费汇总报表", Enums.ReportCategory.FEE, "payment_intent 按日聚合"));
+        templates.insert(template("RPT_TRADE", "交易明细报表", Enums.ReportCategory.TRADE, "payment_intent 按创建时间"));
+        templates.insert(template("RPT_SETTLE", "结算批次报表", Enums.ReportCategory.SETTLE, "settlement_batch 按结算日"));
+        templates.insert(template("RPT_FEE", "手续费汇总报表", Enums.ReportCategory.FEE, "payment_intent 按日聚合"));
         log.info("report seed: 3 templates created");
     }
 
@@ -81,14 +82,16 @@ public class ReportService implements ApplicationRunner {
      * 可用模板列表。
      */
     public List<ReportTemplate> templates() {
-        return templates.findAllByOrderByIdAsc();
+        return templates.selectList(Wrappers.<ReportTemplate>lambdaQuery()
+                .orderByAsc(ReportTemplate::getId));
     }
 
     /**
      * 下载中心：按生成时间倒序。
      */
     public List<ReportInstance> instances() {
-        return instances.findAllByOrderByIdDesc();
+        return instances.selectList(Wrappers.<ReportInstance>lambdaQuery()
+                .orderByDesc(ReportInstance::getId));
     }
 
     /**
@@ -100,8 +103,11 @@ public class ReportService implements ApplicationRunner {
      * @return 报表实例
      */
     public ReportInstance generate(String templateNo, LocalDate from, LocalDate to) {
-        ReportTemplate template = templates.findByTemplateNo(templateNo)
-                .orElseThrow(() -> new BizException(HttpStatus.NOT_FOUND, "报表模板不存在：" + templateNo));
+        ReportTemplate template = templates.selectOne(Wrappers.<ReportTemplate>lambdaQuery()
+                .eq(ReportTemplate::getTemplateNo, templateNo));
+        if (template == null) {
+            throw new BizException(HttpStatus.NOT_FOUND, "报表模板不存在：" + templateNo);
+        }
         if (template.getStatus() != Enums.TemplateStatus.ENABLED) {
             throw new BizException(HttpStatus.BAD_REQUEST, "模板已停用：" + template.getTemplateName());
         }
@@ -111,7 +117,7 @@ public class ReportService implements ApplicationRunner {
         instance.setTemplateNo(templateNo);
         instance.setParams(params(from, to));
         instance.setStatus(Enums.ReportInstanceStatus.GENERATING);
-        instances.save(instance);
+        instances.insert(instance);
 
         try {
             String csv = buildCsv(template.getCategory(), from, to);
@@ -128,7 +134,8 @@ public class ReportService implements ApplicationRunner {
             log.warn("report generate failed no={} template={} cause={}",
                     instance.getInstanceNo(), templateNo, e.toString());
         }
-        return instances.save(instance);
+        instances.updateById(instance);
+        return instance;
     }
 
     /**
@@ -138,8 +145,11 @@ public class ReportService implements ApplicationRunner {
      * @return 文件字节
      */
     public byte[] download(String instanceNo) {
-        ReportInstance instance = instances.findByInstanceNo(instanceNo)
-                .orElseThrow(() -> new BizException(HttpStatus.NOT_FOUND, "报表实例不存在：" + instanceNo));
+        ReportInstance instance = instances.selectOne(Wrappers.<ReportInstance>lambdaQuery()
+                .eq(ReportInstance::getInstanceNo, instanceNo));
+        if (instance == null) {
+            throw new BizException(HttpStatus.NOT_FOUND, "报表实例不存在：" + instanceNo);
+        }
         if (instance.getStatus() != Enums.ReportInstanceStatus.READY || instance.getFileUrl() == null) {
             throw new BizException(HttpStatus.BAD_REQUEST, "报表尚未生成完成：" + instanceNo);
         }

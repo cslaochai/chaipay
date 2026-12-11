@@ -29,7 +29,7 @@ public interface ChaipayTradeRepository extends JpaRepository<ChaipayTrade, Long
     @Query("select count(t), coalesce(sum(t.amountMinor), 0) from ChaipayTrade t "
             + "where t.status in ('TRADE_SUCCESS','TRADE_FINISHED') and t.currency = 'CNY' "
             + "and t.paidAt >= :from and t.paidAt < :to")
-    Object[] paidSummaryBetween(LocalDateTime from, LocalDateTime to);
+    List<Object[]> paidSummaryBetween(LocalDateTime from, LocalDateTime to);
 
     /** 国内流向图逐笔飞线：最近的付成功交易，按付款时间倒序。 */
     @Query("select t from ChaipayTrade t where t.status in ('TRADE_SUCCESS','TRADE_FINISHED') and t.currency = 'CNY' "

@@ -37,7 +37,7 @@ public interface MerchantRepository extends JpaRepository<Merchant, Long> {
                    OR m.mcc LIKE :keyword)
               AND (:country IS NULL OR m.country = :country)
               AND (:status IS NULL OR m.status = :status)
-            ORDER BY m.created_at DESC, m.id DESC
+            ORDER BY m.createdAt DESC, m.id DESC
             """)
     Page<Merchant> search(@Param("keyword") String keyword,
                           @Param("country") String country,
@@ -50,7 +50,7 @@ public interface MerchantRepository extends JpaRepository<Merchant, Long> {
             WHERE (:keyword IS NULL
                    OR LOWER(m.merchantNo) LIKE :keyword
                    OR LOWER(m.name) LIKE :keyword)
-            ORDER BY m.merchant_no ASC
+            ORDER BY m.merchantNo ASC
             """)
     List<Merchant> searchOptions(@Param("keyword") String keyword, Pageable pageable);
 

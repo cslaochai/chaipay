@@ -142,7 +142,8 @@ public class AuthSeedData implements CommandLineRunner {
             new MenuSeed("channels", "通道与路由", "/channels", "G_ACCESS", "Connection", "channel:view", 20),
             new MenuSeed("users", "用户管理", "/system/users", "G_SYSTEM", "User", "system:user:view", 10),
             new MenuSeed("roles", "角色权限", "/system/roles", "G_SYSTEM", "UserFilled", "system:role:view", 20),
-            new MenuSeed("login-logs", "登录日志", "/system/login-logs", "G_SYSTEM", "Document", "system:log:view", 30)
+            new MenuSeed("login-logs", "登录日志", "/system/login-logs", "G_SYSTEM", "Document", "system:log:view", 30),
+            new MenuSeed("audit-logs", "操作审计", "/system/audit", "G_SYSTEM", "Finished", "audit:view", 40)
     );
 
     private static final Map<String, List<String>> ROLE_PERMS = new LinkedHashMap<>();
