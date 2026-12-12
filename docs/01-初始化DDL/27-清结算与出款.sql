@@ -193,15 +193,16 @@ CREATE TABLE `bank_return_item` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='退票明细';
 
 -- ----------------------------
--- payout_approval  出款审批  大额出款逐级审批
+-- payout_approval  出款审批  提交与复核的留痕（状态机驱动，两级：提交、复核）
 -- ----------------------------
 CREATE TABLE `payout_approval` (
   `id` bigint NOT NULL COMMENT '主键（雪花ID）',
   `approval_no` varchar(40) NOT NULL COMMENT '审批号',
   `payout_no` varchar(40) NOT NULL COMMENT '出款单号',
-  `level_no` int NOT NULL COMMENT '审批级次',
-  `approver` varchar(40) NOT NULL COMMENT '审批人',
-  `result` varchar(16) DEFAULT NULL COMMENT '结果：PENDING/PASS/REJECT',
+  `level_no` int NOT NULL COMMENT '审批级次：1 提交、2 复核',
+  `approver` varchar(40) NOT NULL COMMENT '操作人（提交人/复核人）',
+  `result` varchar(16) DEFAULT NULL COMMENT '结果：APPLY 提交/PASS 通过/REJECT 退回',
+  `remark` varchar(300) DEFAULT NULL COMMENT '审批意见或退回原因',
   `approved_at` datetime(6) DEFAULT NULL COMMENT '审批时间',
   `created_at` datetime(6) NOT NULL COMMENT '创建时间',
   PRIMARY KEY (`id`),

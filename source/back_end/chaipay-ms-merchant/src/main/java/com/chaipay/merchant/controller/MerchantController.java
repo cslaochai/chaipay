@@ -58,14 +58,15 @@ public class MerchantController {
     }
 
     /**
-     * 商户列表，新进件的排前面。全量接口保留给内部调用，后台页面走 /page。
+     * 商户列表，新进件的排前面。后台页面走 /page，这里只给内部脚本取最近 N 条。
      *
+     * @param limit 返回条数，默认 100，最大 500
      * @return 商户列表
      */
     @GetMapping
     @PreAuthorize("hasAuthority('merchant:view')")
-    public ApiResult<List<Merchant>> list() {
-        return ApiResult.ok(service.list());
+    public ApiResult<List<Merchant>> list(@RequestParam(defaultValue = "100") int limit) {
+        return ApiResult.ok(service.list(limit));
     }
 
     /**

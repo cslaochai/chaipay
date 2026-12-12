@@ -1,6 +1,7 @@
 package com.chaipay.payment.repository;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.chaipay.common.enums.Enums;
 import com.chaipay.common.mybatis.BaseRepository;
 import com.chaipay.payment.entity.IdempotencyRecord;
 
@@ -30,5 +31,21 @@ public interface IdempotencyRepository extends BaseRepository<IdempotencyRecord>
         return selectList(Wrappers.<IdempotencyRecord>lambdaQuery()
                 .eq(IdempotencyRecord::getMerchantNo, merchantNo)
                 .orderByDesc(IdempotencyRecord::getId));
+    }
+
+    /**
+     * 后台列表：条件与截断都下推，五十多万条记录不再整表加载。
+     *
+     * @param merchantNo 商户号，空则不过滤
+     * @param status     状态，null 则不过滤
+     * @param limit      返回条数
+     * @return 幂等记录
+     */
+    default List<IdempotencyRecord> findRecent(String merchantNo, Enums.IdempotencyStatus status, int limit) {
+        return selectList(Wrappers.<IdempotencyRecord>lambdaQuery()
+                .eq(merchantNo != null && !merchantNo.isBlank(), IdempotencyRecord::getMerchantNo, merchantNo)
+                .eq(status != null, IdempotencyRecord::getStatus, status)
+                .orderByDesc(IdempotencyRecord::getId)
+                .last("LIMIT " + limit));
     }
 }

@@ -186,8 +186,7 @@ public class ChaipayService {
      * 最近若干笔网关交易。
      */
     public List<ChaipayTradeVO> list(int limit) {
-        return trades.findAllByOrderByIdDesc().stream()
-                .limit(Math.max(1, Math.min(200, limit)))
+        return trades.findRecent(Math.max(1, Math.min(200, limit))).stream()
                 .map(t -> view(t, safeIntentStatus(t.getOutTradeNo())))
                 .toList();
     }

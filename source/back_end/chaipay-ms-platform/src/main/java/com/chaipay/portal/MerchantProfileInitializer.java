@@ -38,30 +38,27 @@ public class MerchantProfileInitializer implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
+        // 只处理数据库判定为「有缺」的商户，正常库上这两句都返回空集
+        List<Merchant> profileMissing = merchants.findMissingDeveloperProfile();
         int patched = 0;
-        for (Merchant m : merchants.findAll()) {
-            boolean changed = false;
+        for (Merchant m : profileMissing) {
             if (m.getAppId() == null || m.getAppId().isBlank()) {
                 m.setAppId("APP" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase());
-                changed = true;
             }
             if (m.getApiSecret() == null || m.getApiSecret().isBlank()) {
                 m.setApiSecret("sk_live_" + UUID.randomUUID().toString().replace("-", ""));
-                changed = true;
             }
             // 结算设置三列是后加的，老库升级后是 NULL：补成默认口径 T+1、自动打款、无起结额
             if (m.getSettleCycle() == null || m.getSettleCycle().isBlank()) {
                 m.setSettleCycle("T1");
-                changed = true;
             }
             if (m.getAutoPayout() == null) {
                 m.setAutoPayout(true);
-                changed = true;
             }
-            if (changed) {
-                merchants.save(m);
-                patched++;
-            }
+            merchants.save(m);
+            patched++;
+        }
+        for (Merchant m : merchants.findMissingSettleAccount(Enums.SettleAccountStatus.ACTIVE)) {
             seedSettleAccount(m);
         }
         if (patched > 0) {
@@ -69,7 +66,7 @@ public class MerchantProfileInitializer implements CommandLineRunner {
         }
     }
 
-    /** 没有生效结算卡的商户，补一张默认卡，避免商户账户页空白。 */
+    /** 给商户补一张默认结算卡，避免商户账户页空白（缺卡商户已由 SQL 筛出）。 */
     private void seedSettleAccount(Merchant m) {
         List<MerchantSettleAccount> active = settleAccounts
                 .findByMerchantNoAndCurrencyAndStatusOrderByIdDesc(

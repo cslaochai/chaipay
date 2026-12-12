@@ -33,4 +33,15 @@ public interface LedgerEntryMapper extends BaseMapper<LedgerEntry> {
             + "sum(case when direction = 'CREDIT' then amount_minor else 0 end) as credit "
             + "from ledger_entry group by currency")
     List<Map<String, Object>> trialBalance();
+
+    /**
+     * 某商户已打款合计：该商户待结算科目下 MERCHANT_PAYOUT 的借方合计。
+     *
+     * @param merchantNo 商户号
+     * @return 合计（分）
+     */
+    @Select("select coalesce(sum(amount_minor), 0) from ledger_entry "
+            + "where biz_type = 'MERCHANT_PAYOUT' and direction = 'DEBIT' "
+            + "and account_no like concat('L-PAYABLE:', #{merchantNo}, ':%')")
+    long merchantPayoutSum(@Param("merchantNo") String merchantNo);
 }

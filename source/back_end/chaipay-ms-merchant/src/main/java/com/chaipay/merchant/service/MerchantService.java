@@ -141,9 +141,9 @@ public class MerchantService {
         return repository.save(merchant);
     }
 
-    /** 商户列表，按进件时间倒序。 */
-    public List<Merchant> list() {
-        return repository.findAllByOrderByCreatedAtDescIdDesc();
+    /** 商户列表，按进件时间倒序，条数下推。 */
+    public List<Merchant> list(int limit) {
+        return repository.findRecent(Math.max(1, Math.min(500, limit)));
     }
 
     /**

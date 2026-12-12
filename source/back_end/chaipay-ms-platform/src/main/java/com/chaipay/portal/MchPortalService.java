@@ -176,26 +176,19 @@ public class MchPortalService {
 
         long refundAmount = 0;
         long refundCount = 0;
-        for (Refund r : refunds.findByMerchantNoOrderByIdDesc(merchantNo)) {
-            if (r.getCreatedAt() != null && !r.getCreatedAt().isBefore(todayStart)) {
-                refundAmount += r.getSettleAmountMinor();
-                refundCount++;
-            }
-        }
+        Map<String, Object> refundSum = refunds.summarizeSince(merchantNo, todayStart);
+        refundCount = ((Number) refundSum.get("cnt")).longValue();
+        refundAmount = ((Number) refundSum.get("amount")).longValue();
 
         List<CurrencyAmount> payables = new ArrayList<>();
-        for (SettlementService.PayableRow row : settlementService.payables()) {
-            if (merchantNo.equals(row.merchantNo())) {
-                payables.add(new CurrencyAmount(row.currency(), row.payableMinor()));
-            }
+        for (SettlementService.PayableRow row : settlementService.payablesOf(merchantNo)) {
+            payables.add(new CurrencyAmount(row.currency(), row.payableMinor()));
         }
         long pending = payables.stream()
                 .filter(p -> p.currency().equals(m.getSettlementCurrency()))
                 .mapToLong(CurrencyAmount::amountMinor).sum();
 
-        long paidOut = settlementService.payouts().stream()
-                .filter(p -> merchantNo.equals(p.merchantNo()))
-                .mapToLong(SettlementService.PayoutRow::amountMinor).sum();
+        long paidOut = settlementService.paidOutOf(merchantNo);
 
         List<PayAccount> own = accounts.findByOwnerTypeAndOwnerIdOrderByCurrencyAsc("MERCHANT", merchantNo);
         long available = own.stream()
@@ -271,8 +264,7 @@ public class MchPortalService {
      * 退款单列表。
      */
     public List<Refund> refunds(String merchantNo, int limit) {
-        List<Refund> all = refunds.findByMerchantNoOrderByIdDesc(merchantNo);
-        return all.size() <= limit ? all : all.subList(0, limit);
+        return refunds.findRecent(merchantNo, null, Math.max(1, limit));
     }
 
     /**
@@ -653,13 +645,10 @@ public class MchPortalService {
      */
     public PlatformAccountView platformAccount(String merchantNo) {
         Merchant m = merchant(merchantNo);
-        long pending = settlementService.payables().stream()
-                .filter(p -> merchantNo.equals(p.merchantNo()))
+        long pending = settlementService.payablesOf(merchantNo).stream()
                 .filter(p -> p.currency().equals(m.getSettlementCurrency()))
                 .mapToLong(SettlementService.PayableRow::payableMinor).sum();
-        long paidOut = settlementService.payouts().stream()
-                .filter(p -> merchantNo.equals(p.merchantNo()))
-                .mapToLong(SettlementService.PayoutRow::amountMinor).sum();
+        long paidOut = settlementService.paidOutOf(merchantNo);
         return new PlatformAccountView(m.getMerchantNo(), m.getName(), m.getSettlementCurrency(),
                 m.getStatus().name(), m.getFeeRateBps(),
                 pending, paidOut,

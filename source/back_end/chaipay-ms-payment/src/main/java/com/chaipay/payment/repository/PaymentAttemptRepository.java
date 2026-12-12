@@ -4,9 +4,12 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chaipay.common.enums.Enums;
 import com.chaipay.common.mybatis.BaseRepository;
 import com.chaipay.payment.entity.PaymentAttempt;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -76,4 +79,25 @@ public interface PaymentAttemptRepository extends BaseRepository<PaymentAttempt>
                 .gt(PaymentAttempt::getCreatedAt, since));
         return total == null ? 0L : total;
     }
+
+    /**
+     * 看板：时间窗口内的尝试总数与成功数，一条 SQL 出结果。
+     *
+     * <p>成功率的分子分母同源，避免两次查询之间落进新尝试导致分子大于分母。
+     */
+    @Select("SELECT COUNT(*) AS total, "
+            + "COALESCE(SUM(CASE WHEN status = 'SUCCEEDED' THEN 1 ELSE 0 END), 0) AS succeeded "
+            + "FROM payment_attempt WHERE created_at >= #{from} AND created_at < #{to}")
+    Map<String, Object> summarizeBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    /**
+     * 异常池：一次取回这批支付单下所有「结果未知 / 3DS 挂起」的尝试，替代逐单查询。
+     *
+     * @param intentNos 支付单号集合，调用方保证非空
+     * @return 相关尝试
+     */
+    @Select("<script>SELECT * FROM payment_attempt WHERE intent_no IN "
+            + "<foreach collection='intentNos' item='no' open='(' separator=',' close=')'>#{no}</foreach> "
+            + "AND status IN ('TIMEOUT_UNKNOWN', 'PENDING_3DS')</script>")
+    List<PaymentAttempt> findRiskAttempts(@Param("intentNos") List<String> intentNos);
 }

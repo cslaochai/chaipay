@@ -79,7 +79,7 @@ CREATE TABLE `settlement_payout` (
   `net_minor` bigint NOT NULL COMMENT '出款净额（分）',
   `fx_rate` decimal(18,6) DEFAULT NULL COMMENT '本次出款使用的换汇汇率',
   `fx_deal_no` varchar(40) DEFAULT NULL COMMENT '关联换汇成交号',
-  `status` varchar(16) NOT NULL COMMENT '状态：CALCULATED/APPROVED/SUBMITTED/SUCCESS/FAILED/RETURNED',
+  `status` varchar(16) NOT NULL COMMENT '状态：CALCULATED/PENDING_APPROVAL/SUBMITTED/SUCCESS/FAILED/RETURNED/REJECTED',
   `submitted_at` datetime(6) DEFAULT NULL COMMENT '提交银行时间',
   `completed_at` datetime(6) DEFAULT NULL COMMENT '到账时间',
   `bank_receipt_no` varchar(40) DEFAULT NULL COMMENT '银行回执号',

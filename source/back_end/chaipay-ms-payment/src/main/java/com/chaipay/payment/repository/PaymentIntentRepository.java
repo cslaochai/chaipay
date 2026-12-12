@@ -29,6 +29,46 @@ public interface PaymentIntentRepository extends BaseRepository<PaymentIntent> {
         return selectList(Wrappers.<PaymentIntent>lambdaQuery().orderByDesc(PaymentIntent::getId));
     }
 
+    /**
+     * 后台列表：过滤与截断都下推到数据库。
+     *
+     * <p>原来是把全表（五万多行）查出来再在内存里筛状态、取前 N 条，
+     * 现在 WHERE + ORDER BY + LIMIT 一次完成，翻页也只扫需要的那几行。
+     *
+     * @param merchantNo 商户号，空则不过滤
+     * @param status     状态，null 则不过滤
+     * @param limit      最大返回条数，已被调用方收敛到 1..500
+     * @return 支付单列表
+     */
+    default List<PaymentIntent> findRecent(String merchantNo, Enums.PaymentStatus status, int limit) {
+        return selectList(Wrappers.<PaymentIntent>lambdaQuery()
+                .eq(merchantNo != null && !merchantNo.isBlank(), PaymentIntent::getMerchantNo, merchantNo)
+                .eq(status != null, PaymentIntent::getStatus, status)
+                .orderByDesc(PaymentIntent::getId)
+                .last("LIMIT " + limit));
+    }
+
+    /** 异常池：只取未完结的单，库内截断到 500 单，避免全表扫描。 */
+    @Select("SELECT * FROM payment_intent WHERE status IN ('AUTHORIZING', 'AUTHORIZED') "
+            + "ORDER BY id DESC LIMIT 500")
+    List<PaymentIntent> findOpenIntents();
+
+    /**
+     * 报表导出：按创建时间窗口取数，时间条件与条数都在库内收敛。
+     *
+     * @param from  起始时间（含）
+     * @param to    结束时间（不含）
+     * @param limit 最大行数
+     * @return 窗口内支付单，新单在前
+     */
+    default List<PaymentIntent> findByCreatedAtBetween(LocalDateTime from, LocalDateTime to, int limit) {
+        return selectList(Wrappers.<PaymentIntent>lambdaQuery()
+                .ge(PaymentIntent::getCreatedAt, from)
+                .lt(PaymentIntent::getCreatedAt, to)
+                .orderByDesc(PaymentIntent::getId)
+                .last("LIMIT " + limit));
+    }
+
     /** 商户端列表：只看自己的单。 */
     default List<PaymentIntent> findByMerchantNoOrderByIdDesc(String merchantNo) {
         return selectList(Wrappers.<PaymentIntent>lambdaQuery()
@@ -60,6 +100,25 @@ public interface PaymentIntentRepository extends BaseRepository<PaymentIntent> {
         Long total = selectCount(Wrappers.<PaymentIntent>lambdaQuery().eq(PaymentIntent::getStatus, status));
         return total == null ? 0L : total;
     }
+
+    /** 看板：今日请款单量，库内计数，不把当天单子拉进内存。 */
+    @Select("SELECT COUNT(*) FROM payment_intent WHERE status = 'CAPTURED' AND captured_at >= #{since}")
+    long countCapturedSince(@Param("since") LocalDateTime since);
+
+    /**
+     * 看板：今日按结算币种汇总交易额与笔数。
+     *
+     * <p>返回列别名固定为 currency / amountMinor / txCount，服务层按别名读，
+     * 不依赖列顺序。当天可能上万笔，聚合必须交给数据库。
+     */
+    @Select("SELECT settle_currency AS currency, COALESCE(SUM(settle_amount_minor), 0) AS amountMinor, "
+            + "COUNT(*) AS txCount FROM payment_intent "
+            + "WHERE status = 'CAPTURED' AND captured_at >= #{since} GROUP BY settle_currency")
+    List<Map<String, Object>> volumesCapturedSince(@Param("since") LocalDateTime since);
+
+    /** 看板：最近 N 笔，库内截断，避免全表加载后取前十条。 */
+    @Select("SELECT * FROM payment_intent ORDER BY id DESC LIMIT #{limit}")
+    List<PaymentIntent> findRecent(@Param("limit") int limit);
 
     /** 统计时间窗口内的结算金额合计（已请款口径）。 */
     @Select("SELECT COALESCE(SUM(settle_amount_minor), 0) FROM payment_intent "

@@ -1,6 +1,7 @@
 package com.chaipay.ledger.controller;
 
 import com.chaipay.common.base.ApiResult;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.chaipay.ledger.entity.LedgerAccount;
 import com.chaipay.ledger.entity.LedgerEntry;
 import com.chaipay.ledger.service.LedgerService;
@@ -36,19 +37,29 @@ public class LedgerController {
     }
 
     /**
-     * 科目表与实时余额。
+     * 科目表与实时余额，服务端分页。
      *
-     * @return 每个科目一行，余额由分录汇总得出
+     * @param page     页码
+     * @param size     每页条数
+     * @param keyword  科目号或名称，可空
+     * @param type     科目类型，可空
+     * @param currency 币种，可空
+     * @return total 与当前页的科目行
      */
     @GetMapping("/accounts")
     @PreAuthorize("hasAuthority('ledger:view')")
-    public ApiResult<List<LedgerAccountVO>> accounts() {
-        List<LedgerAccountVO> list = new ArrayList<>();
-        for (LedgerAccount a : ledgerService.accounts()) {
-            list.add(new LedgerAccountVO(a.getAccountNo(), a.getName(), a.getType().name(),
+    public ApiResult<Map<String, Object>> accounts(@RequestParam(defaultValue = "1") int page,
+                                                   @RequestParam(defaultValue = "20") int size,
+                                                   @RequestParam(required = false) String keyword,
+                                                   @RequestParam(required = false) String type,
+                                                   @RequestParam(required = false) String currency) {
+        Page<LedgerAccount> result = ledgerService.pageAccounts(keyword, type, currency, page, size);
+        List<LedgerAccountVO> rows = new ArrayList<>();
+        for (LedgerAccount a : result.getRecords()) {
+            rows.add(new LedgerAccountVO(a.getAccountNo(), a.getName(), a.getType().name(),
                     a.getCurrency(), ledgerService.balanceOf(a.getAccountNo())));
         }
-        return ApiResult.ok(list);
+        return ApiResult.ok(Map.of("total", result.getTotal(), "rows", rows));
     }
 
     /**

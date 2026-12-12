@@ -21,7 +21,8 @@ const MODULE_LABELS = {
   dashboard: '总览', flow: '资金流向', payment: '交易', refund: '退款', anomaly: '异常交易',
   chaipay: '财付宝支付', merchant: '商户', settlement: '清算与结算', account: '支付账户',
   fx: '汇率与锁汇', recon: '对账', ledger: '账本', risk: '风控', dispute: '拒付争议',
-  notify: '通知', channel: '通道', system: '系统管理'
+  notify: '通知', channel: '通道', system: '系统管理', log: '日志', menu: '菜单入口',
+  mch: '商户中心', agent: '代理服务', simulation: '跨境联调', ticket: '客服工单', report: '报表'
 }
 
 /** 角色类型：库里存 PLATFORM/MERCHANT/AGENT，界面一律显示中文 */
@@ -155,7 +156,6 @@ onMounted(async () => {
     <div class="page-head">
       <div>
         <h2>角色权限</h2>
-        <p class="sub">菜单跟着权限码走：角色授到某个模块的查看权，登录后侧栏才出现那一项，按钮同理。</p>
       </div>
       <div class="toolbar">
         <el-button :loading="loading" @click="load">刷新</el-button>
@@ -169,7 +169,7 @@ onMounted(async () => {
         <el-table-column label="角色名称" width="170">
           <template #default="{ row }">
             {{ row.roleName }}
-            <el-tag v-if="row.roleCode === SUPER_ADMIN_CODE" size="small" effect="plain" type="info">只读</el-tag>
+            <el-tag v-if="row.roleCode === SUPER_ADMIN_CODE" size="small" effect="plain" type="info">内置</el-tag>
           </template>
         </el-table-column>
         <el-table-column label="角色类型" width="110">

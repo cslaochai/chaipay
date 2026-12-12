@@ -1,6 +1,6 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import api from '@/api'
 import merchantApi from '@/api/merchant'
 import PaymentDetailDialog from '@/components/PaymentDetailDialog.vue'
@@ -9,6 +9,12 @@ import { usePager } from '@/lib/usePager'
 import { amount, statusText, statusType, time, channelName, currencyText } from '@/lib/format'
 
 const route = useRoute()
+const router = useRouter()
+
+/** 链路页按平台单号聚合，列表里一行摊平展示的五段状态在那边能连起来看 */
+function openTrace(row) {
+  router.push({ path: '/trace', query: { intentNo: row.intentNo } })
+}
 
 const list = ref([])
 const merchants = ref([])
@@ -148,9 +154,10 @@ onMounted(async () => {
         <el-table-column label="创建时间" width="160">
           <template #default="{ row }"><span class="muted">{{ time(row.createdAt) }}</span></template>
         </el-table-column>
-        <el-table-column fixed="right" label="操作" width="80">
+        <el-table-column fixed="right" label="操作" width="120">
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click="openDetail(row)">详情</el-button>
+            <el-button link type="primary" size="small" @click="openTrace(row)">链路</el-button>
           </template>
         </el-table-column>
       </el-table>

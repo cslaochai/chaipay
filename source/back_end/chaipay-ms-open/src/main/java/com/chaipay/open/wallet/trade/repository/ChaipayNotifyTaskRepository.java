@@ -23,4 +23,19 @@ public interface ChaipayNotifyTaskRepository extends BaseRepository<ChaipayNotif
     default List<ChaipayNotifyTask> findAllByOrderByIdDesc() {
         return selectList(Wrappers.<ChaipayNotifyTask>lambdaQuery().orderByDesc(ChaipayNotifyTask::getId));
     }
+
+    /**
+     * 后台列表：按状态过滤并截断，排序规则与原页面一致。
+     *
+     * @param state 状态，null 则全部
+     * @param limit 返回条数
+     * @return 通知任务
+     */
+    default List<ChaipayNotifyTask> findRecent(Enums.ChaipayNotifyStatus state, int limit) {
+        return selectList(Wrappers.<ChaipayNotifyTask>lambdaQuery()
+                .eq(state != null, ChaipayNotifyTask::getState, state)
+                .orderByAsc(state != null, ChaipayNotifyTask::getNextRetryAt)
+                .orderByDesc(state == null, ChaipayNotifyTask::getId)
+                .last("LIMIT " + limit));
+    }
 }

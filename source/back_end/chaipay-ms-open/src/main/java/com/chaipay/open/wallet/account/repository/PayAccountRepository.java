@@ -5,9 +5,11 @@ import com.chaipay.common.enums.Enums;
 import com.chaipay.common.mybatis.BaseRepository;
 import com.chaipay.open.wallet.account.entity.PayAccount;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -43,17 +45,31 @@ public interface PayAccountRepository extends BaseRepository<PayAccount> {
                 .orderByAsc(PayAccount::getCurrency));
     }
 
-    /** 全量账户，新账户在前。 */
-    default List<PayAccount> findAllByOrderByIdDesc() {
-        return selectList(Wrappers.<PayAccount>lambdaQuery().orderByDesc(PayAccount::getId));
+    /**
+     * 账户检索：主体类型 + 账户号/主体名关键字，LIMIT 下推。
+     *
+     * <p>一万七千个账户整表下发是六兆，页面只需要一屏；要查谁就搜谁。
+     *
+     * @param ownerType 主体类型，空则不过滤
+     * @param keyword   账户号、主体号或主体名模糊匹配，空则不过滤
+     * @param limit     返回条数
+     * @return 账户
+     */
+    default List<PayAccount> search(String ownerType, String keyword, int limit) {
+        return selectList(Wrappers.<PayAccount>lambdaQuery()
+                .eq(ownerType != null && !ownerType.isBlank(), PayAccount::getOwnerType, ownerType)
+                .and(keyword != null && !keyword.isBlank(),
+                        w -> w.like(PayAccount::getAccountNo, keyword.trim())
+                                .or().like(PayAccount::getOwnerId, keyword.trim())
+                                .or().like(PayAccount::getOwnerName, keyword.trim()))
+                .orderByDesc(PayAccount::getId)
+                .last("LIMIT " + limit));
     }
 
-    /** 按主体类型列账户。 */
-    default List<PayAccount> findByOwnerTypeOrderByIdDesc(String ownerType) {
-        return selectList(Wrappers.<PayAccount>lambdaQuery()
-                .eq(PayAccount::getOwnerType, ownerType)
-                .orderByDesc(PayAccount::getId));
-    }
+    /** 账户总量与余额合计，页面头部展示用。 */
+    @Select("SELECT COUNT(*) AS cnt, COALESCE(SUM(available_minor), 0) AS available, "
+            + "COALESCE(SUM(frozen_minor), 0) AS frozen FROM pay_account")
+    Map<String, Object> summary();
 
     /** 冻结：可用转为冻结，余额不足或账户非正常态时返回 0。 */
     @Update("UPDATE pay_account SET available_minor = available_minor - #{amount}, "

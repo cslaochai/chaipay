@@ -1,17 +1,20 @@
 <script setup>
-import { ref, reactive, onMounted, computed } from 'vue'
+import { ref, reactive, onMounted, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '@/api'
 import DetailDialog from '@/components/DetailDialog.vue'
-import { PAGE_SIZES } from '@/lib/pagination'
+import { PAGE_SIZES, DEFAULT_PAGE_SIZE } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
 import { amount, money, statusText, statusType, time, currencyText, currencyFull, channelName } from '@/lib/format'
 
 const route = useRoute()
 const router = useRouter()
 
-const tab = ref('batches')
+/** 岗位工作台入口（/review/payouts）在路由 meta 上锁一个页签；业务岗仍进默认全量页签 */
+const lockedTab = route.meta?.tab || ''
+const pageTitle = computed(() => route.meta?.title || '清算与结算')
+const tab = ref(lockedTab || 'batches')
 const loading = ref(false)
 const running = ref(false)
 
@@ -23,8 +26,62 @@ const payoutOrders = ref([])
 const scheduleRows = ref([])
 const stmtMerchant = ref('')
 
+/** 批次与待打款走服务端分页：三千多批、六千多户，整份下发没有意义 */
+const batchPage = ref(1)
+const batchSize = ref(DEFAULT_PAGE_SIZE)
+const batchTotal = ref(0)
+const payablePage = ref(1)
+const payableSize = ref(DEFAULT_PAGE_SIZE)
+const payableTotal = ref(0)
+const payableKeyword = ref('')
+
 const drawer = reactive({ open: false, loading: false, batch: null, items: [] })
-const orderDrawer = reactive({ open: false, loading: false, order: null, items: [] })
+const orderDrawer = reactive({ open: false, loading: false, order: null, items: [], approvals: [] })
+
+/** 出款单自己的状态口径，比全局 STATUS 多说一层「待复核 / 已退回」 */
+const PAYOUT_STATUS = {
+  CALCULATED: { text: '待提交', type: 'warning' },
+  PENDING_APPROVAL: { text: '待复核', type: 'primary' },
+  SUBMITTED: { text: '已提交银行', type: 'warning' },
+  SUCCESS: { text: '已到账', type: 'success' },
+  FAILED: { text: '出款失败', type: 'danger' },
+  RETURNED: { text: '银行退票', type: 'danger' },
+  REJECTED: { text: '已退回', type: 'danger' }
+}
+
+function payoutStatusText(v) {
+  return PAYOUT_STATUS[v]?.text || statusText(v)
+}
+
+function payoutStatusType(v) {
+  return PAYOUT_STATUS[v]?.type || 'info'
+}
+
+/** 三段流程条：提交复核 → 复核 → 银行打款，当前停在哪一步一眼能看出来 */
+const orderStep = computed(() => {
+  const order = orderDrawer.order
+  if (!order) return { active: 0, status: 'process', submitDesc: '', reviewDesc: '', payDesc: '' }
+  const trail = orderDrawer.approvals || []
+  const lastApply = [...trail].reverse().find(a => a.result === 'APPLY')
+  const lastPass = [...trail].reverse().find(a => a.result === 'PASS')
+  const lastReject = [...trail].reverse().find(a => a.result === 'REJECT')
+  const submitDesc = lastApply ? `${lastApply.approver} · ${lastApply.approvedAt}` : '待财务发起'
+  switch (order.status) {
+    case 'PENDING_APPROVAL':
+      return { active: 1, status: 'process', submitDesc, reviewDesc: '等待复核', payDesc: '复核通过后提交银行' }
+    case 'REJECTED':
+      return { active: 1, status: 'error', submitDesc, reviewDesc: lastReject ? `${lastReject.approver} 退回` : '已退回', payDesc: '未出款，改完可重新提交' }
+    case 'SUBMITTED':
+      return { active: 2, status: 'process', submitDesc, reviewDesc: lastPass ? `${lastPass.approver} 已通过` : '复核通过', payDesc: `回执 ${order.bankReceiptNo || '-'}` }
+    case 'SUCCESS':
+      return { active: 3, status: 'success', submitDesc, reviewDesc: lastPass ? `${lastPass.approver} 已通过` : '复核通过', payDesc: `到账 ${order.completedAt || order.submittedAt || ''}` }
+    case 'FAILED':
+    case 'RETURNED':
+      return { active: 3, status: 'error', submitDesc, reviewDesc: lastPass ? `${lastPass.approver} 已通过` : '复核通过', payDesc: order.failReason || '银行退回' }
+    default:
+      return { active: 0, status: 'process', submitDesc: '待财务发起', reviewDesc: '提交后进入复核', payDesc: '复核通过后提交银行' }
+  }
+})
 
 const scheduleDialog = reactive({
   open: false,
@@ -86,26 +143,31 @@ const statementView = computed(() => {
   return statements.value.filter(s => s.merchantNo.includes(kw) || (s.merchantName || '').includes(kw))
 })
 
-const payableTotal = computed(() => payables.value.length)
-
-const batchPager = usePager(batches)
-const payablePager = usePager(payables)
 const statementPager = usePager(statementView)
 const payoutPager = usePager(payouts)
-const { page: batchPage, size: batchSize, total: batchTotal, rows: batchRows } = batchPager
-const { page: payablePage, size: payableSize, total: payableRowsTotal, rows: payableRows } = payablePager
 const { page: statementPage, size: statementSize, total: statementTotal, rows: statementRows } = statementPager
 const { page: payoutPage, size: payoutSize, total: payoutTotal, rows: payoutRows } = payoutPager
+const batchRows = computed(() => batches.value)
+const payableRows = computed(() => payables.value)
 
 async function loadBatches() {
-  batches.value = await api.settlements()
-  batchPage.value = 1
+  const res = await api.settlements({ pageNum: batchPage.value, pageSize: batchSize.value })
+  batches.value = res.list || []
+  batchTotal.value = Number(res.total || 0)
 }
 
 async function loadPayables() {
-  payables.value = await api.settlementPayables()
-  payablePage.value = 1
+  const res = await api.settlementPayables({
+    keyword: payableKeyword.value || undefined,
+    pageNum: payablePage.value,
+    pageSize: payableSize.value
+  })
+  payables.value = res.list || []
+  payableTotal.value = Number(res.total || 0)
 }
+
+watch([batchPage, batchSize], loadBatches)
+watch([payablePage, payableSize], loadPayables)
 
 async function loadStatements() {
   statements.value = await api.settlementStatements()
@@ -115,6 +177,12 @@ async function loadStatements() {
 async function loadPayouts() {
   payouts.value = await api.settlementPayouts()
   payoutPage.value = 1
+}
+
+/** 待打款按关键字查：页码收回第一页，页码变化由 watch 触发加载 */
+function searchPayables() {
+  if (payablePage.value === 1) loadPayables()
+  else payablePage.value = 1
 }
 
 async function loadPayoutOrders() {
@@ -140,6 +208,7 @@ async function run() {
   try {
     const created = await api.runSettlement()
     ElMessage.success(`生成 ${created.length} 个清算批次`)
+    batchPage.value = 1
     await load()
   } finally {
     running.value = false
@@ -175,9 +244,15 @@ async function openOrder(order) {
   orderDrawer.open = true
   orderDrawer.order = order
   orderDrawer.items = []
+  orderDrawer.approvals = []
   orderDrawer.loading = true
   try {
-    orderDrawer.items = await api.payoutOrderItems(order.payoutNo)
+    const [items, approvals] = await Promise.all([
+      api.payoutOrderItems(order.payoutNo),
+      api.payoutApprovals(order.payoutNo)
+    ])
+    orderDrawer.items = items
+    orderDrawer.approvals = approvals
   } finally {
     orderDrawer.loading = false
   }
@@ -189,6 +264,8 @@ async function actOrder(kind) {
   if (!row) return
   try {
     if (kind === 'submit') await submitOrder(row)
+    if (kind === 'approve') await approveOrder(row)
+    if (kind === 'reject') await rejectOrder(row)
     if (kind === 'complete') await completeOrder(row)
     if (kind === 'fail') await failOrder(row)
     if (kind === 'return') await returnOrder(row)
@@ -198,16 +275,44 @@ async function actOrder(kind) {
   }
   const fresh = payoutOrders.value.find(o => o.payoutNo === row.payoutNo)
   if (fresh) orderDrawer.order = fresh
+  orderDrawer.approvals = await api.payoutApprovals(row.payoutNo).catch(() => [])
 }
 
+/** 提交复核：钱不动，只是把单子推到复核队列，所以确认文案不再提备付金 */
 async function submitOrder(row) {
+  const again = row.status === 'REJECTED'
   await ElMessageBox.confirm(
-    `提交银行后，平台备付金立即减少 ${money(row.netMinor, row.currency)}，确认提交？`,
-    '提交银行',
-    { type: 'warning', confirmButtonText: '提交' }
+    again
+      ? '该单已被复核退回，确认按原金额重新提交复核？'
+      : `提交后进入复核队列，由资金复核岗确认通过才会记账出款（${money(row.netMinor, row.currency)}）。`,
+    again ? '重新提交复核' : '提交复核',
+    { type: 'warning', confirmButtonText: '提交复核' }
   )
   await api.submitPayoutOrder(row.payoutNo)
-  ElMessage.success('已提交银行，等待回执')
+  ElMessage.success('已提交复核，等待资金复核岗处理')
+  await load()
+}
+
+/** 复核通过：后端在这一步记账并把单子推给银行，提交人不能自己批 */
+async function approveOrder(row) {
+  const { value } = await ElMessageBox.prompt(
+    `复核通过后立即记账，平台备付金减少 ${money(row.netMinor, row.currency)} 并提交银行。复核意见可留空。`,
+    '复核通过',
+    { confirmButtonText: '通过', cancelButtonText: '再看看', inputPlaceholder: '如 金额与结算批次核对一致' }
+  )
+  await api.approvePayoutOrder(row.payoutNo, value || '')
+  ElMessage.success('复核通过，已提交银行')
+  await load()
+}
+
+async function rejectOrder(row) {
+  const { value } = await ElMessageBox.prompt('退回原因会展示给发起人，建议写清要改什么', '退回', {
+    confirmButtonText: '退回',
+    inputPlaceholder: '如 本期含拒付未扣，请重算后重报',
+    inputValidator: v => (v && v.trim() ? true : '请填写退回原因')
+  })
+  await api.rejectPayoutOrder(row.payoutNo, value)
+  ElMessage.success('已退回，金额未出款')
   await load()
 }
 
@@ -303,9 +408,15 @@ function goMerchant(merchantNo) {
   router.push({ path: '/merchants', query: { merchantNo } })
 }
 
-function openBatchByNo(batchNo) {
+async function openBatchByNo(batchNo) {
   const target = batches.value.find(b => b.batchNo === batchNo)
-  if (target) openBatch(target)
+  if (target) {
+    await openBatch(target)
+    return
+  }
+  // 不在当前页就按批次号单独取，不能要求用户翻页找到它
+  const one = await api.settlementBatch(batchNo)
+  if (one) await openBatch(one)
 }
 
 /** 批次跑完后到保证金页按这批计提，链路继续往下走 */
@@ -324,19 +435,26 @@ async function onTabChange() {
 onMounted(async () => {
   await load()
   const batchNo = route.query.batchNo
-  if (batchNo) {
-    const target = batches.value.find(b => b.batchNo === String(batchNo))
-    if (target) await openBatch(target)
-  }
+  if (batchNo) await openBatchByNo(String(batchNo))
   if (route.query.tab) tab.value = String(route.query.tab)
 })
+
+/** 已在结算页时从顶部搜索跳到某个批次：只改 query 不会重新挂载组件，得跟着 query 走 */
+watch(() => route.query.batchNo, async (no) => {
+  if (no) await openBatchByNo(String(no))
+})
+
+/** 锁了页签的工作台只渲染本岗位那一块，避免复核岗看到跑批、结算政策这些不属于他的功能 */
+function tabVisible(name) {
+  return !lockedTab || lockedTab === name
+}
 </script>
 
 <template>
   <div class="page">
     <div class="page-head">
       <div>
-        <h2>清算与结算</h2>
+        <h2>{{ pageTitle }}</h2>
       </div>
       <div class="toolbar">
         <el-button :loading="loading" @click="load">刷新</el-button>
@@ -346,7 +464,7 @@ onMounted(async () => {
 
     <el-card class="table-card tabs-card" shadow="never">
       <el-tabs v-model="tab" @tab-change="onTabChange">
-        <el-tab-pane :label="`清算批次（${batchTotal}）`" name="batches">
+        <el-tab-pane v-if="tabVisible('batches')" :label="`清算批次（${batchTotal}）`" name="batches">
           <el-table v-loading="loading" :data="batchRows" size="small" stripe>
             <el-table-column class-name="font-mono no-cell" prop="batchNo" label="批次号" min-width="240" />
             <el-table-column label="渠道" min-width="150">
@@ -397,7 +515,18 @@ onMounted(async () => {
           </div>
         </el-tab-pane>
 
-        <el-tab-pane :label="`待打款（${payableTotal}）`" name="payables">
+        <el-tab-pane v-if="tabVisible('payables')" :label="`待打款（${payableTotal}）`" name="payables">
+          <div class="pane-toolbar">
+            <el-input
+              v-model="payableKeyword"
+              clearable
+              placeholder="商户号或名称"
+              style="width: 240px"
+              @keyup.enter="searchPayables"
+              @clear="searchPayables"
+            />
+            <el-button size="small" @click="searchPayables">查询</el-button>
+          </div>
           <el-table v-loading="loading" :data="payableRows" size="small" stripe>
             <el-table-column label="商户" min-width="200">
               <template #default="{ row }">
@@ -430,14 +559,14 @@ onMounted(async () => {
               v-model:current-page="payablePage"
               v-model:page-size="payableSize"
               :page-sizes="PAGE_SIZES"
-              :total="payableRowsTotal"
+              :total="payableTotal"
               background
               layout="total, sizes, prev, pager, next, jumper"
             />
           </div>
         </el-tab-pane>
 
-        <el-tab-pane :label="`结算单（${statementTotal}）`" name="statements">
+        <el-tab-pane v-if="tabVisible('statements')" :label="`结算单（${statementTotal}）`" name="statements">
           <div class="pane-toolbar">
             <el-input v-model="stmtMerchant" clearable placeholder="商户号或名称" style="width: 240px" />
           </div>
@@ -487,30 +616,30 @@ onMounted(async () => {
           </div>
         </el-tab-pane>
 
-        <el-tab-pane :label="`出款单（${payoutOrders.length}）`" name="payout-orders">
+        <el-tab-pane v-if="tabVisible('payout-orders')" :label="`出款单（${payoutOrders.length}）`" name="payout-orders">
           <el-table v-loading="loading" :data="payoutOrders" size="small" stripe>
-            <el-table-column class-name="font-mono" prop="payoutNo" label="出款单号" min-width="190" />
-            <el-table-column label="商户" min-width="160">
+            <el-table-column prop="payoutNo" label="出款单号" min-width="192" class-name="font-mono" />
+            <el-table-column label="状态" width="100">
+              <template #default="{ row }">
+                <el-tag :type="payoutStatusType(row.status)" effect="plain" size="small">{{ payoutStatusText(row.status) }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="商户" min-width="140">
               <template #default="{ row }">
                 <el-button link type="primary" @click="goMerchant(row.merchantNo)">{{ row.merchantNo }}</el-button>
               </template>
             </el-table-column>
-            <el-table-column label="结算周期" width="200">
+            <el-table-column label="结算周期" width="170">
               <template #default="{ row }"><span class="muted">{{ row.periodStart }} ~ {{ row.periodEnd }}</span></template>
             </el-table-column>
-            <el-table-column label="净额" width="150" align="right">
+            <el-table-column label="净额" width="145" align="right">
               <template #default="{ row }"><span class="num strong">{{ money(row.netMinor, row.currency) }}</span></template>
             </el-table-column>
-            <el-table-column label="笔数" width="70" align="center" prop="itemCount" />
-            <el-table-column label="状态" width="100">
-              <template #default="{ row }">
-                <el-tag :type="statusType(row.status)" effect="plain" size="small">{{ statusText(row.status) }}</el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column label="银行回执" width="180">
+            
+            <el-table-column label="银行回执" width="170">
               <template #default="{ row }"><span class="mono muted">{{ row.bankReceiptNo || '-' }}</span></template>
             </el-table-column>
-            <el-table-column fixed="right" label="操作" width="260">
+            <el-table-column fixed="right" label="操作" width="240">
               <template #default="{ row }">
                 <el-button link type="primary" size="small" @click="openOrder(row)">明细</el-button>
                 <el-button
@@ -520,7 +649,31 @@ onMounted(async () => {
                   type="primary"
                   size="small"
                   @click="submitOrder(row)"
-                >提交银行</el-button>
+                >提交复核</el-button>
+                <el-button
+                  v-if="row.status === 'REJECTED'"
+                  v-perm="'settlement:payout'"
+                  link
+                  type="primary"
+                  size="small"
+                  @click="submitOrder(row)"
+                >重新提交</el-button>
+                <el-button
+                  v-if="row.status === 'PENDING_APPROVAL'"
+                  v-perm="'settlement:approve'"
+                  link
+                  type="success"
+                  size="small"
+                  @click="approveOrder(row)"
+                >复核通过</el-button>
+                <el-button
+                  v-if="row.status === 'PENDING_APPROVAL'"
+                  v-perm="'settlement:return'"
+                  link
+                  type="danger"
+                  size="small"
+                  @click="rejectOrder(row)"
+                >退回</el-button>
                 <el-button
                   v-if="row.status === 'SUBMITTED'"
                   v-perm="'settlement:payout'"
@@ -531,7 +684,7 @@ onMounted(async () => {
                 >确认到账</el-button>
                 <el-button
                   v-if="row.status === 'SUBMITTED'"
-                  v-perm="'settlement:payout'"
+                  v-perm="'settlement:return'"
                   link
                   type="danger"
                   size="small"
@@ -539,19 +692,19 @@ onMounted(async () => {
                 >失败</el-button>
                 <el-button
                   v-if="row.status === 'SUBMITTED' || row.status === 'SUCCESS'"
-                  v-perm="'settlement:payout'"
+                  v-perm="'settlement:return'"
                   link
                   type="warning"
                   size="small"
                   @click="returnOrder(row)"
                 >退票</el-button>
-                <el-button v-perm="'settlement:payout'" link size="small" @click="exportOrder(row)">结算文件</el-button>
+                <el-button v-perm="'settlement:view'" link size="small" @click="exportOrder(row)">结算文件</el-button>
               </template>
             </el-table-column>
           </el-table>
         </el-tab-pane>
 
-        <el-tab-pane :label="`结算政策（${scheduleRows.length}）`" name="schedules">
+        <el-tab-pane v-if="tabVisible('schedules')" :label="`结算政策（${scheduleRows.length}）`" name="schedules">
           <div class="pane-toolbar">
             <el-button v-perm="'settlement:run'" size="small" type="primary" @click="openSchedule(null)">新增政策</el-button>
           </div>
@@ -595,7 +748,7 @@ onMounted(async () => {
           </el-table>
         </el-tab-pane>
 
-        <el-tab-pane :label="`打款记录（${payoutTotal}）`" name="payouts">
+        <el-tab-pane v-if="tabVisible('payouts')" :label="`打款记录（${payoutTotal}）`" name="payouts">
           <el-table v-loading="loading" :data="payoutRows" size="small" stripe>
             <el-table-column class-name="font-mono" prop="payoutNo" label="打款单号" min-width="190" />
             <el-table-column label="商户" min-width="180">
@@ -701,10 +854,22 @@ onMounted(async () => {
               {{ orderDrawer.order.periodStart }} ~ {{ orderDrawer.order.periodEnd }}
             </div>
           </div>
-          <el-tag :type="statusType(orderDrawer.order.status)" effect="dark">
-            {{ statusText(orderDrawer.order.status) }}
+          <el-tag :type="payoutStatusType(orderDrawer.order.status)" effect="dark">
+            {{ payoutStatusText(orderDrawer.order.status) }}
           </el-tag>
         </div>
+
+        <el-steps
+          :active="orderStep.active"
+          :process-status="orderStep.status"
+          finish-status="success"
+          align-center
+          class="order-steps"
+        >
+          <el-step title="提交复核" :description="orderStep.submitDesc" />
+          <el-step title="复核" :description="orderStep.reviewDesc" />
+          <el-step title="银行打款" :description="orderStep.payDesc" />
+        </el-steps>
 
         <div class="summary">
           <div>
@@ -745,19 +910,43 @@ onMounted(async () => {
             <template #default="{ row }">{{ currencyText(row.currency) }}</template>
           </el-table-column>
         </el-table>
+
+        <div v-if="(orderDrawer.approvals || []).length" class="trail-box">
+          <div class="trail-title">审批轨迹</div>
+          <el-timeline>
+            <el-timeline-item
+              v-for="a in orderDrawer.approvals"
+              :key="a.approvalNo"
+              :timestamp="a.approvedAt"
+              :type="a.result === 'PASS' ? 'success' : a.result === 'REJECT' ? 'danger' : 'primary'"
+            >
+              <span class="trail-action">
+                {{ a.result === 'APPLY' ? '提交复核' : a.result === 'PASS' ? '复核通过' : '复核退回' }}
+              </span>
+              <span class="muted"> · {{ a.approver }}</span>
+              <div v-if="a.remark" class="muted">{{ a.remark }}</div>
+            </el-timeline-item>
+          </el-timeline>
+        </div>
       </div>
       <template #footer>
         <div v-if="orderDrawer.order" class="dlg-footer">
           <div class="dlg-footer-main">
             <el-button v-if="orderDrawer.order.status === 'CALCULATED'" v-perm="'settlement:payout'" type="primary" size="small"
-              @click="actOrder('submit')">提交银行</el-button>
+              @click="actOrder('submit')">提交复核</el-button>
+            <el-button v-if="orderDrawer.order.status === 'REJECTED'" v-perm="'settlement:payout'" type="primary" size="small"
+              @click="actOrder('submit')">重新提交复核</el-button>
+            <el-button v-if="orderDrawer.order.status === 'PENDING_APPROVAL'" v-perm="'settlement:approve'" type="success" size="small"
+              @click="actOrder('approve')">复核通过</el-button>
+            <el-button v-if="orderDrawer.order.status === 'PENDING_APPROVAL'" v-perm="'settlement:return'" type="danger" size="small"
+              @click="actOrder('reject')">退回</el-button>
             <el-button v-if="orderDrawer.order.status === 'SUBMITTED'" v-perm="'settlement:payout'" type="success" size="small"
               @click="actOrder('complete')">确认到账</el-button>
-            <el-button v-if="orderDrawer.order.status === 'SUBMITTED'" v-perm="'settlement:payout'" type="danger" size="small"
+            <el-button v-if="orderDrawer.order.status === 'SUBMITTED'" v-perm="'settlement:return'" type="danger" size="small"
               @click="actOrder('fail')">出款失败</el-button>
             <el-button v-if="orderDrawer.order.status === 'SUBMITTED' || orderDrawer.order.status === 'SUCCESS'"
               v-perm="'settlement:return'" size="small" @click="actOrder('return')">银行退票</el-button>
-            <el-button size="small" @click="actOrder('file')">结算文件</el-button>
+            <el-button v-perm="'settlement:view'" size="small" @click="actOrder('file')">结算文件</el-button>
           </div>
           <el-button size="small" @click="orderDrawer.open = false">关闭</el-button>
         </div>
@@ -893,6 +1082,37 @@ onMounted(async () => {
   font-size: 13px;
 }
 
+/* 出款单流程条：提交复核 → 复核 → 银行打款 */
+.order-steps {
+  margin: 6px 0 18px;
+}
+
+.order-steps :deep(.el-step__description) {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* 审批轨迹：只读留痕，跟着单据走 */
+.trail-box {
+  margin-top: 18px;
+  padding: 12px 14px 2px;
+  border: 1px solid #ebeef5;
+  border-radius: 6px;
+  background: #fafbfc;
+}
+
+.trail-title {
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.trail-action {
+  font-size: 13px;
+  color: #303133;
+}
+
 /* 出款单脚部：左边是状态相关的出款动作，右边关闭 */
 .dlg-footer {
   display: flex;
@@ -908,3 +1128,5 @@ onMounted(async () => {
   flex-wrap: wrap;
 }
 </style>
+
+

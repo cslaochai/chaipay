@@ -70,6 +70,32 @@ public class ChaipayClient {
     }
 
     /**
+     * 跨境下单：交易币种与结算币种不同，受理时按报价锁汇。
+     *
+     * <p>与当面付相比只多三个业务字段 —— 结算币种、发生国家、卡 BIN：
+     * 它们决定走哪条通道、按什么价换汇、命中哪些风控与合规规则。
+     *
+     * @param autoCapture 是否受理即请款，跨境长链路一般传 false，等清算前再确认
+     */
+    public Map<String, String> crossBorderPrecreate(String outTradeNo, String totalAmount, String currency,
+                                                    String settleCurrency, String country, String cardBin,
+                                                    String paymentMethod, String merchantNo,
+                                                    String notifyUrl, boolean autoCapture) {
+        Map<String, String> params = base("chaipay.trade.crossborder.precreate");
+        params.put("out_trade_no", outTradeNo);
+        params.put("total_amount", totalAmount);
+        params.put("currency", currency);
+        params.put("settle_currency", settleCurrency);
+        params.put("country", country);
+        params.put("card_bin", cardBin);
+        params.put("payment_method", paymentMethod);
+        params.put("merchant_no", merchantNo);
+        params.put("notify_url", notifyUrl == null ? props.getNotifyUrl() : notifyUrl);
+        params.put("auto_capture", autoCapture ? "true" : "false");
+        return post("/trade/crossborder/precreate", params);
+    }
+
+    /**
      * 调用网关退款，退款单号用于幂等。
      */
     public Map<String, String> refund(String outTradeNo, String refundAmount, String outRequestNo) {

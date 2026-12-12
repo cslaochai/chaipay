@@ -94,7 +94,7 @@ onMounted(() => {
   <div class="page">
     <div class="page-head">
       <div>
-        <h2>拒付</h2>
+        <h2>{{ route.meta?.title || '拒付' }}</h2>
       </div>
     </div>
 

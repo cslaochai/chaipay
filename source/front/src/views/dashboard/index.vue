@@ -3,13 +3,17 @@ import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '@/api'
 import PaymentDetailDialog from '@/components/PaymentDetailDialog.vue'
+import { hasPerm } from '@/lib/auth'
 import { amount, percent, statusText, statusType, time, channelName, currencyText } from '@/lib/format'
 
 /**
- * 平台经营总览。
+ * 运行总览。
  *
  * 口径按支付机构后台的首页来：今天做了多少、成功率怎样、有多少钱要还给商户、有什么要马上处理。
  * 技术指标（P95、错误码分布）在监控里看，不放这里；页面 60 秒静默刷新，不提供刷新按钮。
+ *
+ * 侧栏三块按岗位取舍：交易额人人可看；待结算只对结算/财务岗有意义（能去出款的人）；
+ * 通道状态只对通道运维有意义。没有对应权限的角色不渲染那块，免得看一堆点不动的按钮。
  */
 const router = useRouter()
 const payDialog = reactive({ open: false, intentNo: '' })
@@ -42,9 +46,21 @@ const mainVolume = computed(() => {
 const channelRows = computed(() => (data.value?.channels || []).slice(0, 6))
 const channelRest = computed(() => Math.max(0, (data.value?.channels || []).length - 6))
 
-/** 币种明细只列金额最大的 6 个，剩下的给一行合计，避免侧栏被二十几种币种撑长 */
+/** 侧栏分块按受众取舍：待结算是钱的事，只给能进结算页的人；通道状态是运行态势，
+ *  值班的运营都要看到，只是「配置」入口按 channel:edit 收口。 */
+const canViewSettlement = computed(() => hasPerm('settlement:view'))
+const canRunSettlement = computed(() => hasPerm('settlement:run'))
+const canEditChannel = computed(() => hasPerm('channel:edit'))
+const canViewPayments = computed(() => hasPerm('payment:view'))
+const canViewLedger = computed(() => hasPerm('ledger:view'))
+
+/**
+ * 币种明细只列前 6 个，剩下的给一行合计，避免侧栏被二十几种币种撑长。
+ * 多币种之间金额不可比（VND 的「分」和 USD 的「分」不是一个量级），
+ * 所以按笔数/户数排，不按金额排——金额大小只在本币种内有意义。
+ */
 function topRows(list) {
-  const sorted = (list || []).slice().sort((a, b) => b.amountMinor - a.amountMinor)
+  const sorted = (list || []).slice().sort((a, b) => (b.count - a.count) || (b.amountMinor - a.amountMinor))
   return { rows: sorted.slice(0, 6), rest: sorted.slice(6) }
 }
 
@@ -116,8 +132,8 @@ onUnmounted(() => timer && clearInterval(timer))
   <div v-loading="loading" class="page">
     <div class="page-head">
       <div>
-        <h2>经营总览</h2>
-        <p class="sub">平台运营视角 · 数据更新于 {{ updatedAt || '—' }}（自动）</p>
+        <h2>运行总览</h2>
+        <p class="sub">数据更新于 {{ updatedAt || '—' }} · 60 秒自动刷新</p>
       </div>
     </div>
 
@@ -137,14 +153,17 @@ onUnmounted(() => timer && clearInterval(timer))
       <div class="ledger-strip panel" :class="data.ledgerBalanced ? 'ok' : 'bad'">
         <strong>{{ data.ledgerBalanced ? '账本试算平衡' : '账本不平，需立即排查' }}</strong>
         <span class="muted">借方合计 = 贷方合计 · 今日退款 {{ data.refundedToday }} 笔已入账</span>
-        <el-button text type="primary" @click="router.push('/ledger')">查看账本</el-button>
+        <el-button v-if="canViewLedger" text type="primary" @click="router.push('/ledger')">查看账本</el-button>
       </div>
 
-      <div class="cols">
-        <div class="panel">
+      <div class="cols" :class="{ single: !canViewPayments }">
+        <div v-if="canViewPayments" class="panel">
           <div class="panel-title">
             <h3>最近交易</h3>
-            <el-button text type="primary" @click="router.push('/payments')">全部交易</el-button>
+            <div class="title-side">
+              <span class="side-hint">最近 10 笔</span>
+              <el-button v-if="canViewPayments" text type="primary" @click="router.push('/payments')">全部交易</el-button>
+            </div>
           </div>
           <el-table :data="data.recentIntents" size="small" class="recent">
             <el-table-column label="支付单号" width="140" show-overflow-tooltip>
@@ -182,8 +201,8 @@ onUnmounted(() => timer && clearInterval(timer))
         <div class="side">
           <div class="panel">
             <div class="panel-title">
-              <h3>今日销售额</h3>
-              <span class="side-hint">按结算币种</span>
+              <h3>各币种交易额</h3>
+              <span class="side-hint">按笔数 · 前 6</span>
             </div>
             <div v-for="v in volumeRows.rows" :key="v.currency" class="vol-row">
               <span class="vol-cur">{{ v.currency }}</span>
@@ -194,14 +213,16 @@ onUnmounted(() => timer && clearInterval(timer))
             <div v-if="!data.volumes.length" class="empty">今天还没有请款成功的交易</div>
           </div>
 
-          <div class="panel">
+          <div v-if="canViewSettlement" class="panel">
             <div class="panel-title">
               <h3>待结算给商户</h3>
-              <el-button text type="primary" @click="router.push('/settlement')">去结算</el-button>
+              <el-button v-if="canRunSettlement" text type="primary" @click="router.push('/settlement')">去结算</el-button>
+              <span v-else class="side-hint">按户数 · 前 6</span>
             </div>
             <div v-for="p in payableRows.rows" :key="p.currency" class="vol-row">
               <span class="vol-cur">{{ p.currency }}</span>
               <span class="num vol-amt">{{ amount(p.amountMinor, p.currency) }}</span>
+              <span class="muted vol-cnt">{{ p.count }} 户</span>
             </div>
             <div v-if="payableRows.rest.length" class="vol-more">{{ restLabel(payableRows.rest) }}</div>
             <div v-if="!data.pendingPayables.length" class="empty">没有待结算资金</div>
@@ -210,7 +231,8 @@ onUnmounted(() => timer && clearInterval(timer))
           <div class="panel">
             <div class="panel-title">
               <h3>通道状态</h3>
-              <el-button text type="primary" @click="router.push('/channels')">配置</el-button>
+              <el-button v-if="canEditChannel" text type="primary" @click="router.push('/channels')">配置</el-button>
+              <span v-else class="side-hint">前 6 条</span>
             </div>
             <div v-for="c in channelRows" :key="c.code" class="ch-row">
               <div class="ch-main">
@@ -221,9 +243,7 @@ onUnmounted(() => timer && clearInterval(timer))
                 {{ c.circuitOpen ? '熔断' : (c.status === 'ACTIVE' ? '启用' : '停用') }}
               </el-tag>
             </div>
-            <div v-if="channelRest" class="vol-more ch-more" @click="router.push('/channels')">
-              另有 {{ channelRest }} 个通道，去通道配置查看
-            </div>
+            <div v-if="channelRest" class="vol-more">另有 {{ channelRest }} 个通道</div>
           </div>
         </div>
       </div>
@@ -338,6 +358,17 @@ onUnmounted(() => timer && clearInterval(timer))
   margin-top: 16px;
 }
 
+/* 没有交易查看权限的岗位（如系统运维）：不摆一张点不进详情的表，侧栏铺满一行 */
+.cols.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.cols.single .side {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  align-items: start;
+}
+
 .side {
   display: flex;
   flex-direction: column;
@@ -347,6 +378,12 @@ onUnmounted(() => timer && clearInterval(timer))
 .side-hint {
   font-size: 12px;
   color: var(--muted);
+}
+
+.title-side {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .vol-row {
@@ -402,11 +439,6 @@ onUnmounted(() => timer && clearInterval(timer))
   font-size: 11px;
   color: var(--muted);
   margin-top: 2px;
-}
-
-.ch-more {
-  cursor: pointer;
-  color: var(--primary);
 }
 
 .empty {

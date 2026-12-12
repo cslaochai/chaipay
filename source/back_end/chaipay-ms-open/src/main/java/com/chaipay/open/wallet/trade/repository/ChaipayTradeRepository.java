@@ -33,6 +33,13 @@ public interface ChaipayTradeRepository extends BaseRepository<ChaipayTrade> {
         return selectList(Wrappers.<ChaipayTrade>lambdaQuery().orderByDesc(ChaipayTrade::getId));
     }
 
+    /** 后台列表：只取最近 N 笔，LIMIT 下推，一万七千笔不会全查出来再截断。 */
+    default List<ChaipayTrade> findRecent(int limit) {
+        return selectList(Wrappers.<ChaipayTrade>lambdaQuery()
+                .orderByDesc(ChaipayTrade::getId)
+                .last("LIMIT " + limit));
+    }
+
     /** 时间窗口内的交易，对账用。 */
     default List<ChaipayTrade> findByPaidAtBetween(LocalDateTime from, LocalDateTime to) {
         return selectList(Wrappers.<ChaipayTrade>lambdaQuery()

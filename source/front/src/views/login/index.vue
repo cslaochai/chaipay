@@ -71,7 +71,7 @@ const nodes = CITIES.map((city) => {
    便于 spanMethod 合并角色列；登录名即姓名全拼，初始口令统一 admin123。
    一键登录走正常登录链路（验证码照样由后端校验），因此每个账号都能直接进。 */
 const demoAccounts = [
-  { label: '平台管理员', realName: '管理员', username: 'admin', password: 'admin123' },
+  { label: '平台管理员', realName: '平台管理员', username: 'admin', password: 'admin123' },
   { label: '运营专员', realName: '李承宇', username: 'lichengyu', password: 'admin123' },
   { label: '运营专员', realName: '苏航', username: 'suhang', password: 'admin123' },
   { label: '运营专员', realName: '何嘉树', username: 'hejiashu', password: 'admin123' },

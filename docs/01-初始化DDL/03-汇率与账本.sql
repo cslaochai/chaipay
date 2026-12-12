@@ -54,7 +54,9 @@ CREATE TABLE `ledger_entry` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_entry_no` (`entry_no`),
   KEY `idx_entry_txn` (`txn_id`),
-  KEY `idx_entry_account` (`account_no`)
+  KEY `idx_entry_account` (`account_no`),
+  KEY `idx_entry_account_amount` (`account_no`, `direction`, `amount_minor`),
+  KEY `idx_entry_currency_dir` (`currency`, `direction`, `amount_minor`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='会计分录';
 
 -- ----------------------------

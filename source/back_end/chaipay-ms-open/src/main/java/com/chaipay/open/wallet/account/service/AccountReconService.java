@@ -1,18 +1,13 @@
 package com.chaipay.open.wallet.account.service;
 
-import com.chaipay.common.enums.Enums;
-import com.chaipay.open.wallet.account.entity.PayAccount;
-import com.chaipay.open.wallet.account.entity.PayRechargeOrder;
-import com.chaipay.open.wallet.account.entity.PayWithdrawOrder;
-import com.chaipay.open.wallet.account.repository.PayAccountRepository;
+import com.chaipay.open.wallet.account.mapper.AccountReconMapper;
 import com.chaipay.open.wallet.account.repository.PayAccountTxnRepository;
-import com.chaipay.open.wallet.account.repository.PayRechargeOrderRepository;
-import com.chaipay.open.wallet.account.repository.PayWithdrawOrderRepository;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 账户对账。四面对账在真实系统里是四个不同来源，这里能拉到的都拉：
@@ -30,59 +25,49 @@ import java.util.List;
 @Service
 public class AccountReconService {
 
-    private final PayAccountRepository accounts;
     private final PayAccountTxnRepository txns;
-    private final PayRechargeOrderRepository recharges;
-    private final PayWithdrawOrderRepository withdraws;
+    private final AccountReconMapper reconMapper;
     private final AccountLedger ledger;
 
-    public AccountReconService(PayAccountRepository accounts, PayAccountTxnRepository txns,
-                               PayRechargeOrderRepository recharges, PayWithdrawOrderRepository withdraws,
+    public AccountReconService(PayAccountTxnRepository txns, AccountReconMapper reconMapper,
                                AccountLedger ledger) {
-        this.accounts = accounts;
         this.txns = txns;
-        this.recharges = recharges;
-        this.withdraws = withdraws;
+        this.reconMapper = reconMapper;
         this.ledger = ledger;
     }
 
     /**
-     * 账户对账：逐账户核对期初 + 流水 = 期末。
+     * 账户对账：账户余额、流水净额、账本负债三方在库里聚合，只把不平的行捞回来。
+     *
+     * <p>以前是逐账户各查两次，一万七千个账户就是三万多次往返、二十秒；
+     * 账不平的账户本来就是极少数，让数据库筛完再返回才划算。
      */
     public ReconResult recon() {
-        List<PayAccount> all = accounts.findAllByOrderByIdDesc();
         List<ReconItem> items = new ArrayList<>();
-        long totalBalance = 0;
-        long totalLedger = 0;
-
-        for (PayAccount account : all) {
-            long txnNet = txns.netAmountOf(account.getAccountNo());
-            long liability = ledger.liabilityBalance(account.getAccountNo());
-            totalBalance += account.totalMinor();
-            totalLedger += liability;
-
-            boolean cashMatched = txnNet == account.totalMinor();
-            boolean ledgerMatched = liability == account.totalMinor();
-            if (!cashMatched || !ledgerMatched) {
-                items.add(new ReconItem(account.getAccountNo(), account.getOwnerName(), account.getOwnerType(),
-                        account.getAvailableMinor(), account.getFrozenMinor(), account.totalMinor(), txnNet,
-                        liability, !cashMatched ? "余额与流水不符" : "余额与账本不符"));
-            }
+        List<Map<String, Object>> rows = reconMapper.mismatchAccounts();
+        for (Map<String, Object> row : rows) {
+            long accountTotal = asLong(row.get("account_total"));
+            long txnNet = asLong(row.get("txn_net"));
+            long liability = asLong(row.get("ledger_minor"));
+            boolean cashMatched = txnNet == accountTotal;
+            boolean ledgerMatched = liability == accountTotal;
+            items.add(new ReconItem(str(row.get("account_no")), str(row.get("owner_name")),
+                    str(row.get("owner_type")), asLong(row.get("available_minor")),
+                    asLong(row.get("frozen_minor")), accountTotal, txnNet, liability,
+                    !cashMatched ? "余额与流水不符" : "余额与账本不符"));
         }
 
-        long rechargeSuccess = recharges.findAll().stream()
-                .filter(o -> o.getStatus() == Enums.RechargeStatus.SUCCESS)
-                .mapToLong(PayRechargeOrder::getAmountMinor).sum();
+        Map<String, Object> totals = reconMapper.accountTotals();
+        int accountCount = (int) asLong(totals.get("cnt"));
+        long totalBalance = asLong(totals.get("total_minor"));
+        long totalLedger = reconMapper.ledgerLiabilityTotal();
+
+        long rechargeSuccess = reconMapper.rechargeSuccessTotal();
         long rechargeTxn = txns.sumByBizType("RECHARGE");
-        long withdrawSuccess = withdraws.findAll().stream()
-                .filter(o -> o.getStatus() == Enums.WithdrawStatus.SUCCESS)
-                .mapToLong(PayWithdrawOrder::getAmountMinor).sum();
+        long withdrawSuccess = reconMapper.withdrawSuccessTotal();
         long withdrawTxn = txns.sumByBizType("WITHDRAW");
 
-        long successWithoutChannelNo = recharges.findAll().stream()
-                .filter(o -> o.getStatus() == Enums.RechargeStatus.SUCCESS)
-                .filter(o -> o.getChannelTxnNo() == null || o.getChannelTxnNo().isBlank())
-                .count();
+        long successWithoutChannelNo = reconMapper.rechargeSuccessWithoutChannelNo();
 
         boolean balanced = items.isEmpty()
                 && totalBalance == totalLedger
@@ -90,10 +75,19 @@ public class AccountReconService {
                 && withdrawSuccess == withdrawTxn
                 && successWithoutChannelNo == 0;
 
-        return new ReconResult(LocalDateTime.now(), balanced, all.size(), items,
+        return new ReconResult(LocalDateTime.now(), balanced, accountCount, items,
                 new Summary(totalBalance, totalLedger, ledger.bankBalance(), ledger.feeRevenueBalance(),
                         ledger.merchantPendingBalance(), rechargeSuccess, rechargeTxn,
                         withdrawSuccess, withdrawTxn, successWithoutChannelNo));
+    }
+
+    /** SUM 在驱动里可能是 BigDecimal，统一按 Number 取长整型 */
+    private static long asLong(Object value) {
+        return value instanceof Number number ? number.longValue() : 0L;
+    }
+
+    private static String str(Object value) {
+        return value == null ? "" : value.toString();
     }
 
     public record ReconResult(LocalDateTime checkedAt, boolean balanced, int accountCount,

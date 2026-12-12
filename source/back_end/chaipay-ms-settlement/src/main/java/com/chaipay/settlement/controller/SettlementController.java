@@ -1,7 +1,10 @@
 package com.chaipay.settlement.controller;
 
 import com.chaipay.common.base.ApiResult;
+import com.chaipay.common.base.PageResult;
 import com.chaipay.common.enums.Enums;
+import com.chaipay.settlement.dto.PayoutReviewDTO;
+import com.chaipay.settlement.entity.PayoutApproval;
 import com.chaipay.settlement.entity.PayoutItem;
 import com.chaipay.settlement.entity.PayoutSchedule;
 import com.chaipay.settlement.entity.SettlementBatch;
@@ -12,6 +15,7 @@ import com.chaipay.settlement.service.SettlementService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import org.springframework.http.ResponseEntity;
@@ -19,11 +23,13 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.nio.charset.StandardCharsets;
+import java.security.Principal;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -53,14 +59,29 @@ public class SettlementController {
     }
 
     /**
-     * 清算批次列表，按结算日倒序。
+     * 清算批次列表，按结算日倒序，服务端分页。
      *
-     * @return 批次列表
+     * @param pageNum  页码，从 1 开始
+     * @param pageSize 每页条数，默认 20
+     * @return 分页结果
      */
     @GetMapping
     @PreAuthorize("hasAuthority('settlement:view')")
-    public ApiResult<List<SettlementBatch>> list() {
-        return ApiResult.ok(service.list());
+    public ApiResult<PageResult<SettlementBatch>> list(@RequestParam(defaultValue = "1") int pageNum,
+                                                       @RequestParam(defaultValue = "20") int pageSize) {
+        return ApiResult.ok(service.page(pageNum, pageSize));
+    }
+
+    /**
+     * 单个批次，深链与抽屉用。
+     *
+     * @param batchNo 批次号
+     * @return 批次
+     */
+    @GetMapping("/{batchNo}")
+    @PreAuthorize("hasAuthority('settlement:view')")
+    public ApiResult<SettlementBatch> batch(@PathVariable String batchNo) {
+        return ApiResult.ok(service.requireBatch(batchNo));
     }
 
     /**
@@ -75,11 +96,14 @@ public class SettlementController {
         return ApiResult.ok(service.itemsOf(batchNo));
     }
 
-    /** 待打款：按商户 + 币种列出待结算余额 */
+    /** 待打款：按商户 + 币种列出待结算余额，服务端分页 */
     @GetMapping("/payables")
     @PreAuthorize("hasAuthority('settlement:view')")
-    public ApiResult<List<SettlementService.PayableRow>> payables() {
-        return ApiResult.ok(service.payables());
+    public ApiResult<PageResult<SettlementService.PayableRow>> payables(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "20") int pageSize) {
+        return ApiResult.ok(service.payablePage(keyword, pageNum, pageSize));
     }
 
     /** 结算单：批次下按商户拆分的应收应付 */
@@ -150,15 +174,62 @@ public class SettlementController {
     }
 
     /**
-     * 提交打款：状态 CREATED → SUBMITTED，交给银行通道处理。
+     * 提交复核：状态 CALCULATED / REJECTED → PENDING_APPROVAL，钱不动，等复核岗签字。
      *
-     * @param payoutNo 打款单号
+     * @param payoutNo  打款单号
+     * @param principal 当前登录人，记为提交人
      * @return 打款单
      */
     @PostMapping("/payout-orders/{payoutNo}/submit")
     @PreAuthorize("hasAuthority('settlement:payout')")
-    public ApiResult<SettlementPayout> submitPayout(@PathVariable String payoutNo) {
-        return ApiResult.ok(payoutService.submit(payoutNo));
+    public ApiResult<SettlementPayout> submitPayout(@PathVariable String payoutNo, Principal principal) {
+        return ApiResult.ok(payoutService.submit(payoutNo, operator(principal)));
+    }
+
+    /**
+     * 复核通过：PENDING_APPROVAL → SUBMITTED，此刻才记账、出银行回执。
+     *
+     * @param payoutNo  打款单号
+     * @param request   复核意见，可空
+     * @param principal 复核人，不能与提交人相同
+     * @return 打款单
+     */
+    @PostMapping("/payout-orders/{payoutNo}/approve")
+    @PreAuthorize("hasAuthority('settlement:approve')")
+    public ApiResult<SettlementPayout> approvePayout(@PathVariable String payoutNo,
+                                                     @RequestBody(required = false) @Valid PayoutReviewDTO request,
+                                                     Principal principal) {
+        return ApiResult.ok(payoutService.approve(payoutNo, operator(principal),
+                request == null ? null : request.remark()));
+    }
+
+    /**
+     * 复核退回：PENDING_APPROVAL → REJECTED，未记账，发起人改完可重新提交。
+     *
+     * @param payoutNo  打款单号
+     * @param request   退回原因
+     * @param principal 复核人
+     * @return 打款单
+     */
+    @PostMapping("/payout-orders/{payoutNo}/reject")
+    @PreAuthorize("hasAuthority('settlement:return')")
+    public ApiResult<SettlementPayout> rejectPayout(@PathVariable String payoutNo,
+                                                    @RequestBody(required = false) @Valid PayoutReviewDTO request,
+                                                    Principal principal) {
+        return ApiResult.ok(payoutService.reject(payoutNo, operator(principal),
+                request == null ? null : request.remark()));
+    }
+
+    /**
+     * 审批轨迹：提交、复核通过、退回的完整留痕。
+     *
+     * @param payoutNo 打款单号
+     * @return 审批记录
+     */
+    @GetMapping("/payout-orders/{payoutNo}/approvals")
+    @PreAuthorize("hasAuthority('settlement:view')")
+    public ApiResult<List<PayoutApproval>> payoutApprovals(@PathVariable String payoutNo) {
+        return ApiResult.ok(payoutService.approvals(payoutNo));
     }
 
     /**
@@ -258,5 +329,10 @@ public class SettlementController {
     @PreAuthorize("hasAuthority('settlement:run')")
     public ApiResult<PayoutSchedule> toggleSchedule(@PathVariable String scheduleNo) {
         return ApiResult.ok(payoutService.toggleSchedule(scheduleNo));
+    }
+
+    /** 审批留痕落的是登录名，取不到就记 system，避免空操作人 */
+    private static String operator(Principal principal) {
+        return principal == null || principal.getName() == null ? "system" : principal.getName();
     }
 }

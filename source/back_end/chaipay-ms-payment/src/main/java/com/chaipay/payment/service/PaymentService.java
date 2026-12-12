@@ -39,7 +39,9 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 支付核心。这里承载了三条最重要的正确性约束：
@@ -730,13 +732,15 @@ public class PaymentService {
      * @return 支付单列表
      */
     public List<PaymentIntent> list(String merchantNo, String status, int limit) {
-        List<PaymentIntent> source = (merchantNo == null || merchantNo.isBlank())
-                ? intents.findAllByOrderByIdDesc()
-                : intents.findByMerchantNoOrderByIdDesc(merchantNo);
-        return source.stream()
-                .filter(p -> status == null || status.isBlank() || p.getStatus().name().equalsIgnoreCase(status))
-                .limit(Math.max(1, Math.min(500, limit)))
-                .toList();
+        Enums.PaymentStatus parsed = null;
+        if (status != null && !status.isBlank()) {
+            try {
+                parsed = Enums.PaymentStatus.valueOf(status.trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                return List.of();
+            }
+        }
+        return intents.findRecent(merchantNo, parsed, Math.max(1, Math.min(500, limit)));
     }
 
     /**
@@ -760,13 +764,20 @@ public class PaymentService {
         LocalDateTime cut = now.minusHours(window);
         List<AnomalyRow> rows = new ArrayList<>();
 
-        int scanned = 0;
-        for (PaymentIntent intent : intents.findAllByOrderByIdDesc()) {
-            if (++scanned > 500) {
-                break;
-            }
+        // 只取未完结的单，状态过滤在库里做；原来是把全表拉出来数到第 500 条就停
+        List<PaymentIntent> openIntents = intents.findOpenIntents();
+        List<String> authorizing = openIntents.stream()
+                .filter(i -> i.getStatus() == Enums.PaymentStatus.AUTHORIZING)
+                .map(PaymentIntent::getIntentNo)
+                .toList();
+        // 一次取回这批单的相关尝试，替掉「每单查一次链路」的 N+1
+        Map<String, List<PaymentAttempt>> riskAttempts = authorizing.isEmpty() ? Map.of()
+                : attempts.findRiskAttempts(authorizing).stream()
+                        .collect(Collectors.groupingBy(PaymentAttempt::getIntentNo));
+
+        for (PaymentIntent intent : openIntents) {
             if (intent.getStatus() == Enums.PaymentStatus.AUTHORIZING) {
-                for (PaymentAttempt a : attempts.findByIntentNoOrderByIdAsc(intent.getIntentNo())) {
+                for (PaymentAttempt a : riskAttempts.getOrDefault(intent.getIntentNo(), List.of())) {
                     if (a.getStatus() == Enums.AttemptStatus.TIMEOUT_UNKNOWN) {
                         rows.add(anomaly("TIMEOUT_UNKNOWN", intent, a.getCreatedAt(), now,
                                 "渠道结果未知：先查证再补记账或置失败，不能直接重试"));
@@ -782,13 +793,11 @@ public class PaymentService {
             }
         }
 
-        for (Refund refund : refunds.findAllByOrderByIdDesc()) {
-            if (refund.getStatus() == Enums.RefundStatus.FAILED && refund.getCreatedAt().isBefore(cut)) {
-                rows.add(new AnomalyRow("REFUND_FAILED", refund.getIntentNo(), refund.getMerchantNo(),
-                        refund.getMerchantNo(), refund.getAmountMinor(), refund.getCurrency(),
-                        refund.getStatus().name(), null, refund.getCreatedAt(),
-                        hoursBetween(refund.getCreatedAt(), now), "退款失败：核对渠道回执后重新发起"));
-            }
+        for (Refund refund : refunds.findFailedBefore(cut, 500)) {
+            rows.add(new AnomalyRow("REFUND_FAILED", refund.getIntentNo(), refund.getMerchantNo(),
+                    refund.getMerchantNo(), refund.getAmountMinor(), refund.getCurrency(),
+                    refund.getStatus().name(), null, refund.getCreatedAt(),
+                    hoursBetween(refund.getCreatedAt(), now), "退款失败：核对渠道回执后重新发起"));
         }
 
         return rows.stream()

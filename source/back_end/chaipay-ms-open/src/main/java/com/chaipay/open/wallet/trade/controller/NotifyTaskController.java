@@ -48,11 +48,15 @@ public class NotifyTaskController {
     @PreAuthorize("hasAuthority('notify:view')")
     public ApiResult<List<ChaipayNotifyTask>> tasks(@RequestParam(required = false) String state,
                                                     @RequestParam(defaultValue = "100") int limit) {
-        List<ChaipayNotifyTask> source = (state == null || state.isBlank())
-                ? tasks.findAllByOrderByIdDesc()
-                : tasks.findByStateOrderByNextRetryAtAsc(
-                        Enums.ChaipayNotifyStatus.valueOf(state.trim().toUpperCase()));
-        return ApiResult.ok(source.stream().limit(Math.max(1, Math.min(500, limit))).toList());
+        Enums.ChaipayNotifyStatus parsed = null;
+        if (state != null && !state.isBlank()) {
+            try {
+                parsed = Enums.ChaipayNotifyStatus.valueOf(state.trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                return ApiResult.ok(List.of());
+            }
+        }
+        return ApiResult.ok(tasks.findRecent(parsed, Math.max(1, Math.min(500, limit))));
     }
 
     /** 人工重发：状态归 PENDING、尝试次数归零，交给 2 秒轮询的投递线程 */

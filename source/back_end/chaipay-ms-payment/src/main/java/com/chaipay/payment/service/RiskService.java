@@ -125,15 +125,15 @@ public class RiskService {
      * 那样一天几百万行，查起来没有意义。
      */
     public List<RiskEvent> events(String merchantNo, String decision, int limit) {
-        List<RiskEvent> source = (merchantNo == null || merchantNo.isBlank())
-                ? eventRepository.findAllByOrderByIdDesc()
-                : eventRepository.findByMerchantNoOrderByIdDesc(merchantNo);
-        int max = Math.max(1, Math.min(500, limit));
-        return source.stream()
-                .filter(e -> decision == null || decision.isBlank()
-                        || e.getDecision().name().equalsIgnoreCase(decision))
-                .limit(max)
-                .toList();
+        Enums.RiskDecision parsed = null;
+        if (decision != null && !decision.isBlank()) {
+            try {
+                parsed = Enums.RiskDecision.valueOf(decision.trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                return List.of();
+            }
+        }
+        return eventRepository.findRecent(merchantNo, parsed, Math.max(1, Math.min(500, limit)));
     }
 
     /**
@@ -142,10 +142,20 @@ public class RiskService {
      * @return total 命中总数、stepUp 升验数、reject 拒绝数
      */
     public java.util.Map<String, Long> summary() {
-        List<RiskEvent> all = eventRepository.findAllByOrderByIdDesc();
-        long stepUp = all.stream().filter(e -> e.getDecision() == Enums.RiskDecision.STEP_UP).count();
-        long reject = all.stream().filter(e -> e.getDecision() == Enums.RiskDecision.REJECT).count();
-        return java.util.Map.of("total", (long) all.size(), "stepUp", stepUp, "reject", reject);
+        long total = 0;
+        long stepUp = 0;
+        long reject = 0;
+        for (java.util.Map<String, Object> row : eventRepository.countByDecision()) {
+            long cnt = ((Number) row.get("cnt")).longValue();
+            total += cnt;
+            String decision = String.valueOf(row.get("decision"));
+            if ("STEP_UP".equals(decision)) {
+                stepUp = cnt;
+            } else if ("REJECT".equals(decision)) {
+                reject = cnt;
+            }
+        }
+        return java.util.Map.of("total", total, "stepUp", stepUp, "reject", reject);
     }
 
     /**

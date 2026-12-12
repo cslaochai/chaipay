@@ -36,7 +36,8 @@ CREATE TABLE `payment_intent` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_intent_no` (`intent_no`),
   KEY `idx_intent_merchant` (`merchant_no`),
-  KEY `idx_intent_status` (`status`)
+  KEY `idx_intent_status` (`status`),
+  KEY `idx_intent_captured` (`status`, `captured_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='支付意图';
 
 -- ----------------------------
@@ -67,7 +68,8 @@ CREATE TABLE `payment_attempt` (
   `finished_at` datetime(6) DEFAULT NULL COMMENT '完成时间',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_attempt_no` (`attempt_no`),
-  KEY `idx_attempt_intent` (`intent_no`)
+  KEY `idx_attempt_intent` (`intent_no`),
+  KEY `idx_attempt_created` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='支付尝试';
 
 -- ----------------------------

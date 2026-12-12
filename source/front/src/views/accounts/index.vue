@@ -1,11 +1,13 @@
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import accountApi from '@/api/account'
 import { amount, decimals, statusText, statusType, time, rechargeChannelText, currencyFull, currencyText } from '@/lib/format'
 
 const accounts = ref([])
 const selected = ref(null)
+const accountKeyword = ref('')
+const accountSummary = reactive({ cnt: 0, available: 0, frozen: 0 })
 const txns = ref([])
 const recharges = ref([])
 const withdraws = ref([])
@@ -33,12 +35,10 @@ const TxnBiz = {
   WITHDRAW_FEE: '提现手续费'
 }
 
-const totalBalance = computed(() => accounts.value.reduce((s, a) => s + a.availableMinor + a.frozenMinor, 0))
-
 async function loadAccounts() {
   loading.accounts = true
   try {
-    accounts.value = await accountApi.accounts()
+    accounts.value = await accountApi.accounts({ keyword: accountKeyword.value || undefined, limit: 100 })
     if (!selected.value && accounts.value.length) {
       await pick(accounts.value[0])
     } else if (selected.value) {
@@ -47,6 +47,14 @@ async function loadAccounts() {
   } finally {
     loading.accounts = false
   }
+}
+
+/** 总量与余额合计走汇总接口：列表只下发一屏，统计口径仍要全量 */
+async function loadSummary() {
+  const s = await accountApi.summary()
+  accountSummary.cnt = Number(s.cnt || 0)
+  accountSummary.available = Number(s.available || 0)
+  accountSummary.frozen = Number(s.frozen || 0)
 }
 
 async function pick(row) {
@@ -207,7 +215,7 @@ async function failWithdraw(row) {
 }
 
 onMounted(async () => {
-  await loadAccounts()
+  await Promise.all([loadAccounts(), loadSummary()])
   await loadRecon()
 })
 </script>
@@ -230,8 +238,24 @@ onMounted(async () => {
         <div class="panel">
           <div class="panel-title">
             <h3>账户</h3>
-            <span class="hint">共 {{ accounts.length }} 户，余额合计 {{ amount(totalBalance, 'CNY') }} 元</span>
+            <div class="toolbar">
+              <el-input
+                v-model="accountKeyword"
+                size="small"
+                clearable
+                placeholder="账户号 / 商户号 / 主体名"
+                style="width: 180px"
+                @keyup.enter="loadAccounts"
+                @clear="loadAccounts"
+              />
+              <el-button size="small" :loading="loading.accounts" @click="loadAccounts">查询</el-button>
+            </div>
           </div>
+          <p class="hint" style="margin: 0 0 8px">
+            共 {{ accountSummary.cnt }} 户，余额合计
+            {{ amount(accountSummary.available + accountSummary.frozen, 'CNY') }} 元 · 列表显示前
+            {{ accounts.length }} 户
+          </p>
           <el-table :data="accounts" size="small" height="520" highlight-current-row>
             <el-table-column label="账户号" width="172">
               <template #default="{ row }"><span class="mono">{{ row.accountNo }}</span></template>

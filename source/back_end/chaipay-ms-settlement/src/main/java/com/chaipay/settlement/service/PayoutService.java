@@ -6,16 +6,13 @@ import com.chaipay.common.util.IdGen;
 import com.chaipay.ledger.dto.PostingDTO;
 import com.chaipay.ledger.service.LedgerService;
 import com.chaipay.outbox.OutboxService;
-import com.chaipay.payment.entity.PaymentIntent;
-import com.chaipay.payment.repository.PaymentIntentRepository;
+import com.chaipay.settlement.entity.PayoutApproval;
 import com.chaipay.settlement.entity.PayoutItem;
 import com.chaipay.settlement.entity.PayoutSchedule;
-import com.chaipay.settlement.entity.SettlementBatch;
-import com.chaipay.settlement.entity.SettlementItem;
 import com.chaipay.settlement.entity.SettlementPayout;
+import com.chaipay.settlement.repository.PayoutApprovalRepository;
 import com.chaipay.settlement.repository.PayoutItemRepository;
 import com.chaipay.settlement.repository.PayoutScheduleRepository;
-import com.chaipay.settlement.repository.SettlementBatchRepository;
 import com.chaipay.settlement.repository.SettlementItemRepository;
 import com.chaipay.settlement.repository.SettlementPayoutRepository;
 import org.slf4j.Logger;
@@ -27,7 +24,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -42,23 +38,22 @@ public class PayoutService {
 
     private final SettlementPayoutRepository payouts;
     private final PayoutItemRepository payoutItems;
+    private final PayoutApprovalRepository approvalRepo;
     private final PayoutScheduleRepository schedules;
-    private final SettlementBatchRepository batches;
     private final SettlementItemRepository batchItems;
-    private final PaymentIntentRepository intents;
     private final LedgerService ledgerService;
     private final OutboxService outbox;
 
     public PayoutService(SettlementPayoutRepository payouts, PayoutItemRepository payoutItems,
-                         PayoutScheduleRepository schedules, SettlementBatchRepository batches,
-                         SettlementItemRepository batchItems, PaymentIntentRepository intents,
+                         PayoutApprovalRepository approvalRepo,
+                         PayoutScheduleRepository schedules,
+                         SettlementItemRepository batchItems,
                          LedgerService ledgerService, OutboxService outbox) {
         this.payouts = payouts;
         this.payoutItems = payoutItems;
+        this.approvalRepo = approvalRepo;
         this.schedules = schedules;
-        this.batches = batches;
         this.batchItems = batchItems;
-        this.intents = intents;
         this.ledgerService = ledgerService;
         this.outbox = outbox;
     }
@@ -94,19 +89,14 @@ public class PayoutService {
                             + "，起打 " + policy.getMinAmountMinor() + "（" + policy.getCycleType() + "）");
         }
 
-        boolean pending = payouts.findAllByOrderByIdDesc().stream()
-                .anyMatch(p -> p.getMerchantNo().equals(merchantNo)
-                        && p.getCurrency().equals(currency)
-                        && (p.getStatus() == Enums.PayoutStatus.CALCULATED
-                        || p.getStatus() == Enums.PayoutStatus.SUBMITTED));
+        boolean pending = payouts.existsPending(merchantNo, currency);
         if (pending) {
-            throw new BizException(HttpStatus.BAD_REQUEST, "该商户已有未完成的出款单，请先处理完再发起");
+            throw new BizException(HttpStatus.BAD_REQUEST,
+                    "该商户已有未完成的出款单（含被复核退回的），请先处理完再发起");
         }
 
-        LocalDate lastEnd = payouts.findAllByOrderByIdDesc().stream()
-                .filter(p -> p.getMerchantNo().equals(merchantNo) && p.getCurrency().equals(currency))
-                .map(SettlementPayout::getPeriodEnd)
-                .findFirst().orElse(LocalDate.MIN);
+        LocalDate lastEnd = payouts.maxPeriodEnd(merchantNo, currency);
+        LocalDate afterDate = lastEnd == null || lastEnd.equals(LocalDate.MIN) ? null : lastEnd;
 
         List<PayoutItem> lines = new ArrayList<>();
         long gross = 0;
@@ -114,31 +104,22 @@ public class PayoutService {
         int count = 0;
         LocalDate start = null;
         LocalDate end = null;
-        Map<String, PaymentIntent> cache = new LinkedHashMap<>();
 
-        for (SettlementBatch batch : batches.findAllByOrderByIdDesc()) {
-            for (SettlementItem item : batchItems.findByBatchNoOrderByIdAsc(batch.getBatchNo())) {
-                PaymentIntent intent = cache.computeIfAbsent(item.getIntentNo(),
-                        no -> intents.findByIntentNo(no).orElse(null));
-                if (intent == null || !merchantNo.equals(intent.getMerchantNo())) {
-                    continue;
-                }
-                LocalDate bizDate = batch.getSettleDate();
-                if (!bizDate.isAfter(lastEnd)) {
-                    continue;
-                }
-                gross += item.getGrossMinor();
-                fee += item.getChannelCostMinor();
-                count++;
-                if (start == null || bizDate.isBefore(start)) {
-                    start = bizDate;
-                }
-                if (end == null || bizDate.isAfter(end)) {
-                    end = bizDate;
-                }
-                lines.add(line(PayoutItem.TRADE, item.getIntentNo(), bizDate,
-                        item.getGrossMinor(), currency));
+        for (Map<String, Object> trade : batchItems.payoutTrades(merchantNo, currency, afterDate)) {
+            String intentNo = String.valueOf(trade.get("intent_no"));
+            long grossMinor = asLong(trade.get("gross_minor"));
+            long costMinor = asLong(trade.get("channel_cost_minor"));
+            LocalDate bizDate = toDate(trade.get("settle_date"));
+            gross += grossMinor;
+            fee += costMinor;
+            count++;
+            if (start == null || bizDate.isBefore(start)) {
+                start = bizDate;
             }
+            if (end == null || bizDate.isAfter(end)) {
+                end = bizDate;
+            }
+            lines.add(line(PayoutItem.TRADE, intentNo, bizDate, grossMinor, currency));
         }
 
         long netFromItems = gross - fee;
@@ -182,12 +163,36 @@ public class PayoutService {
         return payout;
     }
 
-    /** 提交银行：钱从平台备付金离开，账本在这时候记账 */
+    /** 提交复核：只把单子推到复核队列，不记账、不回执，钱还在商户待结算上 */
     @Transactional
-    public SettlementPayout submit(String payoutNo) {
+    public SettlementPayout submit(String payoutNo, String operator) {
         SettlementPayout payout = load(payoutNo);
-        if (payout.getStatus() != Enums.PayoutStatus.CALCULATED) {
-            throw new BizException(HttpStatus.BAD_REQUEST, "只有待提交的出款单可以提交，当前：" + payout.getStatus());
+        if (payout.getStatus() != Enums.PayoutStatus.CALCULATED
+                && payout.getStatus() != Enums.PayoutStatus.REJECTED) {
+            throw new BizException(HttpStatus.BAD_REQUEST,
+                    "只有待提交或被退回的出款单可以提交复核，当前：" + payout.getStatus());
+        }
+        payout.setStatus(Enums.PayoutStatus.PENDING_APPROVAL);
+        // 重新提交时把上一轮的退回原因清掉；空串而非 null，避免 ORM 默认跳过空字段导致脏值留存
+        payout.setFailReason("");
+        payouts.save(payout);
+        record(payout.getPayoutNo(), 1, operator, "APPLY", "提交复核");
+        log.info("payout submitted for approval no={} operator={} net={}",
+                 payout.getPayoutNo(), operator, payout.getNetMinor());
+        return payout;
+    }
+
+    /** 复核通过：记账、出银行回执、推事件，一步到 SUBMITTED，复核人不能是自己 */
+    @Transactional
+    public SettlementPayout approve(String payoutNo, String operator, String remark) {
+        SettlementPayout payout = load(payoutNo);
+        if (payout.getStatus() != Enums.PayoutStatus.PENDING_APPROVAL) {
+            throw new BizException(HttpStatus.BAD_REQUEST,
+                    "只有待复核的出款单可以通过，当前：" + payout.getStatus());
+        }
+        PayoutApproval apply = approvalRepo.findLastApply(payoutNo);
+        if (apply != null && apply.getApprover() != null && apply.getApprover().equals(operator)) {
+            throw new BizException(HttpStatus.BAD_REQUEST, "提交人不能复核自己提交的出款单");
         }
         long amount = payout.getNetMinor();
         List<PostingDTO> postings = new ArrayList<>();
@@ -201,10 +206,54 @@ public class PayoutService {
         payout.setSubmittedAt(LocalDateTime.now());
         payout.setBankReceiptNo(IdGen.next("BRC"));
         payouts.save(payout);
+        record(payoutNo, 2, operator, "PASS", blankTo(remark, "复核通过，已提交银行"));
         outbox.publish("merchant.payout.submitted", payout.getPayoutNo(),
                 String.format("{\"payoutNo\":\"%s\",\"merchantNo\":\"%s\",\"net\":%d,\"currency\":\"%s\"}",
                         payout.getPayoutNo(), payout.getMerchantNo(), amount, payout.getCurrency()));
+        log.info("payout approved no={} operator={} net={}", payoutNo, operator, amount);
         return payout;
+    }
+
+    /** 复核退回：单子回到 REJECTED，钱一分未动，财务改完可以重新提交 */
+    @Transactional
+    public SettlementPayout reject(String payoutNo, String operator, String remark) {
+        SettlementPayout payout = load(payoutNo);
+        if (payout.getStatus() != Enums.PayoutStatus.PENDING_APPROVAL) {
+            throw new BizException(HttpStatus.BAD_REQUEST,
+                    "只有待复核的出款单可以退回，当前：" + payout.getStatus());
+        }
+        PayoutApproval apply = approvalRepo.findLastApply(payoutNo);
+        if (apply != null && apply.getApprover() != null && apply.getApprover().equals(operator)) {
+            throw new BizException(HttpStatus.BAD_REQUEST, "提交人不能退回自己提交的出款单");
+        }
+        String reason = blankTo(remark, "复核退回，未说明原因");
+        payout.setStatus(Enums.PayoutStatus.REJECTED);
+        payout.setFailReason("复核退回：" + reason);
+        payouts.save(payout);
+        record(payoutNo, 2, operator, "REJECT", reason);
+        log.info("payout rejected no={} operator={} reason={}", payoutNo, operator, reason);
+        return payout;
+    }
+
+    /** 审批轨迹：提交、通过、退回都在这，前端直接铺时间轴 */
+    public List<PayoutApproval> approvals(String payoutNo) {
+        return approvalRepo.findByPayoutNoOrderByIdAsc(payoutNo);
+    }
+
+    private void record(String payoutNo, int levelNo, String operator, String result, String remark) {
+        PayoutApproval approval = new PayoutApproval();
+        approval.setApprovalNo(IdGen.next("PAP"));
+        approval.setPayoutNo(payoutNo);
+        approval.setLevelNo(levelNo);
+        approval.setApprover(blankTo(operator, "system"));
+        approval.setResult(result);
+        approval.setRemark(remark);
+        approval.setApprovedAt(LocalDateTime.now());
+        approvalRepo.save(approval);
+    }
+
+    private static String blankTo(String value, String fallback) {
+        return value == null || value.isBlank() ? fallback : value;
     }
 
     /** 银行到账回执 */
@@ -355,5 +404,21 @@ public class PayoutService {
         return schedules.findByScopeAndStatusOrderByIdDesc(Enums.ScheduleScope.GLOBAL, Enums.ScheduleStatus.ENABLED)
                 .stream()
                 .findFirst().orElse(null);
+    }
+
+    /** 聚合列在驱动里可能是 BigDecimal，统一按 Number 取长整型 */
+    private static long asLong(Object value) {
+        return value instanceof Number number ? number.longValue() : 0L;
+    }
+
+    /** JDBC 取出的 DATE 可能是 LocalDate 或 java.sql.Date，统一转换 */
+    private static LocalDate toDate(Object value) {
+        if (value instanceof LocalDate date) {
+            return date;
+        }
+        if (value instanceof java.sql.Date date) {
+            return date.toLocalDate();
+        }
+        return LocalDate.now();
     }
 }

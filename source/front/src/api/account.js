@@ -8,7 +8,8 @@ const rows = (page) => (Array.isArray(page) ? page : (page?.list || []))
  * 不在组件里各处 Math.round 一遍——那是账对不平的常见来源。
  */
 export default {
-  accounts: (ownerType) => request.get('/chaipay/accounts', { params: { ownerType } }),
+  accounts: (params) => request.get('/chaipay/accounts', { params }),
+  summary: () => request.get('/chaipay/account-tools/summary'),
   open: (body) => request.post('/chaipay/accounts', body),
   detail: (accountNo) => request.get(`/chaipay/accounts/${accountNo}`),
   txns: (accountNo, pageSize = 30) =>

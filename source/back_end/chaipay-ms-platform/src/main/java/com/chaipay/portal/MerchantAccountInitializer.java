@@ -11,8 +11,7 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
-import java.util.Set;
-import java.util.stream.Collectors;
+import java.util.List;
 
 /**
  * 商户结算账户的幂等开户。
@@ -23,6 +22,8 @@ import java.util.stream.Collectors;
  *
  * <p>余额的真相仍在账本：待结算看 L-PAYABLE 科目，已打款看 MERCHANT_PAYOUT 分录；
  * pay_account 只承担「账户存在 + 可用/冻结」这一层。
+ *
+ * <p>差集由数据库一次 NOT EXISTS 判定，只回传真正缺账户的商户，正常启动时这一批是空的。
  */
 @Component
 @Order(41)
@@ -40,23 +41,14 @@ public class MerchantAccountInitializer implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        Set<String> existing = accountService.list("MERCHANT").stream()
-                .map(a -> a.getOwnerId() + ":" + a.getCurrency())
-                .collect(Collectors.toSet());
-        int opened = 0;
-        for (Merchant m : merchants.findAll()) {
-            if (m.getStatus() != Enums.MerchantStatus.ACTIVE) {
-                continue;
-            }
-            if (existing.contains(m.getMerchantNo() + ":" + m.getSettlementCurrency())) {
-                continue;
-            }
+        List<Merchant> missing = merchants.findMissingAccount("MERCHANT", Enums.MerchantStatus.ACTIVE);
+        if (missing.isEmpty()) {
+            return;
+        }
+        for (Merchant m : missing) {
             accountService.open(new AccountOpenDTO("MERCHANT", m.getMerchantNo(), m.getName(),
                     m.getSettlementCurrency(), null, null));
-            opened++;
         }
-        if (opened > 0) {
-            log.info("商户结算账户已补齐 {} 个", opened);
-        }
+        log.info("商户结算账户已补齐 {} 个", missing.size());
     }
 }

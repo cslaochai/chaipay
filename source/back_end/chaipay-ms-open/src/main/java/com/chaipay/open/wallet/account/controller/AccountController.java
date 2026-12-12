@@ -51,15 +51,19 @@ public class AccountController {
     }
 
     /**
-     * 账户列表，可按主体类型过滤。
+     * 账户列表，可按主体类型与关键字检索，条数下推到数据库。
      *
      * @param ownerType 主体类型：BUYER / MERCHANT / PLATFORM，可空
+     * @param keyword   账户号或主体名，可空
+     * @param limit     返回条数，默认 100，最大 500
      * @return 账户列表
      */
     @GetMapping
     @PreAuthorize("hasAuthority('account:view')")
-    public ApiResult<List<PayAccount>> list(@RequestParam(required = false) String ownerType) {
-        return ApiResult.ok(accountService.list(ownerType));
+    public ApiResult<List<PayAccount>> list(@RequestParam(required = false) String ownerType,
+                                            @RequestParam(required = false) String keyword,
+                                            @RequestParam(defaultValue = "100") int limit) {
+        return ApiResult.ok(accountService.search(ownerType, keyword, limit));
     }
 
     /**

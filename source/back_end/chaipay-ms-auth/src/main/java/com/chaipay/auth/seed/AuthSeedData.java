@@ -34,7 +34,9 @@ import java.util.Set;
  * 三层账号：PLATFORM 平台内部 10 个岗位、MERCHANT 商户端 3 个岗位、AGENT 代理与服务商 2 个岗位，
  * 与 docs/02-铺底基础数据/03-运营台账号与权限.sql 同源，改清单两处一起改。
  * 登录名口径：三层一律取本人姓名全拼（admin 例外），商户端 3 个账号是 3 个不同的人，不用商户号派生。
- * 10001 平台管理员是只读岗：菜单与导出全开，写动作归各业务岗位。
+ * 10001 平台管理员是系统管理岗：全量查看，另加用户与角色权限两处维护权，
+ * 业务写动作（请款、跑批、审批、凭证轮换）仍归各业务岗位。
+ * 登门与做事分开记：登录日志在「日志 · 登录日志」，写接口留痕在「日志 · 操作审计」。
  * 初始口令仅用于首次登录，上线前应强制改密。
  */
 @Component
@@ -91,7 +93,8 @@ public class AuthSeedData implements CommandLineRunner {
             new Perm("ticket:view", "客服工单", "MENU", "ticket", 180),
                      new Perm("ticket:handle", "工单处理", "BUTTON", "ticket", 181),
             new Perm("ticket:close", "工单归档", "BUTTON", "ticket", 182),
-                     new Perm("audit:view", "审计日志", "MENU", "audit", 190),
+                     new Perm("audit:view", "审计日志", "MENU", "log", 190),
+            new Perm("log:view", "日志", "MENU", "log", 185),
             new Perm("report:view", "报表中心", "MENU", "report", 230),
                      new Perm("report:export", "报表导出", "BUTTON", "report", 231),
             new Perm("system:user:view", "用户管理", "MENU", "system", 200),
@@ -100,7 +103,7 @@ public class AuthSeedData implements CommandLineRunner {
             new Perm("system:role:edit", "角色维护", "BUTTON", "system", 211),
             new Perm("system:param", "系统参数维护", "BUTTON", "system", 202),
                      new Perm("system:job", "调度任务维护", "BUTTON", "system", 203),
-            new Perm("system:log:view", "登录日志", "MENU", "system", 220),
+            new Perm("system:log:view", "登录日志", "MENU", "log", 186),
                      new Perm("mch:dashboard:view", "商户总览", "MENU", "mch", 10),
             new Perm("mch:trade:view", "交易查询", "MENU", "mch", 20),
                      new Perm("mch:refund:create", "发起退款", "BUTTON", "mch", 21),
@@ -114,18 +117,39 @@ public class AuthSeedData implements CommandLineRunner {
                      new Perm("agent:apply:review", "进件代审", "BUTTON", "agent", 11),
             new Perm("agent:commission:view", "分佣明细", "MENU", "agent", 20),
                      new Perm("agent:settle:view", "代理结算", "MENU", "agent", 30),
-            new Perm("agent:user:manage", "子账号管理", "BUTTON", "agent", 40)
+            new Perm("agent:user:manage", "子账号管理", "BUTTON", "agent", 40),
+            // 菜单入口权限：只管「侧栏是否出现这一项」，与接口/按钮权限解耦。
+            // 业务接口仍按 payment:view / settlement:view 这类数据权限收口，
+            // 这样财务专员和资金复核可以共用同一批接口权限，却拿到两套不同的侧栏。
+            new Perm("menu:trade", "交易查询入口", "MENU", "menu", 300),
+            new Perm("menu:merchant", "商户档案入口", "MENU", "menu", 301),
+            new Perm("menu:settlement", "清算台入口", "MENU", "menu", 302),
+            new Perm("menu:settlement-reserve", "保证金入口", "MENU", "menu", 303),
+            new Perm("menu:risk", "风控台入口", "MENU", "menu", 304),
+            new Perm("menu:dispute", "拒付台入口", "MENU", "menu", 305),
+            new Perm("menu:review-payout", "出款单据入口", "MENU", "menu", 306),
+            new Perm("menu:review-reserve", "保证金释放入口", "MENU", "menu", 307),
+            new Perm("menu:approve-rate", "费率审批入口", "MENU", "menu", 308),
+            new Perm("menu:approve-dispute", "拒付裁决入口", "MENU", "menu", 309)
     );
 
     /**
-     * 平台管理员（10001）的边界：只读。
-     * 菜单级权限全开，另加报表导出；新增、修改、删除、审批、跑批、凭证轮换一律不给，
-     * 这些动作归到运营/财务/风控/商户运营/系统运维等固定岗位。改这里就等于改 10001 的权限。
+     * 平台管理员（10001）的边界：全量查看 + 系统管理两处写权限。
+     * 菜单级权限全开，另加报表导出，以及用户维护、角色维护这两个按钮权限；
+     * 请款、退款、跑批、审批、冻结、凭证轮换等业务写动作一律不给，归各业务岗位。
+     * 改这里就等于改 10001 的权限。
      */
-    private static final List<String> ADMIN_READONLY_PERMS = PERMISSIONS.stream()
-            .filter(p -> "MENU".equals(p.type()) || "report:export".equals(p.code()))
-            .map(Perm::code)
-            .toList();
+    private static final List<String> ADMIN_PERMS = buildAdminPerms();
+
+    private static List<String> buildAdminPerms() {
+        List<String> codes = new java.util.ArrayList<>(PERMISSIONS.stream()
+                .filter(p -> "MENU".equals(p.type()) || "report:export".equals(p.code()))
+                .map(Perm::code)
+                .toList());
+        codes.add("system:user:edit");
+        codes.add("system:role:edit");
+        return List.copyOf(codes);
+    }
 
     private static final List<MenuSeed> MENUS = List.of(
             new MenuSeed("G_OVERVIEW", "总览", "", null, "Odometer", null, 10),
@@ -133,54 +157,69 @@ public class AuthSeedData implements CommandLineRunner {
             new MenuSeed("G_MERCHANT", "商户", "", null, "Shop", null, 30),
             new MenuSeed("G_AGENT", "代理服务", "", null, "Share", null, 35),
             new MenuSeed("G_FUND", "资金", "", null, "Money", null, 40),
+            new MenuSeed("G_REVIEW", "复核中心", "", null, "Finished", null, 37),
             new MenuSeed("G_RECON", "核对", "", null, "DocumentChecked", null, 50),
+            new MenuSeed("G_APPROVE", "审批中心", "", null, "Operation", null, 58),
             new MenuSeed("G_RISK", "风险与争议", "", null, "Aim", null, 60),
             new MenuSeed("G_REPORT", "报表", "", null, "DataLine", null, 65),
             new MenuSeed("G_ACCESS", "接入与配置", "", null, "Message", null, 70),
             new MenuSeed("G_SYSTEM", "系统管理", "", null, "Setting", null, 80),
+            new MenuSeed("G_LOG", "日志", "", null, "Document", null, 90),
             new MenuSeed("dashboard", "运行总览", "/dashboard", "G_OVERVIEW", "Odometer", "dashboard:view", 10),
             new MenuSeed("flow-global", "全球跨境结算流向", "/flow/global", "G_OVERVIEW", "Connection", "flow:view", 20),
             new MenuSeed("flow-domestic", "国内支付流转", "/flow/domestic", "G_OVERVIEW", "MapLocation", "flow:view", 30),
-            new MenuSeed("payments", "交易", "/payments", "G_TRADE", "Tickets", "payment:view", 10),
+            new MenuSeed("payments", "交易", "/payments", "G_TRADE", "Tickets", "menu:trade", 10),
             new MenuSeed("refunds", "退款管理", "/refunds", "G_TRADE", "RefreshLeft", "refund:view", 20),
             new MenuSeed("anomalies", "异常交易", "/anomalies", "G_TRADE", "WarningFilled", "anomaly:view", 30),
             new MenuSeed("chaipay", "财付宝交易", "/chaipay", "G_TRADE", "Wallet", "chaipay:view", 40),
-            new MenuSeed("merchants", "商户管理", "/merchants", "G_MERCHANT", "Shop", "merchant:view", 10),
-            new MenuSeed("merchant-applies", "进件管理", "/merchants/applies", "G_MERCHANT", "DocumentAdd", "merchant:view", 5),
+            new MenuSeed("trace", "交易链路", "/trace", "G_TRADE", "Link", "menu:trade", 50),
+            new MenuSeed("merchants", "商户管理", "/merchants", "G_MERCHANT", "Shop", "menu:merchant", 10),
+            new MenuSeed("merchant-applies", "进件管理", "/merchants/applies", "G_MERCHANT", "DocumentAdd", "menu:merchant", 5),
             new MenuSeed("agent-merchants", "名下商户", "/agent/merchants", "G_AGENT", "Shop", "agent:merchant:view", 10),
             new MenuSeed("agent-commissions", "分佣明细", "/agent/commissions", "G_AGENT", "Coin", "agent:commission:view", 20),
             new MenuSeed("agent-settles", "代理结算", "/agent/settles", "G_AGENT", "Wallet", "agent:settle:view", 30),
-            new MenuSeed("settlement", "清算与结算", "/settlement", "G_FUND", "Money", "settlement:view", 10),
-            new MenuSeed("settlement-reserve", "结算保证金", "/settlement/reserve", "G_FUND", "Lock", "settlement:view", 15),
+            new MenuSeed("settlement", "清算与结算", "/settlement", "G_FUND", "Money", "menu:settlement", 10),
+            new MenuSeed("settlement-reserve", "结算保证金", "/settlement/reserve", "G_FUND", "Lock", "menu:settlement-reserve", 15),
             new MenuSeed("accounts", "支付账户", "/accounts", "G_FUND", "Wallet", "account:view", 20),
             new MenuSeed("fx", "汇率与锁汇", "/fx", "G_FUND", "Coin", "fx:view", 30),
+            new MenuSeed("review-payouts", "出款单据", "/review/payouts", "G_REVIEW", "Money", "menu:review-payout", 10),
+            new MenuSeed("review-reserve", "保证金释放", "/review/reserve", "G_REVIEW", "Lock", "menu:review-reserve", 20),
             new MenuSeed("recon", "对账", "/recon", "G_RECON", "DocumentChecked", "recon:view", 10),
             new MenuSeed("ledger", "账本", "/ledger", "G_RECON", "Notebook", "ledger:view", 20),
-            new MenuSeed("risk", "风控事件", "/risk", "G_RISK", "Aim", "risk:view", 10),
-            new MenuSeed("risk-rules", "风控规则", "/risk/rules", "G_RISK", "Operation", "risk:view", 15),
-            new MenuSeed("disputes", "拒付与争议", "/disputes", "G_RISK", "ChatDotSquare", "dispute:view", 20),
+            new MenuSeed("risk", "风控事件", "/risk", "G_RISK", "Aim", "menu:risk", 10),
+            new MenuSeed("risk-rules", "风控规则", "/risk/rules", "G_RISK", "Operation", "menu:risk", 15),
+            new MenuSeed("disputes", "拒付与争议", "/disputes", "G_RISK", "ChatDotSquare", "menu:dispute", 20),
+            new MenuSeed("approve-rate", "费率审批", "/approvals/rate", "G_APPROVE", "Coin", "menu:approve-rate", 10),
+            new MenuSeed("approve-disputes", "拒付裁决", "/approvals/disputes", "G_APPROVE", "ChatDotSquare", "menu:approve-dispute", 20),
             new MenuSeed("reports", "报表中心", "/reports", "G_REPORT", "DataLine", "report:view", 10),
             new MenuSeed("notify", "通知与日志", "/notify", "G_ACCESS", "Message", "notify:view", 10),
             new MenuSeed("channels", "通道与路由", "/channels", "G_ACCESS", "Connection", "channel:view", 20),
+            new MenuSeed("sandbox", "跨境联调台", "/sandbox", "G_ACCESS", "Promotion", "chaipay:operate", 15),
             new MenuSeed("tickets", "客服工单", "/tickets", "G_ACCESS", "ChatLineSquare", "ticket:view", 30),
             new MenuSeed("users", "用户管理", "/system/users", "G_SYSTEM", "User", "system:user:view", 10),
             new MenuSeed("roles", "角色权限", "/system/roles", "G_SYSTEM", "UserFilled", "system:role:view", 20),
-            new MenuSeed("login-logs", "登录日志", "/system/login-logs", "G_SYSTEM", "Document", "system:log:view", 30),
-            new MenuSeed("audit-logs", "操作审计", "/system/audit", "G_SYSTEM", "Finished", "audit:view", 40)
+            new MenuSeed("logs", "登录与审计", "/logs", "G_LOG", "DocumentChecked", "log:view", 10)
     );
 
     private static final Map<String, List<String>> ROLE_PERMS = new LinkedHashMap<>();
 
+    /**
+     * 已合并进其它页面的旧菜单：登录日志与操作审计并成「日志 · 登录与审计」一页两签，
+     * 启动时把这两条旧菜单置为不可见，免得侧栏同时出现新旧两个入口。
+     */
+    private static final Set<String> RETIRED_MENUS = Set.of("login-logs", "audit-logs");
+
     static {
-        // 10001 平台管理员：只读，看得到全部菜单，写动作全部收回给各业务岗位
-        ROLE_PERMS.put("10001", ADMIN_READONLY_PERMS);
+        // 10001 平台管理员：系统管理岗，全量查看 + 用户/角色维护，业务写动作全部收回给各业务岗位
+        ROLE_PERMS.put("10001", ADMIN_PERMS);
         // 10002 运营专员：交易、商户、客服、通知；不含资金、对账、风控规则与系统配置
         ROLE_PERMS.put("10002", List.of(
                 "dashboard:view", "flow:view", "payment:view", "payment:operate", "payment:retry",
                 "refund:view", "refund:create", "anomaly:view", "anomaly:handle",
                 "chaipay:view", "chaipay:operate", "merchant:view", "merchant:create",
                 "merchant:edit", "merchant:freeze", "notify:view", "notify:retry",
-                "ticket:view", "ticket:handle", "report:view", "report:export"
+                "ticket:view", "ticket:handle", "report:view", "report:export",
+                "menu:trade", "menu:merchant"
         ));
         // 10003 财务专员：清算、出款、账户、锁汇、对账、账本；不碰进件、风控与通道
         ROLE_PERMS.put("10003", List.of(
@@ -188,7 +227,8 @@ public class AuthSeedData implements CommandLineRunner {
                 "settlement:view", "settlement:run", "settlement:payout",
                 "account:view", "account:operate", "fx:view", "fx:quote", "fx:deal",
                 "recon:view", "recon:run", "recon:resolve", "ledger:view",
-                "report:view", "report:export"
+                "report:view", "report:export",
+                "menu:trade", "menu:merchant", "menu:settlement", "menu:settlement-reserve"
         ));
         // 10004 风控专员：规则、案件、拒付与异常处置；只看交易与商户档案，不碰资金。
         // 商户档案是只读的姓名、地区、MCC、风控等级——风控判断天然是「商户 × 交易 × 行为」三维，
@@ -196,31 +236,36 @@ public class AuthSeedData implements CommandLineRunner {
         ROLE_PERMS.put("10004", List.of(
                 "dashboard:view", "payment:view", "payment:operate", "refund:view", "merchant:view",
                 "anomaly:view", "anomaly:handle", "risk:view", "risk:rule",
-                "risk:case", "dispute:view", "dispute:operate"
+                "risk:case", "dispute:view", "dispute:operate",
+                "menu:trade", "menu:merchant", "menu:risk", "menu:dispute"
         ));
         // 10005 商户运营：进件审核、费率与冻结、客服；不看资金与对账
         ROLE_PERMS.put("10005", List.of(
                 "dashboard:view", "payment:view", "merchant:view", "merchant:create",
                 "merchant:edit", "merchant:review", "merchant:freeze", "merchant:rate:approve",
-                "ticket:view", "ticket:handle", "notify:view"
+                "ticket:view", "ticket:handle", "notify:view",
+                "menu:trade", "menu:merchant"
         ));
-        // 10006 资金复核：出款第二签、退票、账户冻结、对账差错；不发起打款
+        // 10006 资金复核：复核中心的出款复核与保证金释放两个入口，只查不发起打款
         ROLE_PERMS.put("10006", List.of(
                 "dashboard:view", "payment:view", "merchant:view", "settlement:view", "settlement:approve",
                 "settlement:return", "account:view", "account:freeze",
-                "recon:view", "recon:resolve", "ledger:view", "report:view", "report:export"
+                "recon:view", "recon:resolve", "ledger:view", "report:view", "report:export",
+                "menu:review-payout", "menu:review-reserve"
         ));
-        // 10007 风控审批：审批签、拒付裁决、费率审批，可查审计留痕
+        // 10007 风控审批：审批中心只放两个真正可审的动作——费率变更、拒付裁决
         ROLE_PERMS.put("10007", List.of(
                 "dashboard:view", "payment:view", "merchant:view", "merchant:rate:approve",
                 "risk:view", "risk:rule", "risk:approve", "dispute:view",
-                "dispute:arbitrate", "audit:view"
+                "dispute:arbitrate", "log:view", "audit:view",
+                "menu:approve-rate", "menu:approve-dispute"
         ));
         // 10008 客服专员：查交易退款、处理工单、重投通知；无资金与配置
         ROLE_PERMS.put("10008", List.of(
                 "dashboard:view", "payment:view", "refund:view", "refund:create",
                 "merchant:view", "notify:view", "notify:retry",
-                "ticket:view", "ticket:handle", "ticket:close"
+                "ticket:view", "ticket:handle", "ticket:close",
+                "menu:trade", "menu:merchant"
         ));
         // 10009 审计只读：全量查看与导出，一条写权限都不给
         ROLE_PERMS.put("10009", List.of(
@@ -228,15 +273,17 @@ public class AuthSeedData implements CommandLineRunner {
                 "anomaly:view", "chaipay:view", "merchant:view", "settlement:view",
                 "account:view", "fx:view", "recon:view", "ledger:view",
                 "risk:view", "dispute:view", "notify:view", "channel:view",
-                "ticket:view", "report:view", "report:export", "audit:view",
-                "system:user:view", "system:role:view", "system:log:view"
+                "ticket:view", "report:view", "report:export", "log:view", "audit:view",
+                "system:user:view", "system:role:view", "system:log:view",
+                "menu:trade", "menu:merchant", "menu:settlement", "menu:settlement-reserve",
+                "menu:risk", "menu:dispute"
         ));
         // 10010 系统运维：用户角色、通道凭证、日志审计；不碰任何业务资金
         ROLE_PERMS.put("10010", List.of(
                 "dashboard:view", "notify:view", "notify:retry", "channel:view",
                 "channel:edit", "channel:credential", "system:user:view", "system:user:edit",
                 "system:role:view", "system:role:edit", "system:param", "system:job",
-                "system:log:view", "audit:view"
+                "system:log:view", "log:view", "audit:view"
         ));
         ROLE_PERMS.put("20001", List.of(
                 "mch:dashboard:view", "mch:trade:view", "mch:refund:create", "mch:recon:view",
@@ -262,13 +309,13 @@ public class AuthSeedData implements CommandLineRunner {
     }
 
     private static final List<RoleSeed> ROLES = List.of(
-            new RoleSeed("10001", "平台管理员", "PLATFORM", "全平台只读：菜单与报表导出全开，只看不改；新增/修改/删除/审批由各业务岗位执行"),
+            new RoleSeed("10001", "平台管理员", "PLATFORM", "全平台查看 + 系统管理：用户与角色权限可维护；请款、跑批、审批等业务写动作仍归各业务岗位"),
                          new RoleSeed("10002", "运营专员", "PLATFORM", "交易、商户、通知；不含资金出款与系统管理"),
             new RoleSeed("10003", "财务专员", "PLATFORM", "清算、发起出款、对账、账户与锁汇；出款需资金复核第二签"),
                          new RoleSeed("10004", "风控专员", "PLATFORM", "风控规则与案件处置、拒付举证、异常交易处置"),
             new RoleSeed("10005", "商户运营", "PLATFORM", "商户进件、资质审核、费率与冻结；只看交易，不碰资金"),
-                         new RoleSeed("10006", "资金复核", "PLATFORM", "出款第二签、退票重划、账户冻结；不发起打款，只复核"),
-            new RoleSeed("10007", "风控审批", "PLATFORM", "规则变更与解冻放行的审批签，可查审计与拒付裁决"),
+                         new RoleSeed("10006", "资金复核", "PLATFORM", "复核中心：出款复核、保证金释放；不发起打款，只复核"),
+            new RoleSeed("10007", "风控审批", "PLATFORM", "审批中心：费率变更与拒付裁决；可查审计留痕"),
                          new RoleSeed("10008", "客服专员", "PLATFORM", "工单受理与归档、交易与退款查询、通知重投；无资金权限"),
             new RoleSeed("10009", "审计只读", "PLATFORM", "全量查看与导出，不能改任何数据，供内审与合规取证"),
                          new RoleSeed("10010", "系统运维", "PLATFORM", "用户角色、参数、调度、通道与凭证维护；不碰交易与资金"),
@@ -280,7 +327,7 @@ public class AuthSeedData implements CommandLineRunner {
     );
 
     private static final List<UserSeed> USERS = List.of(
-            new UserSeed("admin", "管理员", "平台治理中心", "admin123", "10001", "PLATFORM", null),
+            new UserSeed("admin", "平台管理员", "平台治理中心", "admin123", "10001", "PLATFORM", null),
                          new UserSeed("lichengyu", "李承宇", "交易运营部", "admin123", "10002", "PLATFORM", null),
             new UserSeed("suhang", "苏航", "商户运营部", "admin123", "10002", "PLATFORM", null),
                          new UserSeed("hejiashu", "何嘉树", "交易运营部", "admin123", "10002", "PLATFORM", null),
@@ -331,7 +378,7 @@ public class AuthSeedData implements CommandLineRunner {
 
     /** 曾经写进姓名列的占位值（角色名与早前批次的姓名），启动时按当前清单纠正 */
     private static final java.util.Set<String> STALE_REAL_NAMES = java.util.Set.of(
-            "系统管理员", "运营专员", "财务专员", "风控专员", "陈默",
+            "管理员", "系统管理员", "运营专员", "财务专员", "风控专员", "陈默",
             "林泽宇", "赵一帆", "孙浩然", "周晓雯", "陈佳怡", "黄志强",
             "王雨晴", "吴静怡", "郑凯文", "何书颖", "徐博文", "马嘉欣", "罗欣怡"
     );
@@ -424,22 +471,56 @@ public class AuthSeedData implements CommandLineRunner {
         Map<String, SysPermission> existing = permissions.findAllByOrderBySortNoAsc().stream()
                 .collect(java.util.stream.Collectors.toMap(SysPermission::getPermCode, p -> p, (a, b) -> a));
         int created = 0;
+        int aligned = 0;
         for (Perm seed : PERMISSIONS) {
-            if (existing.containsKey(seed.code())) {
+            SysPermission entity = existing.get(seed.code());
+            if (entity == null) {
+                entity = new SysPermission();
+                entity.setPermCode(seed.code());
+                entity.setPermName(seed.name());
+                entity.setPermType(seed.type());
+                entity.setParentCode(seed.parent());
+                entity.setSortNo(seed.sort());
+                permissions.save(entity);
+                created++;
                 continue;
             }
-            SysPermission entity = new SysPermission();
-            entity.setPermCode(seed.code());
-            entity.setPermName(seed.name());
-            entity.setPermType(seed.type());
-            entity.setParentCode(seed.parent());
-            entity.setSortNo(seed.sort());
-            permissions.save(entity);
-            created++;
+            if (alignPermission(entity, seed)) {
+                permissions.save(entity);
+                aligned++;
+            }
         }
         if (created > 0) {
             log.info("auth seed: {} permissions created", created);
         }
+        if (aligned > 0) {
+            log.info("auth seed: {} permissions aligned to seed", aligned);
+        }
+    }
+
+    /**
+     * 权限点的名称与归属分组以清单为准：权限点只在角色授权页被引用，没有别的维护入口，
+     * 所以这里可以放心对齐（如「审计日志」从 audit 组挪到日志组），不必手工改库。
+     */
+    private boolean alignPermission(SysPermission entity, Perm seed) {
+        boolean changed = false;
+        if (!seed.name().equals(entity.getPermName())) {
+            entity.setPermName(seed.name());
+            changed = true;
+        }
+        if (!seed.type().equals(entity.getPermType())) {
+            entity.setPermType(seed.type());
+            changed = true;
+        }
+        if (!java.util.Objects.equals(seed.parent(), entity.getParentCode())) {
+            entity.setParentCode(seed.parent());
+            changed = true;
+        }
+        if (seed.sort() != entity.getSortNo()) {
+            entity.setSortNo(seed.sort());
+            changed = true;
+        }
+        return changed;
     }
 
     private void seedMenus() {
@@ -447,6 +528,7 @@ public class AuthSeedData implements CommandLineRunner {
                 .collect(java.util.stream.Collectors.toMap(SysMenu::getMenuCode, m -> m, (a, b) -> a));
         int created = 0;
         int aligned = 0;
+        retireMenus(existing);
         for (MenuSeed seed : MENUS) {
             SysMenu entity = existing.get(seed.code());
             if (entity == null) {
@@ -473,6 +555,21 @@ public class AuthSeedData implements CommandLineRunner {
         }
         if (aligned > 0) {
             log.info("auth seed: {} menus aligned to seed", aligned);
+        }
+    }
+
+    /**
+     * 旧菜单下线：只把 visible 置 0，不删行，历史留痕与回滚都还在。
+     */
+    private void retireMenus(Map<String, SysMenu> existing) {
+        for (String code : RETIRED_MENUS) {
+            SysMenu menu = existing.get(code);
+            if (menu == null || !menu.isVisible()) {
+                continue;
+            }
+            menu.setVisible(false);
+            menus.save(menu);
+            log.info("auth seed: menu {} retired", code);
         }
     }
 

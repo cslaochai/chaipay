@@ -1,6 +1,7 @@
 package com.chaipay.payment.controller;
 
 import com.chaipay.common.base.ApiResult;
+import com.chaipay.common.enums.Enums;
 import com.chaipay.payment.entity.Refund;
 import com.chaipay.payment.repository.RefundRepository;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -40,18 +41,18 @@ public class RefundController {
                                         @RequestParam(required = false) String intentNo,
                                         @RequestParam(required = false) String status,
                                         @RequestParam(defaultValue = "100") int limit) {
-        List<Refund> source;
-        if (intentNo != null && !intentNo.isBlank()) {
-            source = refunds.findByIntentNoOrderByIdAsc(intentNo);
-        } else if (merchantNo == null || merchantNo.isBlank()) {
-            source = refunds.findAllByOrderByIdDesc();
-        } else {
-            source = refunds.findByMerchantNoOrderByIdDesc(merchantNo);
-        }
         int max = Math.max(1, Math.min(500, limit));
-        return ApiResult.ok(source.stream()
-                .filter(r -> status == null || status.isBlank() || r.getStatus().name().equalsIgnoreCase(status))
-                .limit(max)
-                .toList());
+        if (intentNo != null && !intentNo.isBlank()) {
+            return ApiResult.ok(refunds.findByIntentNoOrderByIdAsc(intentNo));
+        }
+        Enums.RefundStatus parsed = null;
+        if (status != null && !status.isBlank()) {
+            try {
+                parsed = Enums.RefundStatus.valueOf(status.trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                return ApiResult.ok(List.of());
+            }
+        }
+        return ApiResult.ok(refunds.findRecent(merchantNo, parsed, max));
     }
 }

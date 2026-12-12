@@ -30,4 +30,13 @@ public interface SettlementBatchRepository extends BaseRepository<SettlementBatc
                 .eq(SettlementBatch::getSettleDate, settleDate)
                 .orderByDesc(SettlementBatch::getId));
     }
+
+    /** 报表导出：按结算日窗口取批次，时间条件与条数在库内收敛。 */
+    default List<SettlementBatch> findBySettleDateBetween(LocalDate from, LocalDate to, int limit) {
+        return selectList(Wrappers.<SettlementBatch>lambdaQuery()
+                .ge(SettlementBatch::getSettleDate, from)
+                .le(SettlementBatch::getSettleDate, to)
+                .orderByDesc(SettlementBatch::getId)
+                .last("LIMIT " + limit));
+    }
 }

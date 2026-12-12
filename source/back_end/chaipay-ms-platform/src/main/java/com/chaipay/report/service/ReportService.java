@@ -199,10 +199,7 @@ public class ReportService implements ApplicationRunner {
         StringBuilder sb = new StringBuilder(
                 "交易号,商户号,商户名,订单号,交易金额,币种,结算金额,结算币种,平台手续费,渠道成本,状态,通道,创建时间\n");
         int count = 0;
-        for (PaymentIntent p : intents.findAllByOrderByIdDesc()) {
-            if (!inRange(p.getCreatedAt(), from, to)) {
-                continue;
-            }
+        for (PaymentIntent p : intents.findByCreatedAtBetween(from.atStartOfDay(), to.plusDays(1).atStartOfDay(), MAX_ROWS)) {
             sb.append(row(p.getIntentNo(), p.getMerchantNo(), p.getMerchantName(), p.getOrderNo(),
                     money(p.getAmountMinor()), p.getCurrency(), money(p.getSettleAmountMinor()), p.getSettleCurrency(),
                     money(p.getPlatformFeeMinor()), money(p.getChannelCostMinor()),
@@ -218,10 +215,7 @@ public class ReportService implements ApplicationRunner {
         StringBuilder sb = new StringBuilder(
                 "批次号,结算日,通道,通道名称,币种,交易总额,渠道费,净额,笔数,状态\n");
         int count = 0;
-        for (SettlementBatch b : batches.findAllByOrderByIdDesc()) {
-            if (!inRange(b.getSettleDate(), from, to)) {
-                continue;
-            }
+        for (SettlementBatch b : batches.findBySettleDateBetween(from, to, MAX_ROWS)) {
             sb.append(row(b.getBatchNo(), b.getSettleDate(), b.getChannelCode(), b.getChannelName(),
                     b.getCurrency(), money(b.getGrossMinor()), money(b.getChannelCostMinor()),
                     money(b.getNetMinor()), b.getItemCount(), b.getStatus().name())).append('\n');
@@ -235,10 +229,7 @@ public class ReportService implements ApplicationRunner {
     private String feeCsv(LocalDate from, LocalDate to) {
         Map<String, long[]> agg = new LinkedHashMap<>();
         Map<String, String> names = new LinkedHashMap<>();
-        for (PaymentIntent p : intents.findAllByOrderByIdDesc()) {
-            if (!inRange(p.getCreatedAt(), from, to)) {
-                continue;
-            }
+        for (PaymentIntent p : intents.findByCreatedAtBetween(from.atStartOfDay(), to.plusDays(1).atStartOfDay(), MAX_ROWS)) {
             String day = p.getCreatedAt().toLocalDate().toString();
             String key = day + "|" + p.getMerchantNo() + "|" + p.getSettleCurrency();
             long[] v = agg.computeIfAbsent(key, k -> new long[4]);

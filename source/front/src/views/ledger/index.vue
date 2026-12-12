@@ -1,19 +1,27 @@
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, watch } from 'vue'
 import api from '@/api'
 import DetailDialog from '@/components/DetailDialog.vue'
-import { PAGE_SIZES } from '@/lib/pagination'
+import { PAGE_SIZES, DEFAULT_PAGE_SIZE } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
 import { amount, time, accountLabel, currencyText, currencyFull } from '@/lib/format'
 
 const trial = ref([])
-const accounts = ref([])
 const entries = ref([])
 const loading = ref(false)
 const refNo = ref('')
 const querying = ref(false)
 
-const { page: accPage, size: accSize, total: accTotal, rows: accRows } = usePager(accounts)
+// 科目是服务端分页：几万个科目不能一次下发，筛选与翻页都交给后端
+const accRows = ref([])
+const accTotal = ref(0)
+const accPage = ref(1)
+const accSize = ref(DEFAULT_PAGE_SIZE)
+const accKw = ref('')
+const accType = ref('')
+const accCurrency = ref('')
+const accLoading = ref(false)
+
 const { page: entPage, size: entSize, total: entTotal, rows: entRows } = usePager(entries)
 
 const detail = reactive({ open: false, title: '详情', subject: '', subtitle: '', status: null, fields: [] })
@@ -70,12 +78,46 @@ async function load() {
   loading.value = true
   try {
     trial.value = await api.trialBalance()
-    accounts.value = await api.accounts()
-    accPage.value = 1
+    await loadAccounts()
   } finally {
     loading.value = false
   }
 }
+
+async function loadAccounts() {
+  accLoading.value = true
+  try {
+    const res = await api.accounts({
+      page: accPage.value,
+      size: accSize.value,
+      keyword: accKw.value || undefined,
+      type: accType.value || undefined,
+      currency: accCurrency.value || undefined
+    })
+    accRows.value = res.rows || []
+    accTotal.value = Number(res.total || 0)
+  } finally {
+    accLoading.value = false
+  }
+}
+
+function searchAccounts() {
+  accPage.value = 1
+  loadAccounts()
+}
+
+function resetAccounts() {
+  accKw.value = ''
+  accType.value = ''
+  accCurrency.value = ''
+  accPage.value = 1
+  loadAccounts()
+}
+
+watch([accPage, accSize], (next, prev) => {
+  if (next[1] !== prev[1]) accPage.value = 1
+  loadAccounts()
+})
 
 async function searchEntries() {
   if (!refNo.value) {
@@ -154,7 +196,29 @@ onMounted(load)
         <h3>账户余额</h3>
         <span class="hint">共 {{ accTotal }} 个账户</span>
       </div>
-      <el-table :data="accRows" size="small" stripe>
+      <div class="query-row" style="margin-bottom: 8px">
+        <el-form :inline="true" @submit.prevent>
+          <el-form-item label="科目">
+            <el-input v-model="accKw" clearable placeholder="科目号 / 名称" style="width: 240px" @keyup.enter="searchAccounts" />
+          </el-form-item>
+          <el-form-item label="类型">
+            <el-select v-model="accType" clearable placeholder="全部" style="width: 120px">
+              <el-option label="资产" value="ASSET" />
+              <el-option label="负债" value="LIABILITY" />
+              <el-option label="收入" value="REVENUE" />
+              <el-option label="费用" value="EXPENSE" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="币种">
+            <el-input v-model="accCurrency" clearable placeholder="USD" style="width: 100px" @keyup.enter="searchAccounts" />
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" :loading="accLoading" @click="searchAccounts">查询</el-button>
+            <el-button @click="resetAccounts">重置</el-button>
+          </el-form-item>
+        </el-form>
+      </div>
+      <el-table v-loading="accLoading" :data="accRows" size="small" stripe>
         <el-table-column class-name="font-mono" prop="accountNo" label="账户号" min-width="230" />
         <el-table-column prop="name" label="账户名" min-width="180">
           <template #default="{ row }">{{ accountLabel(row.name) }}</template>

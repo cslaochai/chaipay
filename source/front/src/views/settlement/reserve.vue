@@ -207,7 +207,7 @@ onMounted(async () => {
   <div class="page">
     <div class="page-head">
       <div>
-        <h2>结算保证金</h2>
+        <h2>{{ route.meta?.title || '结算保证金' }}</h2>
         <p class="sub">按商户留存比例把待结算按住一部分，观察期满再放回；风控与拒付冻结也走同一条链路。</p>
       </div>
     </div>

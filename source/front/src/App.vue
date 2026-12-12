@@ -7,7 +7,7 @@ import {
 } from '@element-plus/icons-vue'
 import request from '@/api/request'
 import authApi from '@/api/auth'
-import { auth, clearAuth, logout } from '@/lib/auth'
+import { auth, clearAuth, hasPerm, logout } from '@/lib/auth'
 import { time } from '@/lib/format'
 import { toGroups } from '@/lib/menuIcons'
 
@@ -27,6 +27,9 @@ const displayDept = computed(() => auth.user?.dept || '运营中心')
 const isMerchant = computed(() => auth.user?.subjectType === 'MERCHANT')
 const homePath = computed(() => (isMerchant.value ? '/mch/dashboard' : '/dashboard'))
 const consoleName = computed(() => (isMerchant.value ? '商户中心' : '运营台'))
+// 待办铃铛指向「异常交易」，没有 anomaly:view 的岗位（财务、复核、审批、客服等）不渲染，
+// 否则点进去只会被路由守卫拦下，弹一句莫名其妙的「没有该模块的访问权限」
+const canSeeAnomaly = computed(() => hasPerm('anomaly:view'))
 
 
 /* ---------- 侧栏折叠：顶栏与侧栏底部共用同一状态，记忆到本地 ---------- */
@@ -103,7 +106,7 @@ function tick() {
 const anomalyCount = ref(0)
 
 async function loadTodo() {
-  if (!auth.token || isMerchant.value) return
+  if (!auth.token || isMerchant.value || !canSeeAnomaly.value) return
   try {
     const rows = await request.get('/payments/anomalies', { params: { hours: 168 }, silent: true })
     anomalyCount.value = (rows || []).length
@@ -117,6 +120,15 @@ let todoTimer = null
 /* ---------- 全局单号检索 ---------- */
 const keyword = ref('')
 
+/** 前缀 → 目标页与所需权限；没有该权限就原地提示，不跳过去让守卫再弹一次「没有该模块的访问权限」 */
+const SEARCH_TARGETS = [
+  { prefixes: ['PAY', 'CHP'], module: '交易', path: '/payments', perm: 'payment:view', query: v => ({ intentNo: v }) },
+  { prefixes: ['MER'], module: '商户', path: '/merchants', perm: 'merchant:view', query: v => ({ merchantNo: v }) },
+  { prefixes: ['STL'], module: '清算与结算', path: '/settlement', perm: 'settlement:view', query: v => ({ batchNo: v }) },
+  { prefixes: ['PYO'], module: '出款', path: '/settlement', perm: 'settlement:view', query: () => ({ tab: 'payouts' }) },
+  { prefixes: ['RFN'], module: '退款', path: '/refunds', perm: 'refund:view', query: v => ({ refundNo: v }) }
+]
+
 function doSearch() {
   const value = keyword.value.trim()
   if (!value) return
@@ -126,19 +138,16 @@ function doSearch() {
     return
   }
   const upper = value.toUpperCase()
-  if (upper.startsWith('PAY') || upper.startsWith('CHP')) {
-    router.push({ path: '/payments', query: { intentNo: value } })
-  } else if (upper.startsWith('MER')) {
-    router.push({ path: '/merchants', query: { merchantNo: value } })
-  } else if (upper.startsWith('STL')) {
-    router.push({ path: '/settlement', query: { batchNo: value } })
-  } else if (upper.startsWith('PYO')) {
-    router.push({ path: '/settlement', query: { tab: 'payouts' } })
-  } else if (upper.startsWith('RFN')) {
-    router.push({ path: '/refunds', query: { refundNo: value } })
-  } else {
+  const hit = SEARCH_TARGETS.find(t => t.prefixes.some(p => upper.startsWith(p)))
+  if (!hit) {
     ElMessage.warning('支持的检索前缀：PAY/CHP 交易、MER 商户、STL 批次、PYO 打款、RFN 退款')
+    return
   }
+  if (!hasPerm(hit.perm)) {
+    ElMessage.warning({ message: `当前岗位没有「${hit.module}」的查询权限，无法检索这类单号`, duration: 4000 })
+    return
+  }
+  router.push({ path: hit.path, query: hit.query(value) })
 }
 
 /* ---------- 账号菜单：改密 / 退出 ---------- */
@@ -271,7 +280,7 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="h-right">
-        <el-badge v-if="!isMerchant" :hidden="anomalyCount === 0" :max="99" :value="anomalyCount">
+        <el-badge v-if="!isMerchant && canSeeAnomaly" :hidden="anomalyCount === 0" :max="99" :value="anomalyCount">
           <button class="h-icon" title="异常交易待办" @click="router.push('/anomalies')">
             <el-icon><Bell /></el-icon>
           </button>

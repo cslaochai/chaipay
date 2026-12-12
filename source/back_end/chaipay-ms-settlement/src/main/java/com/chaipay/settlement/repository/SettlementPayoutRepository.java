@@ -3,7 +3,10 @@ package com.chaipay.settlement.repository;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chaipay.common.mybatis.BaseRepository;
 import com.chaipay.settlement.entity.SettlementPayout;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -30,4 +33,27 @@ public interface SettlementPayoutRepository extends BaseRepository<SettlementPay
                 .eq(SettlementPayout::getStatus, status)
                 .orderByAsc(SettlementPayout::getId));
     }
+
+    /**
+     * 该商户该币种是否还有未完成的出款单。
+     *
+     * @param merchantNo 商户号
+     * @param currency   币种
+     * @return 是否存在
+     */
+    @Select("SELECT EXISTS(SELECT 1 FROM settlement_payout WHERE merchant_no = #{merchantNo} "
+            + "AND currency = #{currency} AND status IN ('CALCULATED','PENDING_APPROVAL','REJECTED','SUBMITTED'"
+            + "))")
+    boolean existsPending(@Param("merchantNo") String merchantNo, @Param("currency") String currency);
+
+    /**
+     * 该商户该币种上一张出款单的期末日，用于确定本期起始。
+     *
+     * @param merchantNo 商户号
+     * @param currency   币种
+     * @return 期末日，没有则 null
+     */
+    @Select("SELECT MAX(period_end) FROM settlement_payout WHERE merchant_no = #{merchantNo} "
+            + "AND currency = #{currency}")
+    LocalDate maxPeriodEnd(@Param("merchantNo") String merchantNo, @Param("currency") String currency);
 }

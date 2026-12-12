@@ -128,7 +128,7 @@ public final class Enums {
 
     /** 出款单状态机：CALCULATED → SUBMITTED → SUCCESS / FAILED / RETURNED。 */
     public enum PayoutStatus {
-        CALCULATED, SUBMITTED, SUCCESS, FAILED, RETURNED
+        CALCULATED, PENDING_APPROVAL, SUBMITTED, SUCCESS, FAILED, RETURNED, REJECTED
     }
 
     /** 充值单：PENDING 待支付、SUCCESS 已入账、FAILED 失败、CLOSED 已关闭。 */

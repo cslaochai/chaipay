@@ -11,6 +11,8 @@ const routes = [
   { path: '/flow/global', component: () => import('@/views/flow/GlobalFlow.vue'), meta: { title: '全球跨境结算流向', perm: 'flow:view' } },
   { path: '/flow/domestic', component: () => import('@/views/flow/DomesticFlow.vue'), meta: { title: '国内支付流转', perm: 'flow:view' } },
   { path: '/payments', component: () => import('@/views/payments/index.vue'), meta: { title: '交易', perm: 'payment:view' } },
+  { path: '/trace', component: () => import('@/views/trace/index.vue'), meta: { title: '交易链路', perm: 'payment:view' } },
+  { path: '/sandbox', component: () => import('@/views/sandbox/index.vue'), meta: { title: '跨境联调台', perm: 'chaipay:operate' } },
   { path: '/refunds', component: () => import('@/views/refunds/index.vue'), meta: { title: '退款管理', perm: 'refund:view' } },
   { path: '/anomalies', component: () => import('@/views/anomalies/index.vue'), meta: { title: '异常交易', perm: 'anomaly:view' } },
   { path: '/merchants', component: () => import('@/views/merchants/index.vue'), meta: { title: '商户管理', perm: 'merchant:view' } },
@@ -30,10 +32,15 @@ const routes = [
   { path: '/disputes', component: () => import('@/views/disputes/index.vue'), meta: { title: '拒付', perm: 'dispute:view' } },
   { path: '/ledger', component: () => import('@/views/ledger/index.vue'), meta: { title: '账本', perm: 'ledger:view' } },
 
+  // 岗位工作台：菜单按角色下发，入口名与落点跟业务岗分开，换账号登录侧栏就不一样
+  { path: '/review/payouts', component: () => import('@/views/settlement/index.vue'), meta: { title: '出款单据', perm: 'settlement:view', tab: 'payout-orders' } },
+  { path: '/review/reserve', component: () => import('@/views/settlement/reserve.vue'), meta: { title: '保证金释放', perm: 'settlement:view' } },
+  { path: '/approvals/rate', component: () => import('@/views/approvals/rate.vue'), meta: { title: '费率审批', perm: 'merchant:view' } },
+  { path: '/approvals/disputes', component: () => import('@/views/disputes/index.vue'), meta: { title: '拒付裁决', perm: 'dispute:view' } },
+
   { path: '/system/users', component: () => import('@/views/system/users/index.vue'), meta: { title: '用户管理', perm: 'system:user:view' } },
   { path: '/system/roles', component: () => import('@/views/system/roles/index.vue'), meta: { title: '角色权限', perm: 'system:role:view' } },
-  { path: '/system/login-logs', component: () => import('@/views/system/logs/index.vue'), meta: { title: '登录日志', perm: 'system:log:view' } },
-  { path: '/system/audit', component: () => import('@/views/system/audit/index.vue'), meta: { title: '操作审计', perm: 'audit:view' } },
+  { path: '/logs', component: () => import('@/views/logs/index.vue'), meta: { title: '日志', perm: 'log:view' } },
   { path: '/:pathMatch(.*)*', redirect: '/dashboard' }
 ]
 

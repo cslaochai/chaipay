@@ -1,6 +1,7 @@
 package com.chaipay.payment.controller;
 
 import com.chaipay.common.base.ApiResult;
+import com.chaipay.common.enums.Enums;
 import com.chaipay.payment.entity.IdempotencyRecord;
 import com.chaipay.payment.repository.IdempotencyRepository;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -38,12 +39,14 @@ public class IdempotencyController {
     public ApiResult<List<IdempotencyRecord>> records(@RequestParam(required = false) String merchantNo,
                                                       @RequestParam(required = false) String status,
                                                       @RequestParam(defaultValue = "100") int limit) {
-        List<IdempotencyRecord> source = (merchantNo == null || merchantNo.isBlank())
-                ? repository.findAllByOrderByIdDesc()
-                : repository.findByMerchantNoOrderByIdDesc(merchantNo);
-        return ApiResult.ok(source.stream()
-                .filter(r -> status == null || status.isBlank() || r.getStatus().name().equalsIgnoreCase(status))
-                .limit(Math.max(1, Math.min(500, limit)))
-                .toList());
+        Enums.IdempotencyStatus parsed = null;
+        if (status != null && !status.isBlank()) {
+            try {
+                parsed = Enums.IdempotencyStatus.valueOf(status.trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                return ApiResult.ok(List.of());
+            }
+        }
+        return ApiResult.ok(repository.findRecent(merchantNo, parsed, Math.max(1, Math.min(500, limit))));
     }
 }

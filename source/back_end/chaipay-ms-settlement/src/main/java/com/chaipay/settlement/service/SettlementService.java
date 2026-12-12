@@ -1,11 +1,12 @@
 package com.chaipay.settlement.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.chaipay.common.base.PageResult;
 import com.chaipay.common.enums.Enums;
 import com.chaipay.common.exception.BizException;
 import com.chaipay.common.util.IdGen;
 import com.chaipay.ledger.dto.PostingDTO;
-import com.chaipay.ledger.entity.LedgerAccount;
 import com.chaipay.ledger.entity.LedgerEntry;
 import com.chaipay.ledger.mapper.LedgerEntryMapper;
 import com.chaipay.ledger.service.LedgerService;
@@ -203,6 +204,30 @@ public class SettlementService {
     }
 
     /**
+     * 清算批次分页：三千多批不该整份下发，页码与条数交给数据库。
+     *
+     * @param pageNum  页码，从 1 开始
+     * @param pageSize 每条条数，1~200
+     * @return 分页结果
+     */
+    public PageResult<SettlementBatch> page(int pageNum, int pageSize) {
+        Page<SettlementBatch> page = new Page<>(Math.max(1, pageNum), Math.max(1, Math.min(200, pageSize)));
+        return PageResult.of(batches.selectPage(page,
+                Wrappers.<SettlementBatch>lambdaQuery().orderByDesc(SettlementBatch::getId)));
+    }
+
+    /**
+     * 按批次号取批次，深链与抽屉用。
+     *
+     * @param batchNo 批次号
+     * @return 批次
+     */
+    public SettlementBatch requireBatch(String batchNo) {
+        return batches.findByBatchNo(batchNo)
+                .orElseThrow(() -> new BizException(HttpStatus.NOT_FOUND, "批次不存在：" + batchNo));
+    }
+
+    /**
      * 批次明细。
      */
     public List<SettlementItem> itemsOf(String batchNo) {
@@ -210,26 +235,63 @@ public class SettlementService {
     }
 
     /**
-     * 待打款：商户待结算账户是负债，贷方余额（负数）就是平台还欠商户的钱。
+     * 待打款：商户待结算账户是负债，余额即平台还欠商户的钱。
      * 这里不做汇总口径的臆测，直接按账户名拆出商户号与币种。
+     *
+     * <p>余额由账本一次联表聚合给出，不再逐个科目查余额——六千多个科目逐个查要六秒。
      */
     public List<PayableRow> payables() {
         List<PayableRow> rows = new ArrayList<>();
-        for (LedgerAccount account : ledgerService.accounts()) {
-            if (!account.getAccountNo().startsWith("L-PAYABLE:")) {
-                continue;
-            }
-            long balance = ledgerService.balanceOf(account.getAccountNo());
-            if (balance >= 0) {
-                continue;
-            }
-            String[] parts = account.getAccountNo().split(":");
-            String merchantNo = parts.length > 1 ? parts[1] : "";
-            String currency = parts.length > 2 ? parts[2] : account.getCurrency();
-            String name = account.getName() == null ? merchantNo : account.getName().replaceFirst("商户待结算:", "");
-            rows.add(new PayableRow(account.getAccountNo(), merchantNo, name, currency, -balance));
+        for (LedgerService.PayableAccount account : ledgerService.payableAccounts()) {
+            rows.add(toPayableRow(account));
         }
         return rows;
+    }
+
+    /**
+     * 待打款分页：关键字与分页都在库里过滤，页面只拿一页。
+     *
+     * @param keyword  商户名或账户号，可空
+     * @param pageNum  页码，从 1 开始
+     * @param pageSize 每页条数，1~200
+     * @return 分页结果
+     */
+    public PageResult<PayableRow> payablePage(String keyword, int pageNum, int pageSize) {
+        LedgerService.PayablePage page = ledgerService.payableAccountsPage(keyword, pageNum, pageSize);
+        List<PayableRow> rows = page.rows().stream().map(this::toPayableRow).toList();
+        int size = Math.max(1, pageSize);
+        int pages = (int) Math.ceil((double) page.total() / size);
+        return new PageResult<>(rows, page.total(), Math.max(1, pageNum), size, pages);
+    }
+
+    /** 待结算科目号形如 L-PAYABLE:商户号:币种，拆出商户与币种 */
+    private PayableRow toPayableRow(LedgerService.PayableAccount account) {
+        String[] parts = account.accountNo().split(":");
+        String merchantNo = parts.length > 1 ? parts[1] : "";
+        String currency = parts.length > 2 ? parts[2] : account.currency();
+        String name = account.accountName() == null ? merchantNo
+                : account.accountName().replaceFirst("商户待结算:", "");
+        return new PayableRow(account.accountNo(), merchantNo, name, currency, account.payableMinor());
+    }
+
+    /**
+     * 单商户待结算：按商户前缀直查，不再从全量待结算里过滤。
+     *
+     * @param merchantNo 商户号
+     * @return 该商户的待结算行
+     */
+    public List<PayableRow> payablesOf(String merchantNo) {
+        return ledgerService.payableAccountsOf(merchantNo).stream().map(this::toPayableRow).toList();
+    }
+
+    /**
+     * 单商户已打款合计。
+     *
+     * @param merchantNo 商户号
+     * @return 合计（分）
+     */
+    public long paidOutOf(String merchantNo) {
+        return entries.merchantPayoutSum(merchantNo);
     }
 
     /**
@@ -238,32 +300,18 @@ public class SettlementService {
      */
     public List<StatementRow> statements() {
         List<StatementRow> rows = new ArrayList<>();
-        Map<String, PaymentIntent> cache = new LinkedHashMap<>();
-        for (SettlementBatch batch : batches.findAllByOrderByIdDesc()) {
-            Map<String, long[]> agg = new LinkedHashMap<>();
-            Map<String, String> names = new LinkedHashMap<>();
-            for (SettlementItem item : items.findByBatchNoOrderByIdAsc(batch.getBatchNo())) {
-                PaymentIntent intent = cache.computeIfAbsent(item.getIntentNo(),
-                        no -> intents.findByIntentNo(no).orElse(null));
-                if (intent == null) {
-                    continue;
-                }
-                long[] v = agg.computeIfAbsent(intent.getMerchantNo(), k -> new long[4]);
-                v[0] += item.getGrossMinor();
-                v[1] += item.getChannelCostMinor();
-                v[2] += item.getNetMinor();
-                v[3] += 1;
-                names.put(intent.getMerchantNo(), intent.getMerchantName());
-            }
-            for (Map.Entry<String, long[]> entry : agg.entrySet()) {
-                long[] v = entry.getValue();
-                rows.add(new StatementRow(batch.getBatchNo(), batch.getSettleDate(), batch.getChannelCode(),
-                        entry.getKey(), names.get(entry.getKey()), batch.getCurrency(),
-                        v[0], v[1], v[2], (int) v[3]));
-                if (rows.size() >= 500) {
-                    return rows;
-                }
-            }
+        for (Map<String, Object> r : items.statementRows()) {
+            Object date = r.get("settleDate");
+            LocalDate settleDate = date instanceof java.sql.Date sd ? sd.toLocalDate() : (LocalDate) date;
+            rows.add(new StatementRow(String.valueOf(r.get("batchNo")), settleDate,
+                    String.valueOf(r.get("channelCode")),
+                    String.valueOf(r.get("merchantNo")),
+                    String.valueOf(r.get("merchantName")),
+                    String.valueOf(r.get("currency")),
+                    ((Number) r.get("grossMinor")).longValue(),
+                    ((Number) r.get("costMinor")).longValue(),
+                    ((Number) r.get("netMinor")).longValue(),
+                    ((Number) r.get("itemCount")).intValue()));
         }
         return rows;
     }
@@ -272,10 +320,10 @@ public class SettlementService {
     public List<PayoutRow> payouts() {
         return entries.selectList(Wrappers.<LedgerEntry>lambdaQuery()
                         .eq(LedgerEntry::getBizType, Enums.LedgerBizType.MERCHANT_PAYOUT)
-                        .orderByDesc(LedgerEntry::getId))
+                        .eq(LedgerEntry::getDirection, Enums.Direction.DEBIT)
+                        .orderByDesc(LedgerEntry::getId)
+                        .last("LIMIT 200"))
                 .stream()
-                .filter(e -> e.getDirection() == Enums.Direction.DEBIT)
-                .limit(200)
                 .map(e -> {
                     String[] parts = e.getAccountNo().split(":");
                     String merchantNo = parts.length > 1 ? parts[1] : "";

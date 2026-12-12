@@ -75,12 +75,20 @@ public class AccountService {
     }
 
     /**
-     * 账户列表，可按主体类型过滤。
+     * 账户检索：关键字与条数都交给数据库，页面不再拉全量。
+     *
+     * @param ownerType 主体类型，空则不过滤
+     * @param keyword   账户号或主体名，空则不过滤
+     * @param limit     返回条数，收敛到 1..500
+     * @return 账户
      */
-    public List<PayAccount> list(String ownerType) {
-        return ownerType == null || ownerType.isBlank()
-                ? accounts.findAllByOrderByIdDesc()
-                : accounts.findByOwnerTypeOrderByIdDesc(ownerType);
+    public List<PayAccount> search(String ownerType, String keyword, int limit) {
+        return accounts.search(ownerType, keyword, Math.max(1, Math.min(500, limit)));
+    }
+
+    /** 账户总量与余额合计。 */
+    public java.util.Map<String, Object> summary() {
+        return accounts.summary();
     }
 
     /** 内部取前 N 条（仿真等场景不关心总数） */

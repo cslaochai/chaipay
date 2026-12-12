@@ -36,7 +36,8 @@ export default function guard(router) {
 
     if (to.meta?.perm && !hasPerm(to.meta.perm)) {
       const fallback = landingPath()
-      ElMessage.warning({ message: '当前账号没有该模块的访问权限', duration: 5000 })
+      // 说清楚「哪个模块」不属于本岗位，比一句「没有该模块的访问权限」好定位
+      ElMessage.warning({ message: `当前岗位没有「${to.meta.title || '该模块'}」的访问权限`, duration: 4000 })
       // 兜底：没有菜单可落时不再互相跳，直接渲染让后端 403 说话，避免死循环
       return fallback === to.path ? true : fallback
     }
