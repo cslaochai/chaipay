@@ -163,7 +163,9 @@ public class ChaipayGatewayController {
             // 但服务端必须留痕：MyBatisSystemException 这类包装异常 message 恒为 null，
             // 不打日志的话调用方永远只看到一句「系统异常：null」，无从排查。
             log.error("chaipay 网关处理失败", e);
-            return error("20000", "系统异常：" + e.getMessage());
+            // message 为 null 时回异常类名，别再让调用方只看到一句「系统异常：null」
+            String detail = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            return error("20000", "系统异常：" + detail);
         }
     }
 

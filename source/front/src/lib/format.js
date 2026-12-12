@@ -610,3 +610,15 @@ export function traceExtraValue(k, v) {
     default: return v
   }
 }
+
+/**
+ * 后端链路详情句是拼好的整句，里面还嵌着国家码、支付方式码；
+ * 这里按固定前缀把代码翻成中文，未收录的回显原码。
+ */
+export function traceDetailText(text) {
+  if (!text) return '-'
+  let s = String(text)
+  s = s.replace(/发生地\s*([A-Z]{2})\b/g, (_, c) => `发生地 ${countryText(c)}`)
+  s = s.replace(/支付方式\s*([A-Z_]+)/g, (_, c) => `支付方式 ${paymentMethodText(c)}`)
+  return s
+}

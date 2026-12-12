@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import traceApi from '@/api/trace'
-import { amount, countryText, currencyText, paymentMethodText, statusText, time, traceExtraLabel, traceExtraValue } from '@/lib/format'
+import { amount, countryText, currencyText, paymentMethodText, statusText, time, traceExtraLabel, traceExtraValue, traceDetailText } from '@/lib/format'
 
 const route = useRoute()
 const keyword = ref(route.query.intentNo || '')
@@ -147,7 +147,7 @@ onMounted(() => {
                         effect="plain" size="small">{{ statusText(node.status) }}</el-tag>
                 <span class="at">{{ node.at }}</span>
               </div>
-              <div class="detail">{{ node.detail }}</div>
+              <div class="detail">{{ traceDetailText(node.detail) }}</div>
               <div v-if="node.amountMinor !== null && node.amountMinor !== undefined" class="money">
                 {{ amount(node.amountMinor, node.currency) }} <i>{{ currencyText(node.currency) }}</i>
               </div>

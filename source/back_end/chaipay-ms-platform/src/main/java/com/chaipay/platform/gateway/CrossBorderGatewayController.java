@@ -141,7 +141,9 @@ public class CrossBorderGatewayController {
             // 但服务端必须留痕，否则像 MyBatisSystemException 这种 message 为 null 的包装异常
             // 在调用方看来永远只是「系统异常：null」，排查时无迹可查。
             log.error("chaipay 跨境网关处理失败", e);
-            return error("20000", "系统异常：" + e.getMessage());
+            // message 为 null 时回异常类名，别再让调用方只看到一句「系统异常：null」
+            String detail = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            return error("20000", "系统异常：" + detail);
         }
     }
 
