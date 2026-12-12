@@ -174,25 +174,25 @@ onMounted(load)
         <span class="hint">共 {{ total }} 笔</span>
       </div>
       <el-table v-loading="loading" :data="paged" stripe>
-        <el-table-column label="交易时间" width="130">
+        <el-table-column label="交易时间" width="165">
           <template #default="{ row }"><span class="nowrap">{{ time(row.createdAt) }}</span></template>
         </el-table-column>
-        <el-table-column label="商户订单号" min-width="130" show-overflow-tooltip>
+        <el-table-column label="商户订单号" min-width="115" show-overflow-tooltip>
           <template #default="{ row }"><span class="mono">{{ row.orderNo }}</span></template>
         </el-table-column>
-        <el-table-column label="平台单号" min-width="155" show-overflow-tooltip>
+        <el-table-column label="平台单号" min-width="125" show-overflow-tooltip>
           <template #default="{ row }"><span class="mono">{{ row.intentNo }}</span></template>
         </el-table-column>
         <el-table-column label="金额" width="115" align="right">
           <template #default="{ row }"><span class="nowrap">{{ money(row.amountMinor, row.currency) }}</span></template>
         </el-table-column>
-        <el-table-column label="手续费" width="75" align="right">
+        <el-table-column label="手续费" width="70" align="right">
           <template #default="{ row }">{{ amount(row.feeMinor, row.currency) }}</template>
         </el-table-column>
         <el-table-column label="结算金额" width="115" align="right">
           <template #default="{ row }"><span class="nowrap">{{ money(row.settleAmountMinor, row.settleCurrency) }}</span></template>
         </el-table-column>
-        <el-table-column label="渠道" width="90" show-overflow-tooltip>
+        <el-table-column label="渠道" width="100" show-overflow-tooltip>
           <template #default="{ row }">{{ channelName(row.channelCode) }}</template>
         </el-table-column>
         <el-table-column label="状态" width="80">

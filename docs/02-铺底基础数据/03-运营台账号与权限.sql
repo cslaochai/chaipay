@@ -1,7 +1,7 @@
 -- 铺底基础数据：运营台账号、角色、权限点、菜单（含商户端与代理端角色）
 -- 库：chaipay    说明：与 chaipay-ms-platform 的 AuthSeedData 同源，账号口令统一 admin123（BCrypt，cost=10）。
 -- 三层账号：PLATFORM 平台内部 10 个岗位 / MERCHANT 商户端 3 个岗位 / AGENT 代理与服务商 2 个岗位。
--- 登录名口径：三层一律取本人姓名全拼（如 张彦博 → zhangyanbo），不再用商户号派生；一个商户的 3 个账号是 3 个不同的人。
+-- 登录名口径：三层一律取本人姓名全拼（如 陈嘉佑 → chenjiayou），不再用商户号派生；一个商户的 3 个账号是 3 个不同的人。
 -- 落地面：平台岗位的权限点基本都有页面；ticket（工单）、audit（审计）、report（报表）以及商户端/代理端权限点
 --   目前只有模型与账号，页面还没做，登录运营台会看到空侧栏 —— 先当数据字典看，页面按 33-运营支撑 继续补。
 -- 主键固定写死小号，与雪花号不冲突；空库启动时 AuthSeedData 也会铺一份等价数据，这份脚本用于手工初始化或老库对齐。
@@ -17,52 +17,52 @@ USE `chaipay`;
 -- ----------------------------
 INSERT INTO `sys_user` (`id`, `username`, `real_name`, `password_hash`, `mobile`, `dept`, `subject_type`, `subject_no`, `status`, `last_login_at`, `last_login_ip`, `login_count`, `password_updated_at`, `updated_at`, `created_at`) VALUES
 (1, 'admin', '管理员', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000001', '平台治理中心', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(2, 'lixiang', '李想', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000002', '交易运营部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(3, 'suxing', '苏醒', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000003', '商户运营部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(4, 'hechuan', '何川', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000004', '交易运营部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(2, 'lichengyu', '李承宇', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000002', '交易运营部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(3, 'suhang', '苏航', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000003', '商户运营部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(4, 'hejiashu', '何嘉树', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000004', '交易运营部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
 (5, 'tangtang', '唐棠', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000005', '运营中心', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(6, 'gaoyuan', '高远', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000006', '交易运营部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(7, 'wangkai', '王楷', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000007', '结算管理部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(6, 'gaozhiqian', '高子谦', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000006', '交易运营部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(7, 'wangjianjun', '王建军', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000007', '结算管理部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
 (8, 'zhaocen', '赵岑', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000008', '资金管理部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(9, 'shenqing', '沈青', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000009', '账务核算部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(10, 'zhouhang', '周航', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000010', '结算管理部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(11, 'hanzheng', '韩铮', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000011', '风控策略部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(9, 'shenjianing', '沈佳宁', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000009', '账务核算部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(10, 'zhuliheng', '周立恒', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000010', '结算管理部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(11, 'hanzhenyu', '韩振宇', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000011', '风控策略部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
 (12, 'qinlang', '秦朗', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000012', '争议处理部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(13, 'guqing', '顾清', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000013', '风控策略部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(14, 'linmo', '林墨', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000014', '商户运营部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(13, 'guxiaofeng', '顾晓峰', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000013', '风控策略部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(14, 'linsiyuan', '林思远', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000014', '商户运营部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
 (15, 'surui', '苏芮', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000015', '进件审核组', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(16, 'haoran', '郝然', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000016', '进件审核组', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(17, 'chengxi', '程曦', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000017', '商户运营部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(18, 'gaoming', '高铭', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000018', '资金复核中心', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(16, 'haomingxuan', '郝明轩', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000016', '进件审核组', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(17, 'chengjingming', '程景明', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000017', '商户运营部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(18, 'gaowenbo', '高文博', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000018', '资金复核中心', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
 (19, 'jiangchuan', '蒋川', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000019', '资金复核中心', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(20, 'lushan', '卢珊', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000020', '资金复核中心', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(21, 'weining', '卫宁', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000021', '风控策略部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(20, 'lujingyi', '卢静宜', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000020', '资金复核中心', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(21, 'weichengze', '卫承泽', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000021', '风控策略部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
 (22, 'miaoqing', '苗青', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000022', '风控审批组', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(23, 'xule', '许乐', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000023', '客户服务部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(23, 'xuqinghe', '许清和', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000023', '客户服务部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
 (24, 'fanjing', '范婧', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000024', '客户服务部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(25, 'zuoyi', '左一', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000025', '客户服务部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(26, 'jiran', '纪然', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000026', '内审合规部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(25, 'zuoxiaoning', '左晓宁', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000025', '客户服务部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(26, 'jixiaodong', '纪晓东', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000026', '内审合规部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
 (27, 'shaobin', '邵斌', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000027', '内审合规部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(28, 'qisi', '祁斯', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000028', '技术运维部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(29, 'huangxu', '黄旭', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000029', '技术运维部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(30, 'zhangyanbo', '张彦博', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000030', '极光环球百货（美国）', 'MERCHANT', 'MERUS0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(31, 'chenxi', '陈曦', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000031', '极光环球百货（美国）', 'MERCHANT', 'MERUS0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(32, 'guominzhi', '郭敏之', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000032', '极光环球百货（美国）', 'MERCHANT', 'MERUS0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(33, 'huangweiliang', '黄伟良', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000033', '海峡数码（新加坡）', 'MERCHANT', 'MERSG0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(34, 'linjiayi', '林嘉怡', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000034', '海峡数码（新加坡）', 'MERCHANT', 'MERSG0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(35, 'zhouyang', '周洋', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000035', '海峡数码（新加坡）', 'MERCHANT', 'MERSG0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(36, 'xuliqun', '徐立群', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000036', '长江出口贸易（中国）', 'MERCHANT', 'MERCN0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(28, 'qizeyu', '祁泽宇', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000028', '技术运维部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(29, 'huangqifan', '黄启帆', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000029', '技术运维部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(30, 'chenjiayou', '陈嘉佑', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000030', '极光环球百货（美国）', 'MERCHANT', 'MERUS0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(31, 'linwanting', '林婉婷', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000031', '极光环球百货（美国）', 'MERCHANT', 'MERUS0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(32, 'guomin', '郭敏', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000032', '极光环球百货（美国）', 'MERCHANT', 'MERUS0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(33, 'huangzhiyuan', '黄志远', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000033', '海峡数码（新加坡）', 'MERCHANT', 'MERSG0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(34, 'zhouyuqing', '周雨晴', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000034', '海峡数码（新加坡）', 'MERCHANT', 'MERSG0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(35, 'wuwei', '吴伟', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000035', '海峡数码（新加坡）', 'MERCHANT', 'MERSG0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(36, 'xuhaoran', '徐浩然', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000036', '长江出口贸易（中国）', 'MERCHANT', 'MERCN0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
 (37, 'jiangnan', '姜楠', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000037', '长江出口贸易（中国）', 'MERCHANT', 'MERCN0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(38, 'shenlei', '沈磊', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000038', '长江出口贸易（中国）', 'MERCHANT', 'MERCN0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(39, 'ouyangqing', '欧阳晴', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000039', '伦敦买手集合店（英国）', 'MERCHANT', 'MERGB0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(38, 'shenzhiqiang', '沈志强', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000038', '长江出口贸易（中国）', 'MERCHANT', 'MERCN0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(39, 'ouyanglin', '欧阳琳', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000039', '伦敦买手集合店（英国）', 'MERCHANT', 'MERGB0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
 (40, 'tanxue', '谭雪', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000040', '伦敦买手集合店（英国）', 'MERCHANT', 'MERGB0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(41, 'dengchaoran', '邓超然', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000041', '伦敦买手集合店（英国）', 'MERCHANT', 'MERGB0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(42, 'luojiaxin', '罗嘉欣', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000042', '维港跨境药房（中国香港）', 'MERCHANT', 'MERHK0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(41, 'dengzihao', '邓子豪', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000041', '伦敦买手集合店（英国）', 'MERCHANT', 'MERGB0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(42, 'luojiayi', '罗嘉怡', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000042', '维港跨境药房（中国香港）', 'MERCHANT', 'MERHK0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
 (43, 'suqing', '苏晴', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000043', '维港跨境药房（中国香港）', 'MERCHANT', 'MERHK0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(44, 'hejunyan', '何俊彦', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000044', '维港跨境药房（中国香港）', 'MERCHANT', 'MERHK0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(44, 'hejunxi', '何俊熙', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000044', '维港跨境药房（中国香港）', 'MERCHANT', 'MERHK0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
 (45, 'fangzhe', '方哲', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000045', '云启支付服务商', 'AGENT', 'AG0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(46, 'qinhua', '秦婳', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000046', '星链科技', 'AGENT', 'AG0002', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(47, 'dengyifan', '邓一凡', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000047', '星链科技', 'AGENT', 'AG0002', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38');
+(46, 'qinyalin', '秦雅琳', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000046', '星链科技', 'AGENT', 'AG0002', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+(47, 'dengyuhang', '邓宇航', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000047', '星链科技', 'AGENT', 'AG0002', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38');
 
 -- ----------------------------
 -- 角色 15 个：平台 10 / 商户 3 / 代理 2，role_type 用来区分登录后走哪个端
@@ -208,10 +208,12 @@ INSERT INTO `sys_permission` (`id`, `perm_code`, `perm_name`, `perm_type`, `pare
 (67, 'agent:commission:view', '分佣明细', 'MENU', 'agent', 20, '2026-12-04 11:28:38'),
 (68, 'agent:settle:view', '代理结算', 'MENU', 'agent', 30, '2026-12-04 11:28:38'),
 (69, 'agent:user:manage', '子账号管理', 'BUTTON', 'agent', 40, '2026-12-04 11:28:38'),
-(70, 'merchant:rate:approve', '费率变更审批', 'BUTTON', 'merchant', 75, '2026-12-11 10:00:00');
+(70, 'merchant:rate:approve', '费率变更审批', 'BUTTON', 'merchant', 75, '2026-12-11 10:00:00'),
+(71, 'mch:dispute:view', '拒付与争议', 'MENU', 'mch', 60, '2026-12-11 22:00:00'),
+(72, 'mch:dispute:evidence', '提交拒付举证', 'BUTTON', 'mch', 61, '2026-12-11 22:00:00');
 
 -- ----------------------------
--- 角色权限 182 条（10001 平台管理员为只读：22 个菜单级权限 + 报表导出）
+-- 角色权限 233 条（10001 平台管理员为只读：22 个菜单级权限 + 报表导出）
 -- ----------------------------
 INSERT INTO `sys_role_permission` (`id`, `role_code`, `perm_code`, `created_at`) VALUES
 (1, '10001', 'dashboard:view', '2026-12-04 11:28:38'),
@@ -394,10 +396,16 @@ INSERT INTO `sys_role_permission` (`id`, `role_code`, `perm_code`, `created_at`)
 (225, '30002', 'agent:commission:view', '2026-12-04 11:28:38'),
 (226, '10001', 'merchant:rate:approve', '2026-12-11 10:00:00'),
 (227, '10007', 'merchant:view', '2026-12-11 10:00:00'),
-(228, '10007', 'merchant:rate:approve', '2026-12-11 10:00:00');
+(228, '10007', 'merchant:rate:approve', '2026-12-11 10:00:00'),
+-- 商户控制台：管理员/财务可看拒付并举证，对账只读仅可看
+(229, '20001', 'mch:dispute:view', '2026-12-11 22:00:00'),
+(230, '20001', 'mch:dispute:evidence', '2026-12-11 22:00:00'),
+(231, '20002', 'mch:dispute:view', '2026-12-11 22:00:00'),
+(232, '20002', 'mch:dispute:evidence', '2026-12-11 22:00:00'),
+(233, '20003', 'mch:dispute:view', '2026-12-11 22:00:00');
 
 -- ----------------------------
--- 菜单 28 条：8 个分组 + 20 个页面（运营台现有路由；商户端/代理端页面待做，暂不建菜单）
+-- 菜单 34 条：8 个分组 + 20 个运营台页面 + 6 个商户控制台页面
 -- ----------------------------
 INSERT INTO `sys_menu` (`id`, `menu_code`, `menu_name`, `path`, `parent_code`, `icon`, `perm_code`, `sort_no`, `visible`, `created_at`) VALUES
 (101, 'G_OVERVIEW', '总览', '', NULL, 'Odometer', NULL, 10, 1, '2026-12-04 11:28:38'),
@@ -427,7 +435,14 @@ INSERT INTO `sys_menu` (`id`, `menu_code`, `menu_name`, `path`, `parent_code`, `
 (125, 'channels', '通道与路由', '/channels', 'G_ACCESS', 'Connection', 'channel:view', 20, 1, '2026-12-04 11:28:38'),
 (126, 'users', '用户管理', '/system/users', 'G_SYSTEM', 'User', 'system:user:view', 10, 1, '2026-12-04 11:28:38'),
 (127, 'roles', '角色权限', '/system/roles', 'G_SYSTEM', 'UserFilled', 'system:role:view', 20, 1, '2026-12-04 11:28:38'),
-(128, 'login-logs', '登录日志', '/system/login-logs', 'G_SYSTEM', 'Document', 'system:log:view', 30, 1, '2026-12-04 11:28:38');
+(128, 'login-logs', '登录日志', '/system/login-logs', 'G_SYSTEM', 'Document', 'system:log:view', 30, 1, '2026-12-04 11:28:38'),
+-- 商户控制台菜单（独立侧栏，仅 MERCHANT 主体账号可见）
+(201, 'mch-dashboard', '总览', '/mch/dashboard', NULL, 'Odometer', 'mch:dashboard:view', 10, 1, '2026-12-11 22:00:00'),
+(202, 'mch-payments', '交易', '/mch/payments', NULL, 'Tickets', 'mch:trade:view', 20, 1, '2026-12-11 22:00:00'),
+(203, 'mch-refunds', '退款', '/mch/refunds', NULL, 'RefreshLeft', 'mch:trade:view', 30, 1, '2026-12-11 22:00:00'),
+(204, 'mch-bills', '对账与账单', '/mch/bills', NULL, 'DocumentChecked', 'mch:recon:view', 40, 1, '2026-12-11 22:00:00'),
+(205, 'mch-disputes', '拒付与争议', '/mch/disputes', NULL, 'ChatDotSquare', 'mch:dispute:view', 50, 1, '2026-12-11 22:00:00'),
+(206, 'mch-accounts', '账户与设置', '/mch/accounts', NULL, 'Setting', 'mch:account:view', 60, 1, '2026-12-11 22:00:00');
 
 -- ----------------------------
 -- 代理主体与层级：AGENT 账号的归属主体（完整代理分佣模型见 24-代理商与服务商）

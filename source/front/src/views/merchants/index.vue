@@ -383,42 +383,36 @@ onMounted(async () => {
     </el-card>
 
     <el-card class="table-card" shadow="never">
-      <el-table v-loading="loading" :data="list" size="small" stripe>
-        <el-table-column class-name="font-mono" prop="merchantNo" label="商户号" width="140" />
-        <el-table-column prop="name" label="商户名称" min-width="200" show-overflow-tooltip />
-        <el-table-column label="注册地" width="110">
+      <el-table v-loading="loading" :data="list" size="small" stripe class="merchant-table">
+        <el-table-column class-name="font-mono" prop="merchantNo" label="商户号" width="116" />
+        <el-table-column prop="name" label="商户名称" width="240" show-overflow-tooltip />
+        <el-table-column label="注册地 / 行业" width="150" show-overflow-tooltip>
           <template #default="{ row }">
-            {{ countryText(row.country) }}<span class="muted"> {{ row.country }}</span>
+            {{ countryText(row.country) }}<span class="muted"> · {{ mccText(row.mcc) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="行业类别" width="150" show-overflow-tooltip>
+        <el-table-column label="结算币种" width="76">
+          <template #default="{ row }"><span class="nowrap" :title="currencyFull(row.settlementCurrency)">{{ row.settlementCurrency }}</span></template>
+        </el-table-column>
+        <el-table-column label="手续费率" width="160" align="right">
           <template #default="{ row }">
-            {{ mccText(row.mcc) }}<span class="muted"> {{ row.mcc }}</span>
+            <span class="nowrap" :title="`${row.feeRateBps} bps`">
+              <span class="num">{{ percent(row.feeRateBps / 10000) }}</span>
+              <span class="muted"> + {{ money(row.fixedFeeMinor, row.settlementCurrency) }}/笔</span>
+            </span>
           </template>
         </el-table-column>
-        <el-table-column label="结算币种" width="110">
-          <template #default="{ row }"><span>{{ currencyFull(row.settlementCurrency) }}</span></template>
-        </el-table-column>
-        <el-table-column label="手续费率" width="170" align="right">
-          <template #default="{ row }">
-            <span class="num" :title="`${row.feeRateBps} bps`">{{ percent(row.feeRateBps / 10000) }}</span>
-            <span class="muted"> + {{ money(row.fixedFeeMinor, row.settlementCurrency) }}/笔</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="风险等级" width="95">
+        <el-table-column label="风险" width="68">
           <template #default="{ row }">
             <el-tag size="small" :type="riskType(row.riskLevel)" effect="plain">{{ riskText(row.riskLevel) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="状态" width="90">
+        <el-table-column label="状态" width="72">
           <template #default="{ row }">
             <el-tag size="small" :type="statusType(row.status)">{{ statusText(row.status) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="进件时间" width="160">
-          <template #default="{ row }"><span class="muted">{{ time(row.createdAt) }}</span></template>
-        </el-table-column>
-        <el-table-column fixed="right" label="操作" width="150">
+        <el-table-column fixed="right" label="操作" width="112">
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click.stop="openDetail(row)">详情</el-button>
             <el-dropdown trigger="click" @click.stop>
@@ -559,23 +553,26 @@ onMounted(async () => {
                   <b class="mono small">{{ drawer.account.appId || '-' }}</b>
                 </div>
               </div>
-              <el-table :data="drawer.account.settleCards" size="small" stripe max-height="300">
-                <el-table-column prop="bankName" label="开户银行" min-width="180" />
-                <el-table-column prop="accountName" label="户名" min-width="150" />
-                <el-table-column prop="accountNoMasked" label="卡号" width="170" class-name="font-mono" />
-                <el-table-column prop="currency" label="币种" width="80" />
-                <el-table-column label="状态" width="90">
+              <el-table :data="drawer.account.settleCards" size="small" stripe max-height="300" class="settle-table">
+                <el-table-column prop="bankName" label="开户银行" width="160" show-overflow-tooltip />
+                <el-table-column prop="accountName" label="户名" width="150" show-overflow-tooltip />
+                <el-table-column prop="accountNoMasked" label="卡号" width="158" class-name="font-mono" />
+                <el-table-column prop="currency" label="币种" width="56" />
+                <el-table-column label="状态" width="84">
                   <template #default="{ row }">
-                    <el-tag size="small" :type="row.status === 'ACTIVE' ? 'success' : row.status === 'PENDING' ? 'warning' : 'info'">
+                    <el-tag
+                      size="small"
+                      :title="row.reviewNote || ''"
+                      :type="row.status === 'ACTIVE' ? 'success' : row.status === 'PENDING' ? 'warning' : 'info'"
+                    >
                       {{ row.status === 'ACTIVE' ? '已生效' : row.status === 'PENDING' ? '待审核' : row.status === 'REJECTED' ? '已驳回' : '已停用' }}
                     </el-tag>
                   </template>
                 </el-table-column>
-                <el-table-column label="提交" width="150">
-                  <template #default="{ row }"><span class="muted">{{ time(row.createdAt) }}</span></template>
+                <el-table-column label="提交" width="160">
+                  <template #default="{ row }"><span class="muted nowrap">{{ time(row.createdAt) }}</span></template>
                 </el-table-column>
-                <el-table-column label="说明" min-width="140" prop="reviewNote" show-overflow-tooltip />
-                <el-table-column v-if="canEditMerchant" label="操作" width="130" fixed="right">
+                <el-table-column v-if="canEditMerchant" label="操作" width="80" fixed="right">
                   <template #default="{ row }">
                     <template v-if="row.status === 'PENDING'">
                       <el-button link type="primary" size="small" @click="reviewCard(row, true)">通过</el-button>
@@ -793,6 +790,17 @@ onMounted(async () => {
   word-break: break-all;
 }
 
+/* 列表页一屏看更多户，单元格单行 + tooltip，不换行撑高行 */
+.merchant-table :deep(.cell) {
+  white-space: nowrap;
+  word-break: normal;
+}
+
+.settle-table :deep(.cell) {
+  white-space: nowrap;
+  word-break: normal;
+}
+
 .drawer-body {
   padding: 4px 0;
 }
@@ -825,6 +833,9 @@ onMounted(async () => {
 .ellipsis {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nowrap {
   white-space: nowrap;
 }
 .acct-strip {

@@ -28,10 +28,19 @@ const todo = computed(() => {
   return (d.reconOpenExceptions || 0) + (d.pendingSettleCards || 0)
 })
 
+/**
+ * 首页交易额用平台本位币（USD）表达，避免拿 VND/IDR 这类大数字币种做门面。
+ * 没有 USD 流水时退化为笔数最多的币种。
+ */
 const mainVolume = computed(() => {
   const list = data.value?.volumes || []
-  return list.slice().sort((a, b) => b.amountMinor - a.amountMinor)[0] || null
+  if (!list.length) return null
+  return list.find((v) => v.currency === 'USD')
+    || list.slice().sort((a, b) => b.count - a.count)[0]
 })
+
+const channelRows = computed(() => (data.value?.channels || []).slice(0, 6))
+const channelRest = computed(() => Math.max(0, (data.value?.channels || []).length - 6))
 
 /** 币种明细只列金额最大的 6 个，剩下的给一行合计，避免侧栏被二十几种币种撑长 */
 function topRows(list) {
@@ -47,6 +56,12 @@ function restLabel(rest) {
   return `另有 ${rest.length} 个币种`
 }
 
+/** 长单号只留头尾，完整值在 tooltip 里 */
+function shortNo(no) {
+  if (!no || no.length <= 15) return no || '-'
+  return `${no.slice(0, 9)}…${no.slice(-5)}`
+}
+
 const kpis = computed(() => {
   const d = data.value
   if (!d) return []
@@ -56,7 +71,7 @@ const kpis = computed(() => {
       label: '今日交易额',
       value: mainVolume.value ? amount(mainVolume.value.amountMinor, mainVolume.value.currency) : '0.00',
       unit: mainVolume.value?.currency || '',
-      hint: others > 0 ? `另有 ${others} 个结算币种，见右侧明细` : '按结算币种统计'
+      hint: others > 0 ? `平台本位币口径 · 另有 ${others} 个结算币种` : '平台本位币口径'
     },
     {
       label: '今日交易笔数',
@@ -74,7 +89,7 @@ const kpis = computed(() => {
       label: '待处理事项',
       value: todo.value,
       unit: '件',
-      hint: `对账差异 ${d.reconOpenExceptions} · 结算卡待审 ${d.pendingSettleCards || 0} · 今日超时未知 ${d.pendingUnknown}`,
+      hint: `对账差异 ${d.reconOpenExceptions} · 结算卡待审 ${d.pendingSettleCards || 0}`,
       warn: todo.value > 0
     }
   ]
@@ -121,6 +136,7 @@ onUnmounted(() => timer && clearInterval(timer))
 
       <div class="ledger-strip panel" :class="data.ledgerBalanced ? 'ok' : 'bad'">
         <strong>{{ data.ledgerBalanced ? '账本试算平衡' : '账本不平，需立即排查' }}</strong>
+        <span class="muted">借方合计 = 贷方合计 · 今日退款 {{ data.refundedToday }} 笔已入账</span>
         <el-button text type="primary" @click="router.push('/ledger')">查看账本</el-button>
       </div>
 
@@ -130,35 +146,32 @@ onUnmounted(() => timer && clearInterval(timer))
             <h3>最近交易</h3>
             <el-button text type="primary" @click="router.push('/payments')">全部交易</el-button>
           </div>
-          <el-table :data="data.recentIntents" size="small">
-            <el-table-column label="支付单号" min-width="210">
+          <el-table :data="data.recentIntents" size="small" class="recent">
+            <el-table-column label="支付单号" width="140" show-overflow-tooltip>
               <template #default="{ row }">
-                <span class="font-mono">{{ row.intentNo }}</span>
+                <span class="font-mono">{{ shortNo(row.intentNo) }}</span>
               </template>
             </el-table-column>
-            <el-table-column prop="merchantName" label="商户" min-width="130" />
-            <el-table-column label="金额" width="150" align="right">
+            <el-table-column prop="merchantName" label="商户" width="132" show-overflow-tooltip />
+            <el-table-column label="金额" width="108" align="right">
               <template #default="{ row }">
                 <span class="num">{{ amount(row.amountMinor, row.currency) }}</span>
                 <span class="muted"> {{ currencyText(row.currency) }}</span>
               </template>
             </el-table-column>
-            <el-table-column label="通道" width="150">
+            <el-table-column label="状态" width="72">
               <template #default="{ row }">
-                <span>{{ row.channelCode ? channelName(row.channelCode) : '-' }}</span>
+                <span class="st">
+                  <i class="st-dot" :class="statusType(row.status)"></i>{{ statusText(row.status) }}
+                </span>
               </template>
             </el-table-column>
-            <el-table-column label="状态" width="100">
+            <el-table-column label="时间" width="74">
               <template #default="{ row }">
-                <el-tag size="small" :type="statusType(row.status)">{{ statusText(row.status) }}</el-tag>
+                <span class="muted">{{ time(row.createdAt).slice(11) }}</span>
               </template>
             </el-table-column>
-            <el-table-column label="创建时间" width="160">
-              <template #default="{ row }">
-                <span class="muted">{{ time(row.createdAt) }}</span>
-              </template>
-            </el-table-column>
-            <el-table-column fixed="right" label="操作" width="80">
+            <el-table-column label="操作" width="48">
               <template #default="{ row }">
                 <el-button link type="primary" size="small" @click="payDialog.intentNo = row.intentNo; payDialog.open = true">详情</el-button>
               </template>
@@ -199,7 +212,7 @@ onUnmounted(() => timer && clearInterval(timer))
               <h3>通道状态</h3>
               <el-button text type="primary" @click="router.push('/channels')">配置</el-button>
             </div>
-            <div v-for="c in data.channels" :key="c.code" class="ch-row">
+            <div v-for="c in channelRows" :key="c.code" class="ch-row">
               <div class="ch-main">
                 <div class="ch-name">{{ channelName(c.code, c.name) }}</div>
                 <div class="ch-meta">{{ c.code }} · 成功率 {{ percent(c.authRate) }} · {{ c.costBps }}bps</div>
@@ -207,6 +220,9 @@ onUnmounted(() => timer && clearInterval(timer))
               <el-tag size="small" :type="c.circuitOpen ? 'danger' : statusType(c.status)">
                 {{ c.circuitOpen ? '熔断' : (c.status === 'ACTIVE' ? '启用' : '停用') }}
               </el-tag>
+            </div>
+            <div v-if="channelRest" class="vol-more ch-more" @click="router.push('/channels')">
+              另有 {{ channelRest }} 个通道，去通道配置查看
             </div>
           </div>
         </div>
@@ -221,6 +237,41 @@ onUnmounted(() => timer && clearInterval(timer))
 :deep(.el-table .cell) {
   white-space: normal;
   word-break: break-all;
+}
+
+.recent :deep(.cell) {
+  white-space: nowrap;
+  word-break: normal;
+}
+
+.st {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.st-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #98a2b3;
+}
+
+.st-dot.success {
+  background: var(--ok);
+}
+
+.st-dot.danger {
+  background: var(--bad);
+}
+
+.st-dot.warning {
+  background: #fdb022;
+}
+
+.st-dot.primary {
+  background: var(--primary);
 }
 
 .kpis {
@@ -268,8 +319,12 @@ onUnmounted(() => timer && clearInterval(timer))
   margin-top: 16px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 12px;
   border-left: 4px solid var(--ok);
+}
+
+.ledger-strip .muted {
+  flex: 1;
 }
 
 .ledger-strip.bad {
@@ -347,6 +402,11 @@ onUnmounted(() => timer && clearInterval(timer))
   font-size: 11px;
   color: var(--muted);
   margin-top: 2px;
+}
+
+.ch-more {
+  cursor: pointer;
+  color: var(--primary);
 }
 
 .empty {

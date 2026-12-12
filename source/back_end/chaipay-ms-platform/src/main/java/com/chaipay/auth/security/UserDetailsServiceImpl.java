@@ -64,7 +64,9 @@ public class UserDetailsServiceImpl implements UserDetailsService {
     }
 
     private List<String> resolvePermissions(SysUser user, List<String> roleCodes) {
-        if (demoFullAccess && AuthSeedData.DEMO_USERNAMES.contains(user.getUsername())) {
+        // 全量放开只给平台侧体验账号；商户账号必须走自己的角色权限，避免看到运营台能力
+        boolean merchantSubject = user.getSubjectType() != null && "MERCHANT".equals(user.getSubjectType().name());
+        if (demoFullAccess && !merchantSubject && AuthSeedData.DEMO_USERNAMES.contains(user.getUsername())) {
             return permissions.findAllByOrderBySortNoAsc().stream()
                     .map(SysPermission::getPermCode)
                     .distinct()

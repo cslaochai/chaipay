@@ -275,52 +275,52 @@ public class AuthSeedData implements CommandLineRunner {
 
     private static final List<UserSeed> USERS = List.of(
             new UserSeed("admin", "管理员", "平台治理中心", "admin123", "10001", "PLATFORM", null),
-                         new UserSeed("lixiang", "李想", "交易运营部", "admin123", "10002", "PLATFORM", null),
-            new UserSeed("suxing", "苏醒", "商户运营部", "admin123", "10002", "PLATFORM", null),
-                         new UserSeed("hechuan", "何川", "交易运营部", "admin123", "10002", "PLATFORM", null),
+                         new UserSeed("lichengyu", "李承宇", "交易运营部", "admin123", "10002", "PLATFORM", null),
+            new UserSeed("suhang", "苏航", "商户运营部", "admin123", "10002", "PLATFORM", null),
+                         new UserSeed("hejiashu", "何嘉树", "交易运营部", "admin123", "10002", "PLATFORM", null),
             new UserSeed("tangtang", "唐棠", "运营中心", "admin123", "10002", "PLATFORM", null),
-                         new UserSeed("gaoyuan", "高远", "交易运营部", "admin123", "10002", "PLATFORM", null),
-            new UserSeed("wangkai", "王楷", "结算管理部", "admin123", "10003", "PLATFORM", null),
+                         new UserSeed("gaozhiqian", "高子谦", "交易运营部", "admin123", "10002", "PLATFORM", null),
+            new UserSeed("wangjianjun", "王建军", "结算管理部", "admin123", "10003", "PLATFORM", null),
                          new UserSeed("zhaocen", "赵岑", "资金管理部", "admin123", "10003", "PLATFORM", null),
-            new UserSeed("shenqing", "沈青", "账务核算部", "admin123", "10003", "PLATFORM", null),
-                         new UserSeed("zhouhang", "周航", "结算管理部", "admin123", "10003", "PLATFORM", null),
-            new UserSeed("hanzheng", "韩铮", "风控策略部", "admin123", "10004", "PLATFORM", null),
+            new UserSeed("shenjianing", "沈佳宁", "账务核算部", "admin123", "10003", "PLATFORM", null),
+                         new UserSeed("zhuliheng", "周立恒", "结算管理部", "admin123", "10003", "PLATFORM", null),
+            new UserSeed("hanzhenyu", "韩振宇", "风控策略部", "admin123", "10004", "PLATFORM", null),
                          new UserSeed("qinlang", "秦朗", "争议处理部", "admin123", "10004", "PLATFORM", null),
-            new UserSeed("guqing", "顾清", "风控策略部", "admin123", "10004", "PLATFORM", null),
-                         new UserSeed("linmo", "林墨", "商户运营部", "admin123", "10005", "PLATFORM", null),
+            new UserSeed("guxiaofeng", "顾晓峰", "风控策略部", "admin123", "10004", "PLATFORM", null),
+                         new UserSeed("linsiyuan", "林思远", "商户运营部", "admin123", "10005", "PLATFORM", null),
             new UserSeed("surui", "苏芮", "进件审核组", "admin123", "10005", "PLATFORM", null),
-                         new UserSeed("haoran", "郝然", "进件审核组", "admin123", "10005", "PLATFORM", null),
-            new UserSeed("chengxi", "程曦", "商户运营部", "admin123", "10005", "PLATFORM", null),
-                         new UserSeed("gaoming", "高铭", "资金复核中心", "admin123", "10006", "PLATFORM", null),
+                         new UserSeed("haomingxuan", "郝明轩", "进件审核组", "admin123", "10005", "PLATFORM", null),
+            new UserSeed("chengjingming", "程景明", "商户运营部", "admin123", "10005", "PLATFORM", null),
+                         new UserSeed("gaowenbo", "高文博", "资金复核中心", "admin123", "10006", "PLATFORM", null),
             new UserSeed("jiangchuan", "蒋川", "资金复核中心", "admin123", "10006", "PLATFORM", null),
-                         new UserSeed("lushan", "卢珊", "资金复核中心", "admin123", "10006", "PLATFORM", null),
-            new UserSeed("weining", "卫宁", "风控策略部", "admin123", "10007", "PLATFORM", null),
+                         new UserSeed("lujingyi", "卢静宜", "资金复核中心", "admin123", "10006", "PLATFORM", null),
+            new UserSeed("weichengze", "卫承泽", "风控策略部", "admin123", "10007", "PLATFORM", null),
                          new UserSeed("miaoqing", "苗青", "风控审批组", "admin123", "10007", "PLATFORM", null),
-            new UserSeed("xule", "许乐", "客户服务部", "admin123", "10008", "PLATFORM", null),
+            new UserSeed("xuqinghe", "许清和", "客户服务部", "admin123", "10008", "PLATFORM", null),
                          new UserSeed("fanjing", "范婧", "客户服务部", "admin123", "10008", "PLATFORM", null),
-            new UserSeed("zuoyi", "左一", "客户服务部", "admin123", "10008", "PLATFORM", null),
-                         new UserSeed("jiran", "纪然", "内审合规部", "admin123", "10009", "PLATFORM", null),
+            new UserSeed("zuoxiaoning", "左晓宁", "客户服务部", "admin123", "10008", "PLATFORM", null),
+                         new UserSeed("jixiaodong", "纪晓东", "内审合规部", "admin123", "10009", "PLATFORM", null),
             new UserSeed("shaobin", "邵斌", "内审合规部", "admin123", "10009", "PLATFORM", null),
-                         new UserSeed("qisi", "祁斯", "技术运维部", "admin123", "10010", "PLATFORM", null),
-            new UserSeed("huangxu", "黄旭", "技术运维部", "admin123", "10010", "PLATFORM", null),
-                         new UserSeed("zhangyanbo", "张彦博", "极光环球百货（美国）", "admin123", "20001", "MERCHANT", "MERUS0001"),
-            new UserSeed("chenxi", "陈曦", "极光环球百货（美国）", "admin123", "20002", "MERCHANT", "MERUS0001"),
-                         new UserSeed("guominzhi", "郭敏之", "极光环球百货（美国）", "admin123", "20003", "MERCHANT", "MERUS0001"),
-            new UserSeed("huangweiliang", "黄伟良", "海峡数码（新加坡）", "admin123", "20001", "MERCHANT", "MERSG0001"),
-                         new UserSeed("linjiayi", "林嘉怡", "海峡数码（新加坡）", "admin123", "20002", "MERCHANT", "MERSG0001"),
-            new UserSeed("zhouyang", "周洋", "海峡数码（新加坡）", "admin123", "20003", "MERCHANT", "MERSG0001"),
-                         new UserSeed("xuliqun", "徐立群", "长江出口贸易（中国）", "admin123", "20001", "MERCHANT", "MERCN0001"),
+                         new UserSeed("qizeyu", "祁泽宇", "技术运维部", "admin123", "10010", "PLATFORM", null),
+            new UserSeed("huangqifan", "黄启帆", "技术运维部", "admin123", "10010", "PLATFORM", null),
+                         new UserSeed("chenjiayou", "陈嘉佑", "极光环球百货（美国）", "admin123", "20001", "MERCHANT", "MERUS0001"),
+            new UserSeed("linwanting", "林婉婷", "极光环球百货（美国）", "admin123", "20002", "MERCHANT", "MERUS0001"),
+                         new UserSeed("guomin", "郭敏", "极光环球百货（美国）", "admin123", "20003", "MERCHANT", "MERUS0001"),
+            new UserSeed("huangzhiyuan", "黄志远", "海峡数码（新加坡）", "admin123", "20001", "MERCHANT", "MERSG0001"),
+                         new UserSeed("zhouyuqing", "周雨晴", "海峡数码（新加坡）", "admin123", "20002", "MERCHANT", "MERSG0001"),
+            new UserSeed("wuwei", "吴伟", "海峡数码（新加坡）", "admin123", "20003", "MERCHANT", "MERSG0001"),
+                         new UserSeed("xuhaoran", "徐浩然", "长江出口贸易（中国）", "admin123", "20001", "MERCHANT", "MERCN0001"),
             new UserSeed("jiangnan", "姜楠", "长江出口贸易（中国）", "admin123", "20002", "MERCHANT", "MERCN0001"),
-                         new UserSeed("shenlei", "沈磊", "长江出口贸易（中国）", "admin123", "20003", "MERCHANT", "MERCN0001"),
-            new UserSeed("ouyangqing", "欧阳晴", "伦敦买手集合店（英国）", "admin123", "20001", "MERCHANT", "MERGB0001"),
+                         new UserSeed("shenzhiqiang", "沈志强", "长江出口贸易（中国）", "admin123", "20003", "MERCHANT", "MERCN0001"),
+            new UserSeed("ouyanglin", "欧阳琳", "伦敦买手集合店（英国）", "admin123", "20001", "MERCHANT", "MERGB0001"),
                          new UserSeed("tanxue", "谭雪", "伦敦买手集合店（英国）", "admin123", "20002", "MERCHANT", "MERGB0001"),
-            new UserSeed("dengchaoran", "邓超然", "伦敦买手集合店（英国）", "admin123", "20003", "MERCHANT", "MERGB0001"),
-                         new UserSeed("luojiaxin", "罗嘉欣", "维港跨境药房（中国香港）", "admin123", "20001", "MERCHANT", "MERHK0001"),
+            new UserSeed("dengzihao", "邓子豪", "伦敦买手集合店（英国）", "admin123", "20003", "MERCHANT", "MERGB0001"),
+                         new UserSeed("luojiayi", "罗嘉怡", "维港跨境药房（中国香港）", "admin123", "20001", "MERCHANT", "MERHK0001"),
             new UserSeed("suqing", "苏晴", "维港跨境药房（中国香港）", "admin123", "20002", "MERCHANT", "MERHK0001"),
-                         new UserSeed("hejunyan", "何俊彦", "维港跨境药房（中国香港）", "admin123", "20003", "MERCHANT", "MERHK0001"),
+                         new UserSeed("hejunxi", "何俊熙", "维港跨境药房（中国香港）", "admin123", "20003", "MERCHANT", "MERHK0001"),
             new UserSeed("fangzhe", "方哲", "云启支付服务商", "admin123", "30001", "AGENT", "AG0001"),
-                         new UserSeed("qinhua", "秦婳", "星链科技", "admin123", "30001", "AGENT", "AG0002"),
-            new UserSeed("dengyifan", "邓一凡", "星链科技", "admin123", "30002", "AGENT", "AG0002")
+                         new UserSeed("qinyalin", "秦雅琳", "星链科技", "admin123", "30001", "AGENT", "AG0002"),
+            new UserSeed("dengyuhang", "邓宇航", "星链科技", "admin123", "30002", "AGENT", "AG0002")
     );
 
     /** 曾经写进姓名列的占位值（角色名与早前批次的姓名），启动时按当前清单纠正 */
@@ -335,23 +335,14 @@ public class AuthSeedData implements CommandLineRunner {
             "ops", "finance", "risk",
             "zhaoyifan", "sunhaoran", "chenjiayi", "huangzhiqiang", "wangyuqing",
             "zhengkaiwen", "heshuying", "majiaxin", "luoxinyi",
-            // 商户/代理账号旧口径（按商户号派生），已统一改成姓名全拼
+            // 按商户号派生的商户/代理账号
             "merus0001", "merus0001_fin", "merus0001_ro",
             "mersg0001", "mersg0001_fin", "mersg0001_ro",
             "mercn0001", "mercn0001_fin", "mercn0001_ro",
             "mergb0001", "mergb0001_fin", "mergb0001_ro",
             "merhk0001", "merhk0001_fin", "merhk0001_ro",
-            "yunqi", "xinglian", "vlink"
-    );
-
-    /** 体验账号：一键登录只对这 13 个放开（登录页凭据清单同源），商户/代理账号不支持一键登录 */
-    /**
-     * 一键登录白名单，须与登录页 demoAccounts 清单完全一致：10 个平台岗位各有若干账号，
-     * 换一个岗位登录就能看到不一样的侧栏，这是演示权限边界最直接的方式。
-     * 末尾三个是 MERCHANT 主体账号，登进去是商户控制台，看不到任何运营台菜单。
-     */
-    public static final java.util.Set<String> DEMO_USERNAMES = java.util.Set.of(
-            "admin",
+            "yunqi", "xinglian", "vlink",
+            // 曾用过的两字姓名（部分又被新清单启用，清单里有的不删）
             "lixiang", "suxing", "hechuan", "tangtang", "gaoyuan",
             "wangkai", "zhaocen", "shenqing", "zhouhang",
             "hanzheng", "qinlang", "guqing",
@@ -361,7 +352,34 @@ public class AuthSeedData implements CommandLineRunner {
             "xule", "fanjing", "zuoyi",
             "jiran", "shaobin",
             "qisi", "huangxu",
-            "zhangyanbo", "chenxi", "guominzhi", "huangweiliang"
+            // 第一版三字姓名（含陈曦/周洋等两字）
+            "zhangyanbo", "chenxi", "guominzhi", "huangweiliang", "linjiayi", "zhouyang",
+            "xuliqun", "jiangnan", "shenlei", "ouyangqing", "tanxue", "dengchaoran",
+            "luojiaxin", "suqing", "hejunyan", "fangzhe", "qinhua", "dengyifan",
+            // 全三字那一版里被换回两字的
+            "suyihang", "tangyutong", "zhaomingyuan", "qinzhiwei", "sutingting",
+            "jiangzekai", "miaoyuxin", "fanyawen", "shaojiaming", "guosiyuan",
+            "wujiawei", "jiangyumeng", "tanxiaowen", "sumeiling", "fangqiming"
+    );
+
+    /**
+     * 一键登录白名单，须与登录页 demoAccounts 清单完全一致：10 个平台岗位各有若干账号，
+     * 换一个岗位登录就能看到不一样的侧栏，这是演示权限边界最直接的方式。
+     * 末尾四个是 MERCHANT 主体账号，登进去是商户控制台，看不到任何运营台菜单。
+     */
+    public static final java.util.Set<String> DEMO_USERNAMES = java.util.Set.of(
+            "admin",
+            "lichengyu", "suhang", "hejiashu", "tangtang", "gaozhiqian",
+            "wangjianjun", "zhaocen", "shenjianing", "zhuliheng",
+            "hanzhenyu", "qinlang", "guxiaofeng",
+            "linsiyuan", "surui", "haomingxuan", "chengjingming",
+            "gaowenbo", "jiangchuan", "lujingyi",
+            "weichengze", "miaoqing",
+            "xuqinghe", "fanjing", "zuoxiaoning",
+            "jixiaodong", "shaobin",
+            "qizeyu", "huangqifan",
+            // 商户控制台体验账号：一键登录后只看到商户侧菜单
+            "chenjiayou", "huangzhiyuan", "linwanting", "guomin"
     );
 
     private final SysPermissionRepository permissions;
@@ -598,6 +616,10 @@ public class AuthSeedData implements CommandLineRunner {
     /** 早前批次铺过、现已不在清单里的体验账号：连同角色关联一起清掉 */
     private void removeObsoleteUsers() {
         for (String username : OBSOLETE_USERNAMES) {
+            // 登录名可能被新一版清单重新用上（比如 tangtang 换回两字姓名），这种一律不删
+            if (USERS.stream().anyMatch(seed -> seed.username().equals(username))) {
+                continue;
+            }
             users.findByUsername(username).ifPresent(user -> {
                 userRoles.deleteByUserId(user.getId());
                 users.delete(user);
