@@ -123,7 +123,8 @@ chaipay/
 │   │   ├── chaipay-core-spi/
 │   │   ├── chaipay-ms-*/
 │   │   └── chaipay-web/         启动模块，端口 8099
-│   └── front/                   Vue 3 运营台，端口 5176
+│   ├── front/                   Vue 3 运营台，端口 5176
+│   └── merchant-front/          Vue 3 商户中心，端口 5177
 └── docs/
     ├── 00-开发文档/             5 册 Word（详细设计 / 需求规格 / 业务架构设计 / 概要设计 / 用户需求）
     ├── 01-初始化DDL/            建库 + 29 个建表脚本，336 张表

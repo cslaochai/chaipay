@@ -1,4 +1,4 @@
-# 财付宝 · 商户中心（merchant）
+# 财付宝 · 商户中心（merchant-front）
 
 商户自助控制台，独立站点。运营台（`../front`，5176）只服务平台岗位，本站只服务商户主体，
 两个前端共用一个后端（`chaipay-web`，8099），靠账号的 `subjectType=MERCHANT` 与 `mch:**` 权限隔离。
