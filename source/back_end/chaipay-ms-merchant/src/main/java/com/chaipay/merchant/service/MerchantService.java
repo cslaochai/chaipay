@@ -1,5 +1,6 @@
 package com.chaipay.merchant.service;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.chaipay.common.base.PageParam;
 import com.chaipay.common.base.PageResult;
 import com.chaipay.common.enums.Enums;
@@ -12,8 +13,6 @@ import com.chaipay.merchant.repository.MerchantRateChangeRepository;
 import com.chaipay.merchant.repository.MerchantRepository;
 import com.chaipay.merchant.vo.MerchantOptionVO;
 import com.chaipay.merchant.vo.RateChangeVO;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -165,11 +164,11 @@ public class MerchantService {
                 throw new BizException("非法状态：" + status);
             }
         }
-        Page<Merchant> page = repository.search(
+        IPage<Merchant> page = repository.search(
                 keyword == null ? null : "%" + keyword.toLowerCase(Locale.ROOT) + "%",
                 country == null ? null : country.toUpperCase(Locale.ROOT),
                 statusFilter,
-                query.toPageable());
+                query.toPage());
         return PageResult.of(page);
     }
 
@@ -183,8 +182,7 @@ public class MerchantService {
     public List<MerchantOptionVO> options(String keyword, int limit) {
         int size = Math.max(1, Math.min(limit, 50));
         String kw = blankToNull(keyword);
-        return repository.searchOptions(kw == null ? null : "%" + kw.toLowerCase(Locale.ROOT) + "%",
-                        PageRequest.of(0, size))
+        return repository.searchOptions(kw == null ? null : "%" + kw.toLowerCase(Locale.ROOT) + "%", size)
                 .stream()
                 .map(m -> new MerchantOptionVO(m.getMerchantNo(), m.getName(), m.getCountry(),
                         m.getSettlementCurrency()))
@@ -302,15 +300,15 @@ public class MerchantService {
             }
         }
         String no = blankToNull(merchantNo);
-        Page<MerchantRateChange> page;
+        IPage<MerchantRateChange> page;
         if (no != null) {
-            page = rateChanges.findByMerchantNoOrderByIdDesc(no, param.toPageable());
+            page = rateChanges.findByMerchantNoOrderByIdDesc(no, param.toPage());
         } else if (st != null) {
-            page = rateChanges.findByStatusOrderByIdDesc(st, param.toPageable());
+            page = rateChanges.findByStatusOrderByIdDesc(st, param.toPage());
         } else {
-            page = rateChanges.findAllByOrderByIdDesc(param.toPageable());
+            page = rateChanges.findAllByOrderByIdDesc(param.toPage());
         }
-        Map<String, Merchant> briefs = merchantBriefs(page.getContent());
+        Map<String, Merchant> briefs = merchantBriefs(page.getRecords());
         return PageResult.of(page, e -> {
             Merchant m = briefs.get(e.getMerchantNo());
             return RateChangeVO.of(e, m == null ? null : m.getName(),

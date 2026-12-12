@@ -60,12 +60,14 @@ public class FxController {
      * @return 报价单
      */
     @GetMapping("/quotes/{quoteNo}")
+    @PreAuthorize("hasAuthority('fx:view')")
     public ApiResult<FxQuote> get(@PathVariable String quoteNo) {
         return ApiResult.ok(fxService.requireActive(quoteNo));
     }
 
     /** 报价器：输入 base 金额，返回按客户价换算的 quote 金额 */
     @GetMapping("/convert")
+    @PreAuthorize("hasAuthority('fx:view')")
     public ApiResult<FxConvertResultVO> convert(@RequestParam @NotBlank(message = "报价单号不能为空") String quoteNo,
             @RequestParam @Min(value = 1, message = "换算金额必须大于 0") long amountMinor) {
         FxQuote quote = fxService.requireActive(quoteNo);

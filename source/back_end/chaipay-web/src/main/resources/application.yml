@@ -7,18 +7,6 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     username: xz_feng
     password: Feng123456!
-  jpa:
-    hibernate:
-      ddl-auto: update
-    open-in-view: false
-    properties:
-      hibernate:
-        jdbc:
-          time_zone: Asia/Shanghai
-        # 枚举统一按字符串列落库：MySQL 侧建的是 varchar，避免原生 ENUM 卡住新增取值
-        # （Hibernate 6.5 的开关名是 prefer_native_enum_types，关掉后 @Enumerated(STRING) 映射为 varchar）
-        type:
-          prefer_native_enum_types: false
   jackson:
     time-zone: Asia/Shanghai
     # 只作用于 java.util.Date；java.time 的格式统一由 ChaipayJacksonConfig 指定为 yyyy-MM-dd HH:mm:ss
@@ -49,7 +37,6 @@ springdoc:
 logging:
   level:
     com.chaipay: INFO
-    org.hibernate.SQL: WARN
 
 # chaipay 开放平台（模拟网关与商户应用在同一进程，两侧密钥分开）
 chaipay:

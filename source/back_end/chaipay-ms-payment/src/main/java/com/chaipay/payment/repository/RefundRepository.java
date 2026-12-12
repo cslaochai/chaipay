@@ -1,18 +1,32 @@
 package com.chaipay.payment.repository;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.chaipay.common.mybatis.BaseRepository;
 import com.chaipay.payment.entity.Refund;
-import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
 
 /**
  * 退款单仓储。
  */
-public interface RefundRepository extends JpaRepository<Refund, Long> {
+public interface RefundRepository extends BaseRepository<Refund> {
 
-    List<Refund> findByIntentNoOrderByIdAsc(String intentNo);
+    /** 某笔支付意图下的全部退款，按主键升序。 */
+    default List<Refund> findByIntentNoOrderByIdAsc(String intentNo) {
+        return selectList(Wrappers.<Refund>lambdaQuery()
+                .eq(Refund::getIntentNo, intentNo)
+                .orderByAsc(Refund::getId));
+    }
 
-    List<Refund> findAllByOrderByIdDesc();
+    /** 后台列表：新退款在前。 */
+    default List<Refund> findAllByOrderByIdDesc() {
+        return selectList(Wrappers.<Refund>lambdaQuery().orderByDesc(Refund::getId));
+    }
 
-    List<Refund> findByMerchantNoOrderByIdDesc(String merchantNo);
+    /** 商户端列表：只看自己的退款。 */
+    default List<Refund> findByMerchantNoOrderByIdDesc(String merchantNo) {
+        return selectList(Wrappers.<Refund>lambdaQuery()
+                .eq(Refund::getMerchantNo, merchantNo)
+                .orderByDesc(Refund::getId));
+    }
 }

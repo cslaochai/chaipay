@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
  * 退款单列表。退款不是一个按钮，是一张单据：
@@ -34,6 +35,7 @@ public class RefundController {
      * @return 退款单列表
      */
     @GetMapping
+    @PreAuthorize("hasAuthority('refund:view')")
     public ApiResult<List<Refund>> list(@RequestParam(required = false) String merchantNo,
                                         @RequestParam(required = false) String intentNo,
                                         @RequestParam(required = false) String status,

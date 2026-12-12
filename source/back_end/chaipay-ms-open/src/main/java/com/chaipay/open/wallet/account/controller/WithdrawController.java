@@ -50,6 +50,7 @@ public class WithdrawController {
      * @return 出款单分页结果
      */
     @GetMapping
+    @PreAuthorize("hasAuthority('account:view')")
     public ApiResult<PageResult<PayWithdrawOrder>> list(@ModelAttribute WithdrawPageQueryDTO query) {
         return ApiResult.ok(withdrawService.list(query));
     }
@@ -61,6 +62,7 @@ public class WithdrawController {
      * @return 出款单
      */
     @GetMapping("/{withdrawNo}")
+    @PreAuthorize("hasAuthority('account:view')")
     public ApiResult<PayWithdrawOrder> detail(@PathVariable String withdrawNo) {
         return ApiResult.ok(withdrawService.get(withdrawNo));
     }

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <rect width="240" height="240" fill="#ffffff"/>
+  <!-- 内环：国内结算闭环 -->
+  <circle cx="100" cy="120" r="58" fill="none" stroke="#1269B5" stroke-width="16"/>
+  <!-- 外环：跨境通道，半透明咬合 -->
+  <circle cx="140" cy="120" r="58" fill="none" stroke="#0E9488" stroke-width="16" opacity="0.85"/>
+  <!-- 经纬弧线：全球链路 -->
+  <ellipse cx="120" cy="120" rx="80" ry="30" fill="none" stroke="#0A3D6B" stroke-width="4" stroke-dasharray="6 6"/>
+  <!-- 交汇枢纽 -->
+  <circle cx="120" cy="120" r="8" fill="#0A3D6B"/>
+</svg>

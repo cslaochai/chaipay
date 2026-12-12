@@ -17,6 +17,25 @@ const statements = ref([])
 const payouts = ref([])
 const month = ref(new Date().toISOString().slice(0, 7))
 const downloading = ref(false)
+const exporting = ref(false)
+const exportDays = ref(30)
+
+/** 交易明细导出：和交易页同条件，财务直接进 Excel 对账 */
+async function exportPayments() {
+  exporting.value = true
+  try {
+    const blob = await mchApi.exportPayments({ days: exportDays.value })
+    const url = URL.createObjectURL(blob instanceof Blob ? blob : new Blob([blob]))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `交易明细-近${exportDays.value}天.csv`
+    a.click()
+    URL.revokeObjectURL(url)
+    ElMessage.success('交易明细已开始下载')
+  } finally {
+    exporting.value = false
+  }
+}
 
 const canExport = computed(() => hasPerm('mch:bill:export'))
 
@@ -144,6 +163,27 @@ onMounted(load)
               </div>
               <p v-if="!canExport" class="hint">当前岗位没有账单下载权限，请联系商户管理员开通。</p>
             </div>
+
+            <div class="bill-form bill-form--split">
+              <div class="bill-label">交易明细</div>
+              <p class="hint">
+                按时间窗口导出逐笔明细（含手续费、结算金额、渠道、支付方式），用于和自家订单表逐笔勾对。
+              </p>
+              <div class="bill-actions">
+                <el-select v-model="exportDays" style="width: 130px">
+                  <el-option :value="7" label="近 7 天" />
+                  <el-option :value="30" label="近 30 天" />
+                  <el-option :value="90" label="近 90 天" />
+                </el-select>
+                <el-button
+                  :disabled="!canExport"
+                  :loading="exporting"
+                  @click="exportPayments"
+                >
+                  导出明细 CSV
+                </el-button>
+              </div>
+            </div>
           </div>
         </el-tab-pane>
       </el-tabs>
@@ -162,6 +202,12 @@ onMounted(load)
 
 .bill-form {
   max-width: 560px;
+}
+
+.bill-form--split {
+  margin-top: 26px;
+  padding-top: 22px;
+  border-top: 1px dashed var(--his-line);
 }
 
 .bill-label {

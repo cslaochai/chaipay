@@ -1,5 +1,6 @@
 package com.chaipay.open.wallet.account.service;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.chaipay.common.base.PageResult;
 import com.chaipay.common.enums.Enums;
 import com.chaipay.common.exception.BizException;
@@ -12,7 +13,6 @@ import com.chaipay.open.wallet.account.entity.PayAccount;
 import com.chaipay.open.wallet.account.entity.PayAccountTxn;
 import com.chaipay.open.wallet.account.repository.PayAccountRepository;
 import com.chaipay.open.wallet.account.repository.PayAccountTxnRepository;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -87,13 +87,13 @@ public class AccountService {
     public List<PayAccountTxn> txnsOf(String accountNo, int limit) {
         require(accountNo);
         return txns.findByAccountNoOrderByIdDesc(accountNo,
-                PageRequest.of(0, Math.min(Math.max(limit, 1), 200))).getContent();
+                new Page<>(1, Math.min(Math.max(limit, 1), 200))).getRecords();
     }
 
     /** 分页查询流水 */
     public PageResult<PayAccountTxn> txnsPage(String accountNo, AccountTxnPageQueryDTO query) {
         require(accountNo);
-        return PageResult.of(txns.findByAccountNoOrderByIdDesc(accountNo, query.toPageable()));
+        return PageResult.of(txns.findByAccountNoOrderByIdDesc(accountNo, query.toPage()));
     }
 
     /**

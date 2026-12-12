@@ -1,5 +1,6 @@
 package com.chaipay.open.wallet.account.service;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.chaipay.common.base.PageResult;
 import com.chaipay.common.enums.Enums;
 import com.chaipay.common.exception.BizException;
@@ -14,7 +15,6 @@ import com.chaipay.open.wallet.account.repository.PayAccountRepository;
 import com.chaipay.open.wallet.account.repository.PayWithdrawOrderRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -178,9 +178,9 @@ public class WithdrawService {
      */
     public PageResult<PayWithdrawOrder> list(WithdrawPageQueryDTO query) {
         String accountNo = query.getAccountNo();
-        Page<PayWithdrawOrder> page = accountNo == null || accountNo.isBlank()
-                ? orders.findAllByOrderByIdDesc(query.toPageable())
-                : orders.findByAccountNoOrderByIdDesc(accountNo, query.toPageable());
+        IPage<PayWithdrawOrder> page = accountNo == null || accountNo.isBlank()
+                ? orders.findAllByOrderByIdDesc(query.toPage())
+                : orders.findByAccountNoOrderByIdDesc(accountNo, query.toPage());
         return PageResult.of(page);
     }
 }

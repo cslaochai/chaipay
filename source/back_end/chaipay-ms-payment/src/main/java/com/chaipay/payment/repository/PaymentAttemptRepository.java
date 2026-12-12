@@ -1,37 +1,79 @@
 package com.chaipay.payment.repository;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chaipay.common.enums.Enums;
+import com.chaipay.common.mybatis.BaseRepository;
 import com.chaipay.payment.entity.PaymentAttempt;
-import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
 /**
  * 渠道尝试仓储：按 intent 查链路、按状态取待处理记录。
  */
-public interface PaymentAttemptRepository extends JpaRepository<PaymentAttempt, Long> {
+public interface PaymentAttemptRepository extends BaseRepository<PaymentAttempt> {
 
-    List<PaymentAttempt> findByIntentNoOrderByIdAsc(String intentNo);
+    /** 某笔支付意图下的全部渠道尝试，按主键升序。 */
+    default List<PaymentAttempt> findByIntentNoOrderByIdAsc(String intentNo) {
+        return selectList(Wrappers.<PaymentAttempt>lambdaQuery()
+                .eq(PaymentAttempt::getIntentNo, intentNo)
+                .orderByAsc(PaymentAttempt::getId));
+    }
 
-    Optional<PaymentAttempt> findByAttemptNo(String attemptNo);
+    /** 按尝试号查询。 */
+    default Optional<PaymentAttempt> findByAttemptNo(String attemptNo) {
+        return Optional.ofNullable(selectOne(Wrappers.<PaymentAttempt>lambdaQuery()
+                .eq(PaymentAttempt::getAttemptNo, attemptNo)));
+    }
 
-    List<PaymentAttempt> findAllByOrderByIdDesc();
+    /** 后台列表：新记录在前。 */
+    default List<PaymentAttempt> findAllByOrderByIdDesc() {
+        return selectList(Wrappers.<PaymentAttempt>lambdaQuery().orderByDesc(PaymentAttempt::getId));
+    }
 
     /** 取某状态的全部尝试，用于补偿与统计。 */
-    List<PaymentAttempt> findByStatusOrderByIdAsc(com.chaipay.common.enums.Enums.AttemptStatus status);
+    default List<PaymentAttempt> findByStatusOrderByIdAsc(Enums.AttemptStatus status) {
+        return selectList(Wrappers.<PaymentAttempt>lambdaQuery()
+                .eq(PaymentAttempt::getStatus, status)
+                .orderByAsc(PaymentAttempt::getId));
+    }
 
-    long countByStatus(com.chaipay.common.enums.Enums.AttemptStatus status);
+    /** 某状态的尝试笔数。 */
+    default long countByStatus(Enums.AttemptStatus status) {
+        Long total = selectCount(Wrappers.<PaymentAttempt>lambdaQuery().eq(PaymentAttempt::getStatus, status));
+        return total == null ? 0L : total;
+    }
 
     /** 取某状态下尚未结算的尝试，跑批时用。 */
-    List<PaymentAttempt> findBySettledFalseAndStatusOrderByIdAsc(com.chaipay.common.enums.Enums.AttemptStatus status);
+    default List<PaymentAttempt> findBySettledFalseAndStatusOrderByIdAsc(Enums.AttemptStatus status) {
+        return selectList(Wrappers.<PaymentAttempt>lambdaQuery()
+                .eq(PaymentAttempt::isSettled, false)
+                .eq(PaymentAttempt::getStatus, status)
+                .orderByAsc(PaymentAttempt::getId));
+    }
 
     /** 按时间窗口取尝试，日报与监控用。 */
-    List<PaymentAttempt> findByCreatedAtBetweenOrderByIdAsc(java.time.LocalDateTime from, java.time.LocalDateTime to);
+    default List<PaymentAttempt> findByCreatedAtBetweenOrderByIdAsc(LocalDateTime from, LocalDateTime to) {
+        return selectList(Wrappers.<PaymentAttempt>lambdaQuery()
+                .ge(PaymentAttempt::getCreatedAt, from)
+                .lt(PaymentAttempt::getCreatedAt, to)
+                .orderByAsc(PaymentAttempt::getId));
+    }
 
-    long countByStatusAndSettledFalse(com.chaipay.common.enums.Enums.AttemptStatus status);
+    /** 某状态且未结算的笔数。 */
+    default long countByStatusAndSettledFalse(Enums.AttemptStatus status) {
+        Long total = selectCount(Wrappers.<PaymentAttempt>lambdaQuery()
+                .eq(PaymentAttempt::getStatus, status)
+                .eq(PaymentAttempt::isSettled, false));
+        return total == null ? 0L : total;
+    }
 
     /** 某状态在时间窗口内的数量：首页「今日待处理」只看当天，不累计历史。 */
-    long countByStatusAndCreatedAtAfter(com.chaipay.common.enums.Enums.AttemptStatus status,
-                                        java.time.LocalDateTime since);
+    default long countByStatusAndCreatedAtAfter(Enums.AttemptStatus status, LocalDateTime since) {
+        Long total = selectCount(Wrappers.<PaymentAttempt>lambdaQuery()
+                .eq(PaymentAttempt::getStatus, status)
+                .gt(PaymentAttempt::getCreatedAt, since));
+        return total == null ? 0L : total;
+    }
 }

@@ -15,6 +15,8 @@ import com.chaipay.merchant.repository.MerchantRepository;
 import com.chaipay.merchant.repository.MerchantSettleAccountRepository;
 import com.chaipay.open.wallet.account.entity.PayAccount;
 import com.chaipay.open.wallet.account.repository.PayAccountRepository;
+import com.chaipay.outbox.OutboxEvent;
+import com.chaipay.outbox.OutboxRepository;
 import com.chaipay.payment.entity.PaymentIntent;
 import com.chaipay.payment.entity.Refund;
 import com.chaipay.payment.repository.PaymentIntentRepository;
@@ -81,13 +83,15 @@ public class MchPortalService {
     private final PasswordEncoder passwordEncoder;
     private final DisputeRepository disputes;
     private final DisputeService disputeService;
+    private final OutboxRepository outbox;
 
     public MchPortalService(MerchantRepository merchants, PaymentIntentRepository intents,
                             RefundRepository refunds, SettlementService settlementService,
                             PayAccountRepository accounts, PaymentService paymentService,
                             MerchantSettleAccountRepository settleCards, SysUserRepository users,
                             SysUserRoleRepository userRoles, PasswordEncoder passwordEncoder,
-                            DisputeRepository disputes, DisputeService disputeService) {
+                            DisputeRepository disputes, DisputeService disputeService,
+                            OutboxRepository outbox) {
         this.merchants = merchants;
         this.intents = intents;
         this.refunds = refunds;
@@ -100,6 +104,7 @@ public class MchPortalService {
         this.passwordEncoder = passwordEncoder;
         this.disputes = disputes;
         this.disputeService = disputeService;
+        this.outbox = outbox;
     }
 
     /**
@@ -469,6 +474,124 @@ public class MchPortalService {
         return disputes.findByMerchantNoOrderByIdDesc(merchantNo);
     }
 
+    /* ---------------- 结算设置 ---------------- */
+
+    /**
+     * 结算设置：周期、自动打款、起结金额。
+     *
+     * <p>Stripe 的 payout schedule、Adyen 的 payout speed 都在商户后台自助查看与申请，
+     * 这里把它做成可改的三个字段：改完对下一周期生效，历史结算单不回改。
+     */
+    public SettlementSettings settlementSettings(String merchantNo) {
+        Merchant m = merchant(merchantNo);
+        return new SettlementSettings(m.getSettleCycle() == null ? "T1" : m.getSettleCycle(),
+                Boolean.TRUE.equals(m.getAutoPayout()),
+                m.getMinPayoutMinor(), m.getSettlementCurrency());
+    }
+
+    /**
+     * 修改结算设置。周期只能取 T1 / T3 / WEEKLY；起结金额不能为负。
+     */
+    @Transactional
+    public SettlementSettings updateSettlementSettings(String merchantNo, SettlementSettingsCmd cmd) {
+        Merchant m = merchant(merchantNo);
+        String cycle = cmd.settleCycle() == null ? m.getSettleCycle() : cmd.settleCycle().trim().toUpperCase();
+        if (!Set.of("T1", "T3", "WEEKLY").contains(cycle)) {
+            throw new BizException(HttpStatus.BAD_REQUEST, "结算周期只能是 T1 / T3 / WEEKLY");
+        }
+        if (cmd.minPayoutMinor() != null && cmd.minPayoutMinor() < 0) {
+            throw new BizException(HttpStatus.BAD_REQUEST, "起结金额不能为负");
+        }
+        m.setSettleCycle(cycle);
+        if (cmd.autoPayout() != null) {
+            m.setAutoPayout(cmd.autoPayout());
+        }
+        if (cmd.minPayoutMinor() != null) {
+            m.setMinPayoutMinor(cmd.minPayoutMinor());
+        }
+        merchants.save(m);
+        return settlementSettings(merchantNo);
+    }
+
+    /* ---------------- 开发者：事件日志 ---------------- */
+
+    /**
+     * Webhook 投递记录：按事件报文里的商户号过滤，最近 30 条。
+     *
+     * <p>商户排查「钱到了、我的系统没收到通知」时，第一现场就是这张表：
+     * 事件类型、关联单号、投递状态、重试次数、最近一次投递时间。
+     */
+    public List<WebhookEventView> webhookEvents(String merchantNo) {
+        String needle = "\"merchantNo\":\"" + merchantNo + "\"";
+        return outbox.findTop30ByPayloadContainingOrderByIdDesc(needle).stream()
+                .map(WebhookEventView::of).toList();
+    }
+
+    /**
+     * 重发一条事件：把状态改回待投递、重试次数清零，由外盒轮询器重新投一次。
+     *
+     * <p>只允许重发本商户的事件，避免越权重放别人的报文。
+     */
+    @Transactional
+    public void resendEvent(String merchantNo, String eventId) {
+        OutboxEvent event = outbox.findByEventId(eventId)
+                .orElseThrow(() -> new BizException(HttpStatus.NOT_FOUND, "事件不存在：" + eventId));
+        if (event.getPayload() == null || !event.getPayload().contains("\"merchantNo\":\"" + merchantNo + "\"")) {
+            throw new BizException(HttpStatus.NOT_FOUND, "事件不存在：" + eventId);
+        }
+        event.setStatus(Enums.OutboxStatus.PENDING);
+        event.setRetryCount(0);
+        event.setSentAt(null);
+        outbox.save(event);
+    }
+
+    /* ---------------- 报表导出 ---------------- */
+
+    /**
+     * 交易明细 CSV：与交易页同一份数据、同一套过滤条件，方便财务直接进 Excel 对账。
+     */
+    public String paymentsCsv(String merchantNo, String status, String keyword, int days) {
+        List<PaymentIntent> list = payments(merchantNo, status, keyword, days, 5000);
+        StringBuilder sb = new StringBuilder();
+        sb.append("交易时间,平台单号,商户订单号,交易金额,币种,手续费,结算币种,结算金额,渠道,支付方式,状态\n");
+        for (PaymentIntent p : list) {
+            sb.append(csv(TS.format(p.getCreatedAt()))).append(',')
+                    .append(csv(p.getIntentNo())).append(',')
+                    .append(csv(p.getOrderNo())).append(',')
+                    .append(major(p.getAmountMinor(), p.getCurrency())).append(',')
+                    .append(csv(p.getCurrency())).append(',')
+                    .append(major(p.getFeeMinor(), p.getCurrency())).append(',')
+                    .append(csv(p.getSettleCurrency())).append(',')
+                    .append(major(p.getSettleAmountMinor(), p.getSettleCurrency())).append(',')
+                    .append(csv(p.getChannelCode())).append(',')
+                    .append(csv(p.getPaymentMethod())).append(',')
+                    .append(csv(p.getStatus() == null ? "" : p.getStatus().name())).append('\n');
+        }
+        return sb.toString();
+    }
+
+    /** CSV 字段转义：含逗号、引号、换行时整体加引号，内部引号翻倍。 */
+    private String csv(String value) {
+        String text = value == null ? "" : value;
+        if (text.contains(",") || text.contains("\"") || text.contains("\n")) {
+            return '"' + text.replace("\"", "\"\"") + '"';
+        }
+        return text;
+    }
+
+    /** 最小单位转主单位，零小数币种（JPY/KRW/VND 等）不补 .00。 */
+    private String major(long minor, String currency) {
+        int scale = zeroDecimal(currency) ? 0 : 2;
+        return java.math.BigDecimal.valueOf(minor)
+                .movePointLeft(scale)
+                .setScale(scale, java.math.RoundingMode.HALF_UP)
+                .toPlainString();
+    }
+
+    private boolean zeroDecimal(String currency) {
+        return currency != null && Set.of("JPY", "KRW", "VND", "IDR", "CLP", "PYG", "ISK").contains(currency);
+    }
+
     /**
      * 商户提交拒付举证。
      */
@@ -712,6 +835,24 @@ public class MchPortalService {
 
     /** 开发者设置视图。 */
     public record DeveloperView(String appId, String apiSecret, String webhookUrl) {
+    }
+
+    /** 结算设置视图。 */
+    public record SettlementSettings(String settleCycle, boolean autoPayout,
+                                     long minPayoutMinor, String currency) {
+    }
+
+    /** 结算设置入参：三个字段都可以只传一个。 */
+    public record SettlementSettingsCmd(String settleCycle, Boolean autoPayout, Long minPayoutMinor) {
+    }
+
+    /** Webhook 投递记录视图。 */
+    public record WebhookEventView(String eventId, String eventType, String refNo, String status,
+                                   int retryCount, LocalDateTime createdAt, LocalDateTime sentAt) {
+        static WebhookEventView of(OutboxEvent e) {
+            return new WebhookEventView(e.getEventId(), e.getEventType(), e.getRefNo(),
+                    e.getStatus().name(), e.getRetryCount(), e.getCreatedAt(), e.getSentAt());
+        }
     }
 
     /** 运营视角的商户账户汇总。 */

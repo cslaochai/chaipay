@@ -38,6 +38,7 @@ public class ReserveController {
      * @return 暂扣行
      */
     @GetMapping
+    @PreAuthorize("hasAuthority('settlement:view')")
     public ApiResult<List<ReserveService.HoldRow>> list(
             @RequestParam(required = false) String merchantNo,
             @RequestParam(required = false) String status) {
@@ -50,6 +51,7 @@ public class ReserveController {
      * @return 汇总行
      */
     @GetMapping("/summary")
+    @PreAuthorize("hasAuthority('settlement:view')")
     public ApiResult<List<ReserveService.SummaryRow>> summary() {
         return ApiResult.ok(service.summary());
     }
@@ -61,6 +63,7 @@ public class ReserveController {
      * @return 释放记录
      */
     @GetMapping("/releases")
+    @PreAuthorize("hasAuthority('settlement:view')")
     public ApiResult<List<SettlementRelease>> releases(@RequestParam(required = false) String holdNo) {
         return ApiResult.ok(service.releases(holdNo));
     }

@@ -1,20 +1,33 @@
 package com.chaipay.settlement.repository;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.chaipay.common.mybatis.BaseRepository;
 import com.chaipay.settlement.entity.SettlementBatch;
-import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+
 /**
  * 清算批次仓储：按结算日与渠道查批次，倒序列出。
  */
+public interface SettlementBatchRepository extends BaseRepository<SettlementBatch> {
 
-public interface SettlementBatchRepository extends JpaRepository<SettlementBatch, Long> {
+    /** 按批次号查询。 */
+    default Optional<SettlementBatch> findByBatchNo(String batchNo) {
+        return Optional.ofNullable(selectOne(Wrappers.<SettlementBatch>lambdaQuery()
+                .eq(SettlementBatch::getBatchNo, batchNo)));
+    }
 
-    Optional<SettlementBatch> findByBatchNo(String batchNo);
+    /** 后台列表：新批次在前。 */
+    default List<SettlementBatch> findAllByOrderByIdDesc() {
+        return selectList(Wrappers.<SettlementBatch>lambdaQuery().orderByDesc(SettlementBatch::getId));
+    }
 
-    List<SettlementBatch> findAllByOrderByIdDesc();
-
-    List<SettlementBatch> findBySettleDateOrderByIdDesc(LocalDate settleDate);
+    /** 某结算日的全部批次。 */
+    default List<SettlementBatch> findBySettleDateOrderByIdDesc(LocalDate settleDate) {
+        return selectList(Wrappers.<SettlementBatch>lambdaQuery()
+                .eq(SettlementBatch::getSettleDate, settleDate)
+                .orderByDesc(SettlementBatch::getId));
+    }
 }

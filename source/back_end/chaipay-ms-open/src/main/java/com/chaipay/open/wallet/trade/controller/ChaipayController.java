@@ -76,6 +76,7 @@ public class ChaipayController {
      * @return 交易列表
      */
     @GetMapping("/trades")
+    @PreAuthorize("hasAuthority('chaipay:view')")
     public ApiResult<List<ChaipayTradeVO>> trades(@RequestParam(defaultValue = "50") @Min(value = 1, message = "查询条数至少为 1")
            @Max(value = 500, message = "查询条数最多 500") int limit) {
         return ApiResult.ok(chaipay.list(limit));
@@ -88,12 +89,14 @@ public class ChaipayController {
      * @return 交易信息
      */
     @GetMapping("/{intentNo}")
+    @PreAuthorize("hasAuthority('chaipay:view')")
     public ApiResult<ChaipayTradeVO> detail(@PathVariable String intentNo) {
         return ApiResult.ok(chaipay.detail(intentNo));
     }
 
     /** 主动查单：付款结果以网关为准，查到已付会补入账 */
     @GetMapping("/{intentNo}/query")
+    @PreAuthorize("hasAuthority('chaipay:view')")
     public ApiResult<ChaipayTradeVO> query(@PathVariable String intentNo) {
         return ApiResult.ok(chaipay.query(intentNo));
     }
@@ -127,8 +130,12 @@ public class ChaipayController {
     /**
      * 拉取 chaipay 当天的对账单，直接回 CSV 文本。
      * 它跟本地流水比出来的差异，才是「对账」这一节要讲的东西。
+     *
+     * <p>对账单同时属于两个岗位的活：运营看流水，财务拿它去对账。
+     * 所以给 chaipay:view 和 recon:view 任一即可，别把财务挡在对账输入外面。
      */
     @GetMapping(value = "/bill", produces = MediaType.TEXT_PLAIN_VALUE)
+    @PreAuthorize("hasAnyAuthority('chaipay:view', 'recon:view')")
     public String bill(@RequestParam(required = false) String date) {
         return chaipay.bill(date == null || date.isBlank() ? LocalDate.now() : LocalDate.parse(date));
     }

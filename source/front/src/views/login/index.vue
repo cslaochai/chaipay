@@ -99,11 +99,7 @@ const demoAccounts = [
   { label: '审计只读', realName: '纪晓东', username: 'jixiaodong', password: 'admin123' },
   { label: '审计只读', realName: '邵斌', username: 'shaobin', password: 'admin123' },
   { label: '系统运维', realName: '祁泽宇', username: 'qizeyu', password: 'admin123' },
-  { label: '系统运维', realName: '黄启帆', username: 'huangqifan', password: 'admin123' },
-  { label: '商户管理员', realName: '陈嘉佑', username: 'chenjiayou', password: 'admin123' },
-  { label: '商户管理员', realName: '黄志远', username: 'huangzhiyuan', password: 'admin123' },
-  { label: '商户财务', realName: '林婉婷', username: 'linwanting', password: 'admin123' },
-  { label: '商户对账', realName: '郭敏', username: 'guomin', password: 'admin123' }
+  { label: '系统运维', realName: '黄启帆', username: 'huangqifan', password: 'admin123' }
 ]
 
 /* 同一角色的若干账号：角色列按组合并，避免十几行重复同样的字 */
@@ -153,6 +149,10 @@ async function applyLogin(username, password, demo) {
     captchaCode: demo ? '' : form.captchaCode.trim(),
     demo
   })
+  // 商户是独立产品（商户中心 5177），运营台不接受商户账号
+  if (data.user?.subjectType === 'MERCHANT') {
+    throw new Error('MERCHANT_ON_OPS')
+  }
   auth.token = data.token
   auth.user = data.user
   auth.roles = data.roles || []
@@ -176,8 +176,11 @@ async function submit() {
     ElMessage.success('登录成功')
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : landingPath()
     router.replace(redirect)
-  } catch {
+  } catch (err) {
     // 失败原因由请求层统一提示；验证码是一次性的，失败后必须换一张
+    if (err?.message === 'MERCHANT_ON_OPS') {
+      ElMessage.error({ message: '商户账号请从商户中心登录：http://localhost:5177', duration: 6000 })
+    }
     loadCaptcha()
   } finally {
     loading.value = false
@@ -204,8 +207,11 @@ async function quickLogin(item) {
     await applyLogin(item.username, item.password, false)
     ElMessage.success('登录成功')
     router.replace(landingPath())
-  } catch {
+  } catch (err) {
     // 失败原因由请求层统一提示（口令被改过、账号停用等），这里只把一次性验证码换新
+    if (err?.message === 'MERCHANT_ON_OPS') {
+      ElMessage.error({ message: '商户账号请从商户中心登录：http://localhost:5177', duration: 6000 })
+    }
     loadCaptcha()
   } finally {
     loading.value = false

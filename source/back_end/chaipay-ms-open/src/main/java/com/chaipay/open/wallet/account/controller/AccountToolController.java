@@ -6,6 +6,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
  * 账户对账查询。放在独立前缀，避免和 /accounts/{accountNo} 抢路由。
@@ -27,6 +28,7 @@ public class AccountToolController {
      * @return 对账结果
      */
     @GetMapping("/recon")
+    @PreAuthorize("hasAuthority('recon:view')")
     public ApiResult<AccountReconService.ReconResult> recon() {
         return ApiResult.ok(reconService.recon());
     }

@@ -1,7 +1,6 @@
 package com.chaipay.common.base;
 
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 
 /**
  * 分页查询基类，口径对齐 HIS 的 PageParam：页码从 1 开始，每页默认 10 条、上限 200 条。
@@ -38,8 +37,12 @@ public class PageParam {
         this.pageSize = pageSize;
     }
 
-    /** 转 Spring Data 的 Pageable（它的页码从 0 开始） */
-    public Pageable toPageable() {
-        return PageRequest.of(getPageNum() - 1, getPageSize());
+    /**
+     * 转 MyBatis-Plus 的分页对象（页码同样从 1 开始，不需要再减一）。
+     *
+     * @param <T> 实体类型
+     */
+    public <T> Page<T> toPage() {
+        return new Page<>(getPageNum(), getPageSize());
     }
 }

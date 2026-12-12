@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <rect width="240" height="240" fill="#ffffff"/>
+  <!-- 左侧 C：开口朝右，与 P 留出间隙 -->
+  <path d="M 108 85.4 A 40 40 0 1 0 108 154.6"
+        fill="none" stroke="#1269B5" stroke-width="20" stroke-linecap="round"/>
+  <!-- 右侧 P：竖笔 + 上半圆 -->
+  <line x1="132" y1="78" x2="132" y2="162" stroke="#0A3D6B" stroke-width="20" stroke-linecap="round"/>
+  <path d="M 132 78 A 26 26 0 0 1 132 130"
+        fill="none" stroke="#0A3D6B" stroke-width="20" stroke-linecap="round"/>
+  <!-- P 半圆内青色点缀 -->
+  <path d="M 132 92 A 13 13 0 0 1 132 116"
+        fill="none" stroke="#0E9488" stroke-width="6" stroke-linecap="round"/>
+</svg>

@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.Map;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
  * 风控事件只读接口。写入口在交易链路里（风控命中时自动落库），
@@ -34,6 +35,7 @@ public class RiskController {
      * @return 命中的风控事件
      */
     @GetMapping("/events")
+    @PreAuthorize("hasAuthority('risk:view')")
     public ApiResult<List<RiskEvent>> events(@RequestParam(required = false) String merchantNo,
                                              @RequestParam(required = false) String decision,
                                              @RequestParam(defaultValue = "100") int limit) {
@@ -46,6 +48,7 @@ public class RiskController {
      * @return total / stepUp / reject 三个计数
      */
     @GetMapping("/summary")
+    @PreAuthorize("hasAuthority('risk:view')")
     public ApiResult<Map<String, Long>> summary() {
         return ApiResult.ok(service.summary());
     }

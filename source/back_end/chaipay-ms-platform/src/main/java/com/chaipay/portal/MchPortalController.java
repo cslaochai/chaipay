@@ -24,6 +24,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -158,6 +160,68 @@ public class MchPortalController {
                         "attachment; filename=\"bill-" + merchantNo + "-" + month + ".csv\"")
                 .contentType(new MediaType("text", "csv"))
                 .body(body);
+    }
+
+    /**
+     * 交易明细导出：与交易页同口径，按条件导出 CSV，给财务直接进 Excel。
+     *
+     * @param days    时间窗口天数
+     * @param status  交易状态，空表示全部
+     * @param keyword 平台单号 / 商户订单号
+     */
+    @GetMapping("/reports/payments.csv")
+    @PreAuthorize("hasAuthority('mch:bill:export')")
+    public ResponseEntity<byte[]> exportPayments(
+            @RequestParam(defaultValue = "30") @Min(1) @Max(365) int days,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String keyword) {
+        String merchantNo = MchContext.merchantNo();
+        String csv = portal.paymentsCsv(merchantNo, status, keyword, days);
+        // BOM 头：Excel 双击打开不乱码
+        byte[] body = ("\ufeff" + csv).getBytes(StandardCharsets.UTF_8);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"payments-" + merchantNo + "-" + LocalDate.now() + ".csv\"")
+                .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+                .body(body);
+    }
+
+    /**
+     * 结算设置：周期、自动打款、起结金额。
+     */
+    @GetMapping("/settlement-settings")
+    @PreAuthorize("hasAuthority('mch:account:view')")
+    public ApiResult<MchPortalService.SettlementSettings> settlementSettings() {
+        return ApiResult.ok(portal.settlementSettings(MchContext.merchantNo()));
+    }
+
+    /**
+     * 修改结算设置：改完对下一结算周期生效。
+     */
+    @PostMapping("/settlement-settings")
+    @PreAuthorize("hasAuthority('mch:account:view')")
+    public ApiResult<MchPortalService.SettlementSettings> updateSettlementSettings(
+            @RequestBody MchPortalService.SettlementSettingsCmd cmd) {
+        return ApiResult.ok(portal.updateSettlementSettings(MchContext.merchantNo(), cmd));
+    }
+
+    /**
+     * Webhook 投递记录：排查「钱到了、我的系统没收到通知」的第一现场。
+     */
+    @GetMapping("/developer/events")
+    @PreAuthorize("hasAuthority('mch:account:view')")
+    public ApiResult<List<MchPortalService.WebhookEventView>> webhookEvents() {
+        return ApiResult.ok(portal.webhookEvents(MchContext.merchantNo()));
+    }
+
+    /**
+     * 重发一条事件：状态改回待投递，由外盒轮询器重新投一次。
+     */
+    @PostMapping("/developer/events/{eventId}/resend")
+    @PreAuthorize("hasAuthority('mch:account:view')")
+    public ApiResult<Void> resendEvent(@PathVariable String eventId) {
+        portal.resendEvent(MchContext.merchantNo(), eventId);
+        return ApiResult.ok(null);
     }
 
     /**

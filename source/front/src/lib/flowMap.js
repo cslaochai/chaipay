@@ -20,11 +20,14 @@ export async function registerFlowMaps() {
  * 逐笔流水展开成线。后端挂了逐笔（flows）就按笔展开，
  * 没挂就退回按国家/城市聚合的链路，每根线都带一个稳定的 key。
  */
-function toLines(flows, respLinks, resolveFrom, mapper) {
+function toLines(flows, respLinks, resolveFrom, mapper, tableName) {
   const lines = []
   ;(flows || []).forEach(f => {
     const from = resolveFrom(f.from)
-    if (!from) return
+    if (!from) {
+      warnMissing(f.from, tableName)
+      return
+    }
     const line = mapper(f, from)
     line.key = f.no ? `F|${f.no}` : `F|${from.name}|${f.at || ''}|${f.amountMinor}`
     lines.push(line)
@@ -32,7 +35,10 @@ function toLines(flows, respLinks, resolveFrom, mapper) {
   if (lines.length) return lines
   ;(respLinks || []).forEach(l => {
     const from = resolveFrom(l.fromCountry ?? l.fromCity)
-    if (!from) return
+    if (!from) {
+      warnMissing(l.fromCountry ?? l.fromCity, tableName)
+      return
+    }
     lines.push({
       ...mapper({ no: l.fromCountry ?? l.fromCity, amountMinor: l.amountMinor }, from),
       count: l.count,
@@ -42,10 +48,22 @@ function toLines(flows, respLinks, resolveFrom, mapper) {
   return lines
 }
 
-/** 全球跨境链路：境外买家国家 → 上海 CIPS */
+/**
+ * 认不出的来源只提示一次。图上少一根线肉眼看不出来，台湾就这样静默消失了很久，
+ * 所以这里留一条开发期告警，缺哪个节点补哪个。
+ */
+const warnedCodes = new Set()
+
+function warnMissing(code, tableName) {
+  if (!code || warnedCodes.has(code)) return
+  warnedCodes.add(code)
+  console.warn(`[flowMap] 来源「${code}」在 ${tableName} 里没有坐标，这笔飞线被跳过；请补 geo.js`)
+}
+
+/** 全球跨境链路：境外买家国家 / 地区 → 上海 CIPS */
 export function buildGlobalLinks(resp) {
-  const lines = toLines(resp.flows, resp.links,
-    code => (WORLD_NODES[code] ? { name: WORLD_NODES[code].name, coord: WORLD_NODES[code].coord } : null),
+  const resolve = code => (WORLD_NODES[code] ? { name: WORLD_NODES[code].name, coord: WORLD_NODES[code].coord } : null)
+  const lines = toLines(resp.flows, resp.links, resolve,
     (f, from) => ({
       fromName: from.name,
       toName: CROSS_SETTLE.name,
@@ -53,14 +71,15 @@ export function buildGlobalLinks(resp) {
       amountMinor: f.amountMinor,
       currency: f.currency,
       at: f.at
-    }))
+    }),
+    'WORLD_NODES')
   return { lines, nodes: [] }
 }
 
 /** 国内本币流转：收单城市（含 HIS 院内扫码）→ 北京央行清算总中心 */
 export function buildDomesticLinks(resp) {
-  const lines = toLines(resp.flows, resp.links,
-    city => (DOMESTIC_CITY_COORD[city] ? { name: city, coord: DOMESTIC_CITY_COORD[city] } : null),
+  const resolve = city => (DOMESTIC_CITY_COORD[city] ? { name: city, coord: DOMESTIC_CITY_COORD[city] } : null)
+  const lines = toLines(resp.flows, resp.links, resolve,
     (f, from) => ({
       fromName: from.name,
       toName: DOMESTIC_CLEARING.name,
@@ -68,7 +87,8 @@ export function buildDomesticLinks(resp) {
       amountMinor: f.amountMinor,
       currency: f.currency || 'CNY',
       at: f.at
-    }))
+    }),
+    'DOMESTIC_CITY_COORD')
   return { lines, nodes: [] }
 }
 

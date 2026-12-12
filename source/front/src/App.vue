@@ -15,7 +15,12 @@ const route = useRoute()
 const router = useRouter()
 
 const isPublic = computed(() => route.meta?.public === true)
-const groups = computed(() => toGroups(auth.menus))
+// 商户菜单由商户中心（5177）承载，运营台即使拿到全量权限也不展示这一组
+const groups = computed(() =>
+  toGroups(auth.menus)
+    .map(g => ({ ...g, items: (g.items || []).filter(i => !String(i.path || '').startsWith('/mch')) }))
+    .filter(g => g.items.length)
+)
 const title = computed(() => route.meta?.title || '财付宝')
 const displayName = computed(() => auth.user?.realName || auth.user?.username || '未登录')
 const displayDept = computed(() => auth.user?.dept || '运营中心')

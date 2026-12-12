@@ -1,0 +1,704 @@
+/* ============================================================
+   财付宝运营台 —— 视觉令牌对齐 HIS（长沙市麓康医院）
+   主色 医疗蓝 #1269B5 / 顶栏 #0B4F8A / 侧栏 #0A3D6B / 底色 #F2F7FB
+   ============================================================ */
+:root {
+  /* Element Plus 主题色 */
+  --el-color-primary: #1269b5;
+  --el-color-primary-light-3: #4a92c9;
+  --el-color-primary-light-5: #79abdb;
+  --el-color-primary-light-7: #a7c5ec;
+  --el-color-primary-light-8: #bcd3f2;
+  --el-color-primary-light-9: #e8f1fa;
+  --el-color-primary-dark-2: #0e528f;
+
+  /* 语义色，与 HIS 同一套 */
+  --his-primary: #1269b5;
+  --his-primary-deep: #0b4f8a;
+  --his-teal: #0e9488;
+  --his-bg: #f2f7fb;
+  --his-card-border: #e3ecf5;
+  --his-shadow-sm: 0 1px 3px rgba(11, 79, 138, 0.06), 0 1px 2px rgba(11, 79, 138, 0.04);
+  --his-shadow-md: 0 4px 14px rgba(11, 79, 138, 0.08), 0 2px 4px rgba(11, 79, 138, 0.04);
+  --his-radius: 10px;
+  --his-header-bg: var(--his-primary-deep);
+  --his-sidebar-bg: #0a3d6b;
+  --his-header-h: 64px;
+  --his-sidebar-w: 256px;
+  --his-text: #1b2a3a;
+  --his-muted: #64808f;
+  --his-line: #e3ecf5;
+  --his-ok: #12915f;
+  --his-warn: #d97706;
+  --his-bad: #d92d20;
+
+  --el-border-radius-base: 6px;
+  --el-border-radius-small: 4px;
+  --el-border-radius-round: 18px;
+
+  /* 兼容旧页面里对 --brand/--line 的引用，统一指向新令牌 */
+  --brand: var(--his-primary);
+  --brand-dark: var(--his-primary-deep);
+  --bg: var(--his-bg);
+  --ink: var(--his-text);
+  --muted: var(--his-muted);
+  --line: var(--his-line);
+  --panel: #ffffff;
+  --nav: var(--his-sidebar-bg);
+  --ok: var(--his-ok);
+  --warn: var(--his-warn);
+  --bad: var(--his-bad);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--his-bg);
+  color: var(--his-text);
+  font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', ui-sans-serif, system-ui,
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c3d6e8;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #9fbedb;
+}
+
+/* ---------------------------------------------------------------- 通用排版 */
+
+.num {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.muted {
+  color: var(--his-muted);
+}
+
+.page {
+  padding: 0 0 24px;
+}
+
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.page-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: #134b77;
+}
+
+.page-head h2::before {
+  content: '';
+  width: 3px;
+  height: 17px;
+  border-radius: 2px;
+  background: var(--his-primary);
+}
+
+/* 标题下的一句说明：小字、低对比，只解释这一页干什么，不抢标题 */
+.page-head .sub {
+  margin: 5px 0 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--his-muted);
+}
+
+/* 面板 = HIS 卡片：白底、浅蓝描边、圆角 10、柔和阴影 */
+.panel {
+  background: #fff;
+  border: 1px solid var(--his-card-border);
+  border-radius: var(--his-radius);
+  box-shadow: var(--his-shadow-sm);
+  padding: 16px 18px;
+  transition: box-shadow 0.25s ease;
+}
+
+.panel:hover {
+  box-shadow: var(--his-shadow-md);
+}
+
+.panel + .panel {
+  margin-top: 12px;
+}
+
+.panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--his-card-border);
+}
+
+.panel-title h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #134b77;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.grid {
+  display: grid;
+  gap: 12px;
+}
+
+.hint {
+  color: var(--his-muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.timeline-note {
+  color: var(--his-muted);
+  font-size: 12px;
+}
+
+.kv {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  gap: 6px 12px;
+  font-size: 13px;
+}
+
+.kv dt {
+  color: var(--his-muted);
+}
+
+.kv dd {
+  margin: 0;
+  word-break: break-all;
+}
+
+.balance-ok {
+  color: var(--his-ok);
+  font-weight: 600;
+}
+
+.balance-bad {
+  color: var(--his-bad);
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------- 卡片 */
+
+.el-card {
+  border: 1px solid var(--his-card-border);
+  border-radius: var(--his-radius);
+  box-shadow: var(--his-shadow-sm);
+  transition: box-shadow 0.25s ease;
+}
+
+.el-card:hover {
+  box-shadow: var(--his-shadow-md);
+}
+
+.el-card__header {
+  border-bottom: 1px solid var(--his-card-border);
+  background: linear-gradient(180deg, #fafdff, #f4f9fd);
+  border-radius: var(--his-radius) var(--his-radius) 0 0;
+  font-weight: 600;
+  color: #134b77;
+}
+
+/* ---------------------------------------------------------------- 表格 */
+
+.el-table {
+  --el-table-header-bg-color: #eaf3fb;
+  --el-table-header-text-color: #10517f;
+  --el-table-row-hover-bg-color: #f0f7fd;
+  --el-table-border-color: #e4eef7;
+  font-size: 13px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.el-table th.el-table__cell {
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.el-table th.el-table__cell > .cell {
+  line-height: 1.5;
+}
+
+.el-table::before,
+.el-table--border th.el-table__cell:first-child::before {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- 控件 */
+
+.el-button {
+  font-weight: 500;
+  transition: all 0.2s ease;
+}
+
+/* 默认按钮（无 type）：白底 + 明确描边，避免白底浅边糊在白卡片上认不出是按钮 */
+.el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.is-text):not(.is-link) {
+  background: #fff;
+  border-color: #c3d6e8;
+  color: #17415f;
+}
+
+.el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.is-text):not(.is-link):hover,
+.el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.is-text):not(.is-link):focus {
+  background: #f2f8fd;
+  border-color: var(--his-primary);
+  color: var(--his-primary);
+}
+
+/* 实心主按钮：渐变底 + 强制白字。
+   这里必须排除 plain/dashed/text/link——元素库的这几种变体只改 CSS 变量、
+   不改 background 属性，写成裸的 .el-button--primary 会把渐变刷到它们身上，
+   于是蓝底配蓝字，等于看不见。 */
+.el-button--primary:not(.is-plain):not(.is-dashed):not(.is-text):not(.is-link) {
+  background: linear-gradient(135deg, #1b77c4, #1269b5);
+  border: none;
+  color: #fff;
+}
+
+.el-button--primary:not(.is-plain):not(.is-dashed):not(.is-text):not(.is-link):hover,
+.el-button--primary:not(.is-plain):not(.is-dashed):not(.is-text):not(.is-link):focus,
+.el-button--primary:not(.is-plain):not(.is-dashed):not(.is-text):not(.is-link):active {
+  background: linear-gradient(135deg, #2084d6, #0e528f);
+  color: #fff;
+}
+
+/* 朴素 / 虚线主按钮：白底 + 主色描边 + 主色字，和 #f2f7fb 的页面底拉开层次 */
+.el-button--primary.is-plain,
+.el-button--primary.is-dashed {
+  background: #fff;
+  border: 1px solid #a9c9e6;
+  color: var(--his-primary);
+  box-shadow: none;
+}
+
+.el-button--primary.is-plain:hover,
+.el-button--primary.is-plain:focus,
+.el-button--primary.is-dashed:hover,
+.el-button--primary.is-dashed:focus {
+  background: #eaf4fd;
+  border-color: var(--his-primary);
+  color: var(--his-primary-deep);
+}
+
+/* 文字按钮 / 链接按钮：透明底，hover 走加深而不是变浅 */
+.el-button--primary.is-text,
+.el-button--primary.is-link {
+  background: transparent;
+  color: var(--his-primary);
+}
+
+.el-button--primary.is-text:hover,
+.el-button--primary.is-text:focus {
+  background: #eaf4fd;
+  color: var(--his-primary-deep);
+}
+
+.el-button--primary.is-link:hover,
+.el-button--primary.is-link:focus {
+  background: transparent;
+  color: var(--his-primary-deep);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* 链接按钮的 hover 色默认取 primary-light-5（更浅），在表格里几乎看不见，改指深色 */
+.el-button.is-link {
+  --el-button-hover-link-text-color: var(--his-primary-deep);
+}
+
+/* 禁用态：抹掉继承来的渐变，文字保留可读灰度 */
+.el-button.is-disabled,
+.el-button.is-disabled:hover,
+.el-button.is-disabled:focus {
+  background-image: none;
+}
+
+.el-button--primary.is-plain.is-disabled,
+.el-button--primary.is-plain.is-disabled:hover,
+.el-button--primary.is-text.is-disabled,
+.el-button--primary.is-link.is-disabled {
+  background-color: #f4f8fc;
+  border-color: #dce8f3;
+  color: #8fa6ba;
+}
+
+.el-tag {
+  border-radius: 4px;
+  font-weight: 500;
+}
+
+.el-input__wrapper,
+.el-select__wrapper,
+.el-textarea__inner {
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px #d7e4f0 inset;
+}
+
+.el-input__wrapper.is-focus,
+.el-select__wrapper.is-focused {
+  box-shadow: 0 0 0 1px var(--his-primary) inset;
+}
+
+/* ---------- 弹窗：与 HIS 运营台同一套皮 ----------
+   标题条浅底 + 左侧蓝绿竖线，正文/底部各留白，底部浅底分隔；
+   圆角与投影跟卡片一致，避免 Element 默认的白底平头弹窗。 */
+.el-dialog {
+  border-radius: 14px;
+  box-shadow: 0 18px 50px rgba(9, 47, 84, 0.22);
+  overflow: hidden;
+  padding: 0;
+}
+
+.el-dialog__header {
+  background: #f6fafe;
+  border-bottom: 1px solid var(--his-card-border);
+  border-radius: 14px 14px 0 0;
+  padding: 13px 52px 13px 22px;
+  margin-right: 0;
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  box-sizing: border-box;
+}
+
+.el-dialog__header::before {
+  content: '';
+  width: 4px;
+  height: 15px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--his-primary), var(--his-teal));
+  flex: none;
+  margin-right: 9px;
+}
+
+.el-dialog__header > *:not(.el-dialog__headerbtn) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.el-dialog__title {
+  font-weight: 600;
+  color: #134b77;
+  font-size: 15px;
+  letter-spacing: 0.3px;
+  line-height: 1.4;
+}
+
+.el-dialog__headerbtn {
+  top: 10px;
+  right: 12px;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  transition: background-color 0.15s ease;
+}
+
+.el-dialog__headerbtn .el-dialog__close {
+  color: #93a9bc;
+  font-size: 17px;
+}
+
+.el-dialog__headerbtn:hover {
+  background: #e5eff9;
+}
+
+.el-dialog__headerbtn:hover .el-dialog__close {
+  color: var(--his-primary);
+}
+
+.el-dialog__body {
+  padding: 20px 24px;
+  color: #33546e;
+}
+
+.el-dialog__footer {
+  border-top: 1px solid var(--his-card-border);
+  padding: 14px 24px;
+  background: #fafcfe;
+}
+
+.el-drawer__header {
+  color: #134b77;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.el-descriptions__label {
+  color: #4b6a80 !important;
+}
+
+.el-pagination {
+  --el-pagination-button-bg-color: #f4f9fd;
+}
+
+.el-tabs__item.is-active {
+  font-weight: 600;
+}
+
+.el-switch.is-checked .el-switch__core {
+  background: var(--his-primary);
+  border-color: var(--his-primary);
+}
+
+/* ============================================================
+   标准两卡式列表页（口径与 HIS 一致）
+   查询卡与表格卡分离；表格卡 body 置 0 内边距让表格全幅贴边；
+   分页在流内紧跟表格底，类名全站统一：query-card / table-card / list-footer
+   ============================================================ */
+
+.query-card .el-form-item {
+  margin-bottom: 0;
+}
+
+/* 卡片外观与 HIS 的 el-card 口径一致：细边框 + 10px 圆角 + 极浅投影 */
+.query-card,
+.table-card {
+  border: 1px solid var(--his-card-border);
+  border-radius: var(--his-radius);
+  box-shadow: var(--his-shadow-sm);
+  overflow: hidden;
+}
+
+.query-card .el-card__body {
+  padding: 14px 18px;
+}
+
+.query-card .el-form {
+  row-gap: 10px;
+}
+
+.table-card .el-card__body {
+  padding: 0;
+}
+
+.list-footer {
+  padding: 12px 20px;
+  border-top: 1px solid #eef4fa;
+  background: #fcfdff;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+/* 查询卡内「表单在左、主操作在右」的排布 */
+.query-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.query-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.mb-3 {
+  margin-bottom: 12px;
+}
+
+/* 表格卡标题条：左侧标题，右侧计数/说明 */
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  border-bottom: 1px solid #eef4fa;
+}
+
+.card-head h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--his-text);
+}
+
+.font-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* 单号列：完整显示，不省略、不断词 */
+.el-table .no-cell .cell {
+  white-space: normal;
+  word-break: break-all;
+  line-height: 1.4;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* 带 tab 的卡片：tab 头留白、内容区不做二次内边距 */
+.tabs-card .el-tabs__header {
+  margin: 0;
+  padding: 0 18px;
+}
+
+.tabs-card .el-tabs__content {
+  padding: 0;
+}
+
+.pane-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  border-bottom: 1px solid #f0f6fc;
+  background: #fcfdff;
+}
+
+/* 分页：页码块圆角 + 选中态用医院蓝实底 */
+.el-pagination.is-background .el-pager li,
+.el-pagination.is-background .btn-prev,
+.el-pagination.is-background .btn-next {
+  border-radius: 6px;
+}
+
+.el-pagination.is-background .el-pager li.is-active {
+  background: var(--his-primary);
+}
+
+.el-pagination .el-pagination__total,
+.el-pagination .el-pagination__jump {
+  color: #4b6a80;
+}
+
+/* 表格斑马纹：与 HIS 的 stripe 视觉一致（隔行浅蓝白） */
+.el-table .el-table__row:nth-child(even) > .el-table__cell {
+  background: #fbfdff;
+}
+
+/* 成功按钮渐变，与 HIS 同一套（同样只作用于实心变体，并钉死白字） */
+.el-button--success:not(.is-plain):not(.is-dashed):not(.is-text):not(.is-link) {
+  background: linear-gradient(135deg, #16a394, #0e9488);
+  border: none;
+  color: #fff;
+}
+
+.el-button--success:not(.is-plain):not(.is-dashed):not(.is-text):not(.is-link):hover,
+.el-button--success:not(.is-plain):not(.is-dashed):not(.is-text):not(.is-link):focus {
+  background: linear-gradient(135deg, #1bb5a5, #16a394);
+  color: #fff;
+}
+
+.el-button--success.is-plain {
+  background: var(--el-color-success-light-9);
+  border: 1px solid var(--el-color-success-light-5);
+  box-shadow: none;
+  color: var(--el-color-success);
+}
+
+/* 弹窗：标题条浅蓝底 + 标题左侧蓝绿竖线（HIS 口径） */
+.el-dialog__header {
+  background: #f6fafe;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  padding: 13px 52px 13px 22px;
+  border-radius: 12px 12px 0 0;
+}
+
+.el-dialog__header::before {
+  content: '';
+  width: 4px;
+  height: 15px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--his-primary), var(--his-teal));
+  flex: none;
+  margin-right: 9px;
+}
+
+.el-dialog__title {
+  font-size: 15px;
+  letter-spacing: 0.3px;
+}
+
+.el-dialog__footer {
+  padding: 14px 24px;
+  border-top: 1px solid var(--his-card-border);
+  background: #fafcfe;
+}
+
+/* 弹窗高度口径：弹窗最高到视口内（顶部间距按 top 属性自适应），
+   超长内容在弹窗 body 内部滚动，遮罩层与浏览器不再出现整页滚动条 */
+.el-overlay-dialog {
+  overflow: hidden;
+}
+
+.el-dialog {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - var(--el-dialog-margin-top, 6vh) - 24px);
+  margin-bottom: 0;
+}
+
+.el-dialog__header,
+.el-dialog__footer {
+  flex: 0 0 auto;
+}
+
+.el-dialog__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* 抽屉：标题区与 HIS 弹窗同一套浅蓝底 */
+.el-drawer__header {
+  padding: 16px 24px;
+  margin-bottom: 0;
+  background: #f6fafe;
+  border-bottom: 1px solid var(--his-card-border);
+}

@@ -58,6 +58,7 @@ public class SettlementController {
      * @return 批次列表
      */
     @GetMapping
+    @PreAuthorize("hasAuthority('settlement:view')")
     public ApiResult<List<SettlementBatch>> list() {
         return ApiResult.ok(service.list());
     }
@@ -69,18 +70,21 @@ public class SettlementController {
      * @return 批次明细
      */
     @GetMapping("/{batchNo}/items")
+    @PreAuthorize("hasAuthority('settlement:view')")
     public ApiResult<List<SettlementItem>> items(@PathVariable String batchNo) {
         return ApiResult.ok(service.itemsOf(batchNo));
     }
 
     /** 待打款：按商户 + 币种列出待结算余额 */
     @GetMapping("/payables")
+    @PreAuthorize("hasAuthority('settlement:view')")
     public ApiResult<List<SettlementService.PayableRow>> payables() {
         return ApiResult.ok(service.payables());
     }
 
     /** 结算单：批次下按商户拆分的应收应付 */
     @GetMapping("/statements")
+    @PreAuthorize("hasAuthority('settlement:view')")
     public ApiResult<List<SettlementService.StatementRow>> statements() {
         return ApiResult.ok(service.statements());
     }
@@ -91,6 +95,7 @@ public class SettlementController {
      * @return 打款行
      */
     @GetMapping("/payouts")
+    @PreAuthorize("hasAuthority('settlement:view')")
     public ApiResult<List<SettlementService.PayoutRow>> payouts() {
         return ApiResult.ok(service.payouts());
     }
@@ -112,6 +117,7 @@ public class SettlementController {
      * @return 打款单列表
      */
     @GetMapping("/payout-orders")
+    @PreAuthorize("hasAuthority('settlement:view')")
     public ApiResult<List<SettlementPayout>> payoutOrders() {
         return ApiResult.ok(payoutService.list());
     }
@@ -123,6 +129,7 @@ public class SettlementController {
      * @return 打款明细
      */
     @GetMapping("/payout-orders/{payoutNo}/items")
+    @PreAuthorize("hasAuthority('settlement:view')")
     public ApiResult<List<PayoutItem>> payoutOrderItems(@PathVariable String payoutNo) {
         return ApiResult.ok(payoutService.items(payoutNo));
     }
@@ -196,6 +203,7 @@ public class SettlementController {
 
     /** 结算文件：带 BOM，Excel 直接打开不乱码 */
     @GetMapping("/payout-orders/{payoutNo}/file")
+    @PreAuthorize("hasAuthority('settlement:view')")
     public ResponseEntity<byte[]> payoutFile(@PathVariable String payoutNo) {
         String csv = payoutService.csv(payoutNo);
         byte[] body = ("\uFEFF" + csv).getBytes(StandardCharsets.UTF_8);
@@ -214,6 +222,7 @@ public class SettlementController {
      * @return 计划列表
      */
     @GetMapping("/schedules")
+    @PreAuthorize("hasAuthority('settlement:view')")
     public ApiResult<List<PayoutSchedule>> schedules() {
         return ApiResult.ok(payoutService.schedules());
     }

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <rect width="240" height="240" fill="#ffffff"/>
+  <!-- 外圆：标准正圆，圆环式闭环 -->
+  <circle cx="120" cy="120" r="92" fill="none" stroke="#0A3D6B" stroke-width="16"/>
+  <!-- 内部负形 C：开口朝右上，半径与圆心统一网格 -->
+  <path d="M 159.6 80.4 A 56 56 0 1 0 80.4 159.6"
+        fill="none" stroke="#1269B5" stroke-width="22" stroke-linecap="round"/>
+  <!-- 开口两端青色点缀：跨境通道 -->
+  <circle cx="159.6" cy="80.4" r="7" fill="#0E9488"/>
+  <circle cx="80.4" cy="159.6" r="7" fill="#0E9488"/>
+</svg>

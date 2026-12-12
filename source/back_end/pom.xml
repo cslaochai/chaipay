@@ -21,7 +21,9 @@
   <modules>
     <module>chaipay-core-common</module>
     <module>chaipay-core-spi</module>
+    <module>chaipay-ms-auth</module>
     <module>chaipay-ms-merchant</module>
+    <module>chaipay-ms-agent</module>
     <module>chaipay-ms-fx</module>
     <module>chaipay-ms-channel</module>
     <module>chaipay-ms-ledger</module>
@@ -59,6 +61,11 @@
       </dependency>
       <dependency>
         <groupId>com.chaipay</groupId>
+        <artifactId>chaipay-ms-agent</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.chaipay</groupId>
         <artifactId>chaipay-ms-fx</artifactId>
         <version>${project.version}</version>
       </dependency>
@@ -90,6 +97,11 @@
       <dependency>
         <groupId>com.chaipay</groupId>
         <artifactId>chaipay-ms-dispute</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.chaipay</groupId>
+        <artifactId>chaipay-ms-auth</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

@@ -53,6 +53,7 @@ public class RechargeController {
      * @return 充值单分页结果
      */
     @GetMapping
+    @PreAuthorize("hasAuthority('account:view')")
     public ApiResult<PageResult<PayRechargeOrder>> list(@ModelAttribute RechargePageQueryDTO query) {
         return ApiResult.ok(rechargeService.list(query));
     }
@@ -64,6 +65,7 @@ public class RechargeController {
      * @return 充值单
      */
     @GetMapping("/{rechargeNo}")
+    @PreAuthorize("hasAuthority('account:view')")
     public ApiResult<PayRechargeOrder> detail(@PathVariable String rechargeNo) {
         return ApiResult.ok(rechargeService.get(rechargeNo));
     }

@@ -42,6 +42,7 @@ public class ReportController {
      * @return 模板列表
      */
     @GetMapping("/templates")
+    @PreAuthorize("hasAuthority('report:view')")
     public ApiResult<List<ReportTemplate>> templates() {
         return ApiResult.ok(service.templates());
     }
@@ -52,6 +53,7 @@ public class ReportController {
      * @return 实例列表
      */
     @GetMapping("/instances")
+    @PreAuthorize("hasAuthority('report:view')")
     public ApiResult<List<ReportInstance>> instances() {
         return ApiResult.ok(service.instances());
     }
@@ -80,6 +82,7 @@ public class ReportController {
      * @return CSV 文件
      */
     @GetMapping("/instances/{instanceNo}/download")
+    @PreAuthorize("hasAuthority('report:export')")
     public ResponseEntity<byte[]> download(@PathVariable String instanceNo) {
         byte[] body = service.download(instanceNo);
         return ResponseEntity.ok()

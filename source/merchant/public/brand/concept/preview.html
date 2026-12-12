@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>财付宝 ChaiPay · Logo 方案草图</title>
+  <style>
+    :root {
+      --ink: #1b2a3a;
+      --muted: #64808f;
+      --line: #e3ecf5;
+      --bg: #f2f7fb;
+      --card: #ffffff;
+      --blue: #1269b5;
+      --deep: #0a3d6b;
+      --teal: #0e9488;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 40px 6vw;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    }
+    header h1 { margin: 0 0 6px; font-size: 24px; }
+    header p { margin: 0 0 32px; color: var(--muted); font-size: 13px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(220px, 1fr));
+      gap: 20px;
+    }
+    @media (max-width: 1100px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .canvas {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .canvas img { width: 150px; height: 150px; }
+    .card h2 { margin: 0; font-size: 16px; }
+    .card h2 small { color: var(--muted); font-weight: 400; font-size: 12px; margin-left: 6px; }
+    .swatches { display: flex; gap: 8px; }
+    .swatches span {
+      width: 22px; height: 22px; border-radius: 6px; border: 1px solid rgba(0,0,0,0.08);
+    }
+    .card p { margin: 0; font-size: 13px; line-height: 1.7; color: var(--ink); }
+    .card ul { margin: 0; padding-left: 16px; font-size: 12px; color: var(--muted); line-height: 1.8; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>财付宝 ChaiPay · Logo 方案草图</h1>
+    <p>四个方向对比，均为几何规整的简化示意；定稿后再细化线条、留白与反白版本。</p>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <div class="canvas"><img src="scheme-1-coin-c.svg" alt="方案一 币环 C" /></div>
+      <h2>方案一 · 币环 C <small>推荐</small></h2>
+      <div class="swatches">
+        <span style="background:#0a3d6b"></span>
+        <span style="background:#1269b5"></span>
+        <span style="background:#0e9488"></span>
+      </div>
+      <p>正圆闭环内负形切出 C，整枚读作一枚硬币；开口朝右上，暗示对外跨境通道。</p>
+      <ul>
+        <li>闭环、品牌、财富三义合一</li>
+        <li>32px / 16px 小尺寸辨识度好</li>
+        <li>国际感中规中矩，偏稳健</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <div class="canvas"><img src="scheme-2-dual-ring.svg" alt="方案二 双环咬合" /></div>
+      <h2>方案二 · 双环咬合</h2>
+      <div class="swatches">
+        <span style="background:#1269b5"></span>
+        <span style="background:#0e9488"></span>
+        <span style="background:#0a3d6b"></span>
+      </div>
+      <p>内环代表国内结算闭环，外环加经纬弧线代表全球链路，交汇点为清算枢纽。</p>
+      <ul>
+        <li>跨境 / 国内双线故事感最强</li>
+        <li>适合封面、SDK 入口等大场景</li>
+        <li>元素偏多，小图标需降级版</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <div class="canvas"><img src="scheme-3-cp.svg" alt="方案三 C-P 融合" /></div>
+      <h2>方案三 · C-P 融合</h2>
+      <div class="swatches">
+        <span style="background:#1269b5"></span>
+        <span style="background:#0a3d6b"></span>
+        <span style="background:#0e9488"></span>
+      </div>
+      <p>C 与 P 靠拢成徽记，P 的半圆同时暗合硬币与支付（Pay）。</p>
+      <ul>
+        <li>英文字母关联最直接</li>
+        <li>现代感强，英文场景辨识度高</li>
+        <li>国内用户偏字母化，财富感弱</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <div class="canvas"><img src="scheme-4-flow.svg" alt="方案四 双向箭头 C" /></div>
+      <h2>方案四 · 双向箭头 C</h2>
+      <div class="swatches">
+        <span style="background:#1269b5"></span>
+        <span style="background:#0e9488"></span>
+      </div>
+      <p>两条相向箭头弧线拼成 C 的轮廓，蓝为流入、青为流出，表达资金双向流转。</p>
+      <ul>
+        <li>国际化最彻底，流水感明确</li>
+        <li>轻量、科技感足</li>
+        <li>财富感与稳重感偏弱，小尺寸方向易看错</li>
+      </ul>
+    </div>
+  </div>
+</body>
+</html>

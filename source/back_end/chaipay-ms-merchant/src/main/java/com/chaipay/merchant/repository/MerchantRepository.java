@@ -1,11 +1,13 @@
 package com.chaipay.merchant.repository;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.chaipay.common.enums.Enums;
+import com.chaipay.common.mybatis.BaseRepository;
 import com.chaipay.merchant.entity.Merchant;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 import java.util.Collection;
 import java.util.List;
@@ -14,45 +16,75 @@ import java.util.Optional;
 /**
  * 商户仓储。
  */
-public interface MerchantRepository extends JpaRepository<Merchant, Long> {
+public interface MerchantRepository extends BaseRepository<Merchant> {
 
     /** 按商户号查询。 */
-    Optional<Merchant> findByMerchantNo(String merchantNo);
+    default Optional<Merchant> findByMerchantNo(String merchantNo) {
+        return Optional.ofNullable(selectOne(Wrappers.<Merchant>lambdaQuery()
+                .eq(Merchant::getMerchantNo, merchantNo)));
+    }
 
     /** 批量按商户号取，用于列表补商户名称。 */
-    List<Merchant> findAllByMerchantNoIn(Collection<String> merchantNos);
+    default List<Merchant> findAllByMerchantNoIn(Collection<String> merchantNos) {
+        if (merchantNos == null || merchantNos.isEmpty()) {
+            return List.of();
+        }
+        return selectList(Wrappers.<Merchant>lambdaQuery().in(Merchant::getMerchantNo, merchantNos));
+    }
 
     /** 后台列表：按进件时间倒序，同一时刻的再按主键倒序。 */
-    List<Merchant> findAllByOrderByCreatedAtDescIdDesc();
+    default List<Merchant> findAllByOrderByCreatedAtDescIdDesc() {
+        return selectList(Wrappers.<Merchant>lambdaQuery()
+                .orderByDesc(Merchant::getCreatedAt)
+                .orderByDesc(Merchant::getId));
+    }
 
     /**
      * 后台分页检索：关键字同时匹配商户号、名称、MCC。
      * 关键字为空时不参与过滤，三个条件都可以单独使用。
+     *
+     * @param keyword 已拼成 %kw% 的小写关键字，可空
+     * @param country 注册地，可空
+     * @param status  商户状态，可空
+     * @param page    分页参数
      */
-    @Query("""
-            SELECT m FROM Merchant m
-            WHERE (:keyword IS NULL
-                   OR LOWER(m.merchantNo) LIKE :keyword
-                   OR LOWER(m.name) LIKE :keyword
-                   OR m.mcc LIKE :keyword)
-              AND (:country IS NULL OR m.country = :country)
-              AND (:status IS NULL OR m.status = :status)
-            ORDER BY m.createdAt DESC, m.id DESC
+    @Select("""
+            <script>
+            SELECT * FROM merchant
+            <where>
+              <if test="keyword != null">
+                (LOWER(merchant_no) LIKE #{keyword} OR LOWER(name) LIKE #{keyword} OR mcc LIKE #{keyword})
+              </if>
+              <if test="country != null">AND country = #{country}</if>
+              <if test="status != null">AND status = #{status}</if>
+            </where>
+            ORDER BY created_at DESC, id DESC
+            </script>
             """)
-    Page<Merchant> search(@Param("keyword") String keyword,
-                          @Param("country") String country,
-                          @Param("status") com.chaipay.common.enums.Enums.MerchantStatus status,
-                          Pageable pageable);
+    IPage<Merchant> search(@Param("keyword") String keyword,
+                           @Param("country") String country,
+                           @Param("status") Enums.MerchantStatus status,
+                           Page<Merchant> page);
 
-    /** 下拉选项：按关键字模糊匹配，只取前 N 条，避免把万级商户全量推给前端。 */
-    @Query("""
-            SELECT m FROM Merchant m
-            WHERE (:keyword IS NULL
-                   OR LOWER(m.merchantNo) LIKE :keyword
-                   OR LOWER(m.name) LIKE :keyword)
-            ORDER BY m.merchantNo ASC
+    /**
+     * 下拉选项：按关键字模糊匹配，只取前 N 条，避免把万级商户全量推给前端。
+     *
+     * @param keyword 已拼成 %kw% 的小写关键字，可空
+     * @param limit   返回条数
+     */
+    @Select("""
+            <script>
+            SELECT * FROM merchant
+            <where>
+              <if test="keyword != null">
+                (LOWER(merchant_no) LIKE #{keyword} OR LOWER(name) LIKE #{keyword})
+              </if>
+            </where>
+            ORDER BY merchant_no ASC
+            LIMIT #{limit}
+            </script>
             """)
-    List<Merchant> searchOptions(@Param("keyword") String keyword, Pageable pageable);
+    List<Merchant> searchOptions(@Param("keyword") String keyword, @Param("limit") int limit);
 
     /**
      * 某国商户号的最大顺序号。商户号规则：MER + ISO 国家码 + 国家内顺序号。
@@ -61,10 +93,10 @@ public interface MerchantRepository extends JpaRepository<Merchant, Long> {
      * @param prefix 前缀，如 MERUS
      * @param offset 顺序号的起始位置（MySQL SUBSTRING 从 1 开始）
      */
-    @Query(value = """
-            SELECT COALESCE(MAX(CAST(SUBSTRING(merchant_no, :offset) AS UNSIGNED)), 0)
+    @Select("""
+            SELECT COALESCE(MAX(CAST(SUBSTRING(merchant_no, #{offset}) AS UNSIGNED)), 0)
             FROM merchant
-            WHERE merchant_no LIKE CONCAT(:prefix, '%')
-            """, nativeQuery = true)
+            WHERE merchant_no LIKE CONCAT(#{prefix}, '%')
+            """)
     int maxSeqByPrefix(@Param("prefix") String prefix, @Param("offset") int offset);
 }

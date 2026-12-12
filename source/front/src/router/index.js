@@ -5,10 +5,7 @@ const routes = [
   { path: '/login', component: () => import('@/views/login/index.vue'), meta: { title: '登录', public: true } },
   {
     path: '/',
-    // 两类主体落点不同：商户进自己的控制台，平台岗进运营台
-    redirect: () => (JSON.parse(localStorage.getItem('chaipay.user') || '{}').subjectType === 'MERCHANT'
-      ? '/mch/dashboard'
-      : '/dashboard')
+    redirect: '/dashboard'
   },
   { path: '/dashboard', component: () => import('@/views/dashboard/index.vue'), meta: { title: '运行总览', perm: 'dashboard:view' } },
   { path: '/flow/global', component: () => import('@/views/flow/GlobalFlow.vue'), meta: { title: '全球跨境结算流向', perm: 'flow:view' } },
@@ -37,13 +34,7 @@ const routes = [
   { path: '/system/roles', component: () => import('@/views/system/roles/index.vue'), meta: { title: '角色权限', perm: 'system:role:view' } },
   { path: '/system/login-logs', component: () => import('@/views/system/logs/index.vue'), meta: { title: '登录日志', perm: 'system:log:view' } },
   { path: '/system/audit', component: () => import('@/views/system/audit/index.vue'), meta: { title: '操作审计', perm: 'audit:view' } },
-
-  // 商户自助控制台：只挂 mch:** 权限点，与运营台菜单互不可见
-  { path: '/mch/dashboard', component: () => import('@/views/mch/Dashboard.vue'), meta: { title: '账户总览', perm: 'mch:dashboard:view' } },
-  { path: '/mch/payments', component: () => import('@/views/mch/Payments.vue'), meta: { title: '交易与退款', perm: 'mch:trade:view' } },
-  { path: '/mch/bills', component: () => import('@/views/mch/Bills.vue'), meta: { title: '对账与账单', perm: 'mch:recon:view' } },
-  { path: '/mch/accounts', component: () => import('@/views/mch/Accounts.vue'), meta: { title: '账户与结算', perm: 'mch:account:view' } },
-  { path: '/mch/disputes', component: () => import('@/views/mch/Disputes.vue'), meta: { title: '拒付与争议', perm: 'mch:dispute:view' } }
+  { path: '/:pathMatch(.*)*', redirect: '/dashboard' }
 ]
 
 const router = createRouter({

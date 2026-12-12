@@ -34,17 +34,16 @@ public class IdempotencyStore {
         record.setIdemKey(idemKey);
         record.setRequestHash(requestHash);
         record.setStatus(Enums.IdempotencyStatus.IN_PROGRESS);
-        repository.saveAndFlush(record);
+        repository.save(record);
     }
 
     /**
      * 过期键回收：删掉旧占位并重新占用。
-     * 删除和插入放在同一个独立事务里，否则旧行还没提交删除，新插入会撞唯一约束。
+     * MyBatis-Plus 的 DELETE 即时下发，删完再插不会撞唯一约束。
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void replaceExpired(Long id, String merchantNo, String idemKey, String requestHash) {
         repository.deleteById(id);
-        repository.flush();
         insertNew(merchantNo, idemKey, requestHash);
     }
 

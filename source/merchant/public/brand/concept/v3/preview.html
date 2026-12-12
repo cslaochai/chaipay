@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>财付宝 ChaiPay · Logo 方案 V3</title>
+  <style>
+    :root { --ink:#1b2a3a; --muted:#64808f; --line:#e3ecf5; --bg:#f2f7fb; --card:#fff; }
+    * { box-sizing: border-box; }
+    body { margin:0; padding:40px 6vw; background:var(--bg); color:var(--ink);
+      font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif; }
+    header h1 { margin:0 0 6px; font-size:24px; }
+    header p { margin:0 0 32px; color:var(--muted); font-size:13px; }
+    .grid { display:grid; grid-template-columns:repeat(4,minmax(220px,1fr)); gap:20px; }
+    @media (max-width:1100px){ .grid{grid-template-columns:repeat(2,1fr);} }
+    @media (max-width:600px){ .grid{grid-template-columns:1fr;} }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:22px;
+      display:flex; flex-direction:column; gap:12px; }
+    .canvas { display:flex; align-items:center; justify-content:center; background:#fff;
+      border:1px solid var(--line); border-radius:10px; padding:16px; }
+    .canvas img { width:150px; height:150px; }
+    .card h2 { margin:0; font-size:16px; }
+    .card h2 small { color:var(--muted); font-weight:400; font-size:12px; margin-left:6px; }
+    .swatches { display:flex; gap:8px; }
+    .swatches span { width:22px; height:22px; border-radius:6px; border:1px solid rgba(0,0,0,0.08); }
+    .card p { margin:0; font-size:13px; line-height:1.7; }
+    .card ul { margin:0; padding-left:16px; font-size:12px; color:var(--muted); line-height:1.8; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>财付宝 ChaiPay · Logo 方案 V3</h1>
+    <p>现代跨境科技风：主体只保留 C/P 字母几何化，深蓝渐变配青色点缀，前后叠压、圆角线条。</p>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <div class="canvas"><img src="scheme-a-cp-stack.svg" alt="方案 A C-P 叠压" /></div>
+      <h2>方案 A · C-P 叠压 <small>对标 PayPal</small></h2>
+      <div class="swatches"><span style="background:#0a3d6b"></span><span style="background:#1269b5"></span><span style="background:#0e9488"></span></div>
+      <p>C 在后层、P 在前层叠压，共享中间竖笔；前后双色层次明确，字母识别最直接。</p>
+      <ul><li>双字母主体，品牌关联强</li><li>前后叠压有体积感</li><li>结构偏经典，需靠比例出精致度</li></ul>
+    </div>
+
+    <div class="card">
+      <div class="canvas"><img src="scheme-b-ring-p.svg" alt="方案 B 环内 P" /></div>
+      <h2>方案 B · 环内 P</h2>
+      <div class="swatches"><span style="background:#0a3d6b"></span><span style="background:#1269b5"></span><span style="background:#0e9488"></span></div>
+      <p>外环是 C 形开口环（闭环回流），环内负形立起 P；一个环 + 一根竖笔，极简克制。</p>
+      <ul><li>闭环与 Pay 双义合一</li><li>留白大，现代极简</li><li>字母 C 由环承担，辨识度靠字标</li></ul>
+    </div>
+
+    <div class="card">
+      <div class="canvas"><img src="scheme-c-interlock.svg" alt="方案 C 双弧交扣" /></div>
+      <h2>方案 C · 双弧交扣</h2>
+      <div class="swatches"><span style="background:#1269b5"></span><span style="background:#0e9488"></span><span style="background:#0a3d6b"></span></div>
+      <p>左 C 弧与右 P 半圆左右交扣，合成圆形观感；两弧交叠处表达双向收付、本外币互通。</p>
+      <ul><li>圆形完整，收拢感强</li><li>双向流动意象明确</li><li>P 字母形态偏含蓄</li></ul>
+    </div>
+
+    <div class="card">
+      <div class="canvas"><img src="scheme-d-ligature.svg" alt="方案 D 连体连笔" /></div>
+      <h2>方案 D · 连体连笔</h2>
+      <div class="swatches"><span style="background:#0a3d6b"></span><span style="background:#1269b5"></span><span style="background:#0e9488"></span></div>
+      <p>C 连笔收尾拉出 P 的半圆，一笔连写成徽记；字体排印感强，偏现代 SaaS 字标。</p>
+      <ul><li>连笔流畅，最轻量</li><li>适合做字标组合</li><li>图形独立性弱，偏小尺寸图标</li></ul>
+    </div>
+  </div>
+</body>
+</html>

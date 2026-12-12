@@ -45,6 +45,7 @@ public class NotifyTaskController {
      * @return 通知任务列表
      */
     @GetMapping("/tasks")
+    @PreAuthorize("hasAuthority('notify:view')")
     public ApiResult<List<ChaipayNotifyTask>> tasks(@RequestParam(required = false) String state,
                                                     @RequestParam(defaultValue = "100") int limit) {
         List<ChaipayNotifyTask> source = (state == null || state.isBlank())
@@ -75,6 +76,7 @@ public class NotifyTaskController {
      * @return 事件列表
      */
     @GetMapping("/outbox")
+    @PreAuthorize("hasAuthority('notify:view')")
     public ApiResult<List<OutboxEvent>> outbox(@RequestParam(required = false) String status,
                                                @RequestParam(defaultValue = "100") int limit) {
         List<OutboxEvent> source = outbox.findTop50ByOrderByIdDesc();

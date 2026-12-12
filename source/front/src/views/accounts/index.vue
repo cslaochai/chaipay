@@ -217,6 +217,7 @@ onMounted(async () => {
     <div class="page-head">
       <div>
         <h2>支付账户</h2>
+        <p class="sub">平台内部账本账户：余额为记账结果，资金实际存放于合作银行，本系统不对应银行账户</p>
       </div>
       <div class="toolbar">
         <el-button v-perm="'account:operate'" size="small" @click="accountDialog.open = true">开户</el-button>

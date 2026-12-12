@@ -1,36 +1,57 @@
 package com.chaipay.open.wallet.account.repository;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.chaipay.common.mybatis.BaseRepository;
 import com.chaipay.open.wallet.account.entity.PayAccountTxn;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
+
 /**
  * 账户流水仓储：分页查某个账户的收支明细，并汇总余额与冻结额。
  */
+public interface PayAccountTxnRepository extends BaseRepository<PayAccountTxn> {
 
-public interface PayAccountTxnRepository extends JpaRepository<PayAccountTxn, Long> {
+    /** 某账户的流水，分页。 */
+    default IPage<PayAccountTxn> findByAccountNoOrderByIdDesc(String accountNo, Page<PayAccountTxn> page) {
+        return selectPage(page, Wrappers.<PayAccountTxn>lambdaQuery()
+                .eq(PayAccountTxn::getAccountNo, accountNo)
+                .orderByDesc(PayAccountTxn::getId));
+    }
 
-    Page<PayAccountTxn> findByAccountNoOrderByIdDesc(String accountNo, Pageable pageable);
+    /** 某账户最近 20 条流水。 */
+    default List<PayAccountTxn> findTop20ByAccountNoOrderByIdDesc(String accountNo) {
+        return selectList(Wrappers.<PayAccountTxn>lambdaQuery()
+                .eq(PayAccountTxn::getAccountNo, accountNo)
+                .orderByDesc(PayAccountTxn::getId)
+                .last("LIMIT 20"));
+    }
 
-    List<PayAccountTxn> findTop20ByAccountNoOrderByIdDesc(String accountNo);
-
-    List<PayAccountTxn> findByBizNo(String bizNo);
+    /** 按业务单号取流水的所有相关行。 */
+    default List<PayAccountTxn> findByBizNo(String bizNo) {
+        return selectList(Wrappers.<PayAccountTxn>lambdaQuery().eq(PayAccountTxn::getBizNo, bizNo));
+    }
 
     /**
      * 对账用：净额只统计真正改变账户总余额的动作。
      * FREEZE/UNFREEZE 只是可用与冻结之间的腾挪，总额没变，算进来会把账算花。
      */
-    @Query("select coalesce(sum(case when t.direction = 'IN' then t.amountMinor else -t.amountMinor end), 0) "
-            + "from PayAccountTxn t where t.accountNo = :accountNo "
-            + "and t.bizType in ('RECHARGE','PAY','WITHDRAW','WITHDRAW_REFUND','WITHDRAW_FEE')")
+    @Select("SELECT COALESCE(SUM(CASE WHEN direction = 'IN' THEN amount_minor ELSE -amount_minor END), 0) "
+            + "FROM pay_account_txn WHERE account_no = #{accountNo} "
+            + "AND biz_type IN ('RECHARGE','PAY','WITHDRAW','WITHDRAW_REFUND','WITHDRAW_FEE')")
     long netAmountOf(@Param("accountNo") String accountNo);
 
-    long countByAccountNo(String accountNo);
+    /** 某账户的流水条数。 */
+    default long countByAccountNo(String accountNo) {
+        Long total = selectCount(Wrappers.<PayAccountTxn>lambdaQuery()
+                .eq(PayAccountTxn::getAccountNo, accountNo));
+        return total == null ? 0L : total;
+    }
 
-    @Query("select coalesce(sum(t.amountMinor), 0) from PayAccountTxn t where t.bizType = :bizType")
+    /** 按业务类型汇总金额。 */
+    @Select("SELECT COALESCE(SUM(amount_minor), 0) FROM pay_account_txn WHERE biz_type = #{bizType}")
     long sumByBizType(@Param("bizType") String bizType);
 }

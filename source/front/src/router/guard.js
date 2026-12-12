@@ -27,15 +27,15 @@ export default function guard(router) {
       }
     }
 
+    // 商户属于另一个产品（商户中心 5177）：运营台直接清态，指回去，避免进到没有菜单的空壳
+    if (auth.user?.subjectType === 'MERCHANT') {
+      clearAuth()
+      ElMessage.warning({ message: '商户账号请从商户中心登录（http://localhost:5177）', duration: 6000 })
+      return { path: '/login' }
+    }
+
     if (to.meta?.perm && !hasPerm(to.meta.perm)) {
       const fallback = landingPath()
-      // 跨控制台的误跳不弹提示：商户进运营台路由（或反过来）直接送回自己的首页，
-      // 否则每次登录都会先闪一条「没有权限」。
-      const crossConsole =
-        (auth.user?.subjectType === 'MERCHANT' && !String(to.path).startsWith('/mch')) ||
-        (auth.user?.subjectType === 'PLATFORM' && String(to.path).startsWith('/mch'))
-      if (crossConsole && fallback && fallback !== to.path) return fallback
-
       ElMessage.warning({ message: '当前账号没有该模块的访问权限', duration: 5000 })
       // 兜底：没有菜单可落时不再互相跳，直接渲染让后端 403 说话，避免死循环
       return fallback === to.path ? true : fallback

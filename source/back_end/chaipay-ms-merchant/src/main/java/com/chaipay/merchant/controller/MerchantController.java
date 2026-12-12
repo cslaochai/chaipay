@@ -63,6 +63,7 @@ public class MerchantController {
      * @return 商户列表
      */
     @GetMapping
+    @PreAuthorize("hasAuthority('merchant:view')")
     public ApiResult<List<Merchant>> list() {
         return ApiResult.ok(service.list());
     }
@@ -74,6 +75,7 @@ public class MerchantController {
      * @return 分页结果
      */
     @GetMapping("/page")
+    @PreAuthorize("hasAuthority('merchant:view')")
     public ApiResult<PageResult<Merchant>> page(@ModelAttribute MerchantPageQuery query) {
         return ApiResult.ok(service.page(query));
     }
@@ -101,6 +103,7 @@ public class MerchantController {
      * @return 分页结果
      */
     @GetMapping("/rate-changes")
+    @PreAuthorize("hasAuthority('merchant:view')")
     public ApiResult<PageResult<RateChangeVO>> rateChanges(
             @RequestParam(required = false) String merchantNo,
             @RequestParam(required = false) String status,
@@ -114,6 +117,7 @@ public class MerchantController {
      * @return 待审核条数
      */
     @GetMapping("/rate-changes/pending-count")
+    @PreAuthorize("hasAuthority('merchant:view')")
     public ApiResult<Long> pendingRateChangeCount() {
         return ApiResult.ok(service.pendingRateChangeCount());
     }
@@ -125,6 +129,7 @@ public class MerchantController {
      * @return 商户信息
      */
     @GetMapping("/{merchantNo}")
+    @PreAuthorize("hasAuthority('merchant:view')")
     public ApiResult<Merchant> detail(@PathVariable String merchantNo) {
         return ApiResult.ok(service.require(merchantNo));
     }
@@ -186,6 +191,7 @@ public class MerchantController {
      * @return 分页结果
      */
     @GetMapping("/{merchantNo}/rate-changes")
+    @PreAuthorize("hasAuthority('merchant:view')")
     public ApiResult<PageResult<RateChangeVO>> merchantRateChanges(@PathVariable String merchantNo,
                                                                    @ModelAttribute PageParam param) {
         return ApiResult.ok(service.pageRateChanges(merchantNo, null, param));

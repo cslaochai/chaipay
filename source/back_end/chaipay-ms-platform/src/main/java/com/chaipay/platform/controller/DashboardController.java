@@ -5,6 +5,7 @@ import com.chaipay.platform.service.MetricsService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/api/dashboard")
@@ -25,6 +26,7 @@ public class DashboardController {
      * @return 总览指标
      */
     @GetMapping("/overview")
+    @PreAuthorize("hasAuthority('dashboard:view')")
     public ApiResult<MetricsService.Overview> overview() {
         return ApiResult.ok(metricsService.overview());
     }

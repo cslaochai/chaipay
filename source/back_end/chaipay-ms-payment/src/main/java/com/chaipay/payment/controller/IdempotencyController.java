@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
  * 幂等记录查询。运营排查「同一笔订单被扣了两次」时，先确认商户到底带没带同一个 key，
@@ -33,6 +34,7 @@ public class IdempotencyController {
      * @return 幂等记录列表
      */
     @GetMapping("/records")
+    @PreAuthorize("hasAuthority('payment:view')")
     public ApiResult<List<IdempotencyRecord>> records(@RequestParam(required = false) String merchantNo,
                                                       @RequestParam(required = false) String status,
                                                       @RequestParam(defaultValue = "100") int limit) {

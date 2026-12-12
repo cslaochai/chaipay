@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
  * 账本查询接口：试算平衡、科目与余额、分录明细、健康检查。
@@ -29,6 +30,7 @@ public class LedgerController {
 
     /** 试算平衡：每个币种的借方合计必须等于贷方合计，diff 必须为 0 */
     @GetMapping("/trial-balance")
+    @PreAuthorize("hasAuthority('ledger:view')")
     public ApiResult<List<LedgerService.TrialBalanceRow>> trialBalance() {
         return ApiResult.ok(ledgerService.trialBalance());
     }
@@ -39,6 +41,7 @@ public class LedgerController {
      * @return 每个科目一行，余额由分录汇总得出
      */
     @GetMapping("/accounts")
+    @PreAuthorize("hasAuthority('ledger:view')")
     public ApiResult<List<LedgerAccountVO>> accounts() {
         List<LedgerAccountVO> list = new ArrayList<>();
         for (LedgerAccount a : ledgerService.accounts()) {
@@ -56,6 +59,7 @@ public class LedgerController {
      * @return 分录列表
      */
     @GetMapping("/entries")
+    @PreAuthorize("hasAuthority('ledger:view')")
     public ApiResult<List<LedgerEntry>> entries(@RequestParam(required = false) String txnId,
                                                 @RequestParam(required = false) String refNo) {
         if (txnId != null && !txnId.isBlank()) {
@@ -73,6 +77,7 @@ public class LedgerController {
      * @return balanced 是否全部平衡，currencies 参与校验的币种数
      */
     @GetMapping("/health")
+    @PreAuthorize("hasAuthority('ledger:view')")
     public ApiResult<Map<String, Object>> health() {
         List<LedgerService.TrialBalanceRow> rows = ledgerService.trialBalance();
         boolean allBalanced = rows.stream().allMatch(LedgerService.TrialBalanceRow::balanced);

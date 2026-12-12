@@ -3,7 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import mchApi from '@/api/mch'
 import { auth, hasPerm } from '@/lib/auth'
-import { mccText, money, riskText, time } from '@/lib/format'
+import { decimals, mccText, money, riskText, time } from '@/lib/format'
 
 /**
  * 商户账户与结算。
@@ -23,6 +23,64 @@ const cards = ref([])
 const users = ref([])
 const dev = ref(null)
 const showSecret = ref(false)
+
+/* 结算设置：周期、自动打款、起结金额，改完对下一周期生效 */
+const settings = ref(null)
+const settingsForm = reactive({ settleCycle: 'T1', autoPayout: true, minPayout: 0 })
+const savingSettings = ref(false)
+
+/* Webhook 投递记录 */
+const events = ref([])
+const eventsLoading = ref(false)
+
+const CYCLE_TEXT = { T1: 'T+1 次日', T3: 'T+3 三日', WEEKLY: '每周固定日' }
+const EVENT_STATUS = {
+  PENDING: { text: '待投递', type: 'warning' },
+  SENT: { text: '已投递', type: 'success' },
+  FAILED: { text: '投递失败', type: 'danger' }
+}
+
+function fillSettings(s) {
+  settings.value = s
+  if (!s) return
+  settingsForm.settleCycle = s.settleCycle || 'T1'
+  settingsForm.autoPayout = !!s.autoPayout
+  settingsForm.minPayout = (s.minPayoutMinor || 0) / Math.pow(10, decimals(s.currency))
+}
+
+async function loadSettings() {
+  fillSettings(await mchApi.settlementSettings())
+}
+
+async function saveSettings() {
+  savingSettings.value = true
+  try {
+    const s = await mchApi.updateSettlementSettings({
+      settleCycle: settingsForm.settleCycle,
+      autoPayout: settingsForm.autoPayout,
+      minPayoutMinor: Math.round((settingsForm.minPayout || 0) * Math.pow(10, decimals(currency.value)))
+    })
+    fillSettings(s)
+    ElMessage.success('结算设置已保存，对下一结算周期生效')
+  } finally {
+    savingSettings.value = false
+  }
+}
+
+async function loadEvents() {
+  eventsLoading.value = true
+  try {
+    events.value = await mchApi.webhookEvents()
+  } finally {
+    eventsLoading.value = false
+  }
+}
+
+async function resend(row) {
+  await mchApi.resendEvent(row.eventId)
+  ElMessage.success('已重新排队投递')
+  await loadEvents()
+}
 
 const currency = computed(() => profile.value?.settlementCurrency || '')
 const canManageUser = computed(() => hasPerm('mch:user:manage'))
@@ -64,6 +122,7 @@ async function load() {
     cards.value = c
     dev.value = d
     if (canManageUser.value) users.value = await mchApi.users()
+    await Promise.all([loadSettings(), loadEvents()])
   } finally {
     loading.value = false
   }
@@ -285,6 +344,50 @@ async function copy(text, label) {
         </div>
       </el-tab-pane>
 
+      <el-tab-pane label="结算设置" name="settings">
+        <div class="panel">
+          <div class="panel-title">
+            <h3>结算周期与打款</h3>
+            <span class="hint">修改后对下一结算周期生效，已生成的结算单不回改</span>
+          </div>
+          <el-form v-if="settings" label-width="120px" class="settings-form">
+            <el-form-item label="结算周期">
+              <el-radio-group v-model="settingsForm.settleCycle">
+                <el-radio-button value="T1">T+1 次日</el-radio-button>
+                <el-radio-button value="T3">T+3 三日</el-radio-button>
+                <el-radio-button value="WEEKLY">每周固定日</el-radio-button>
+              </el-radio-group>
+              <div class="form-hint">
+                当前生效：{{ CYCLE_TEXT[settings.settleCycle] || settings.settleCycle }}；
+                周期越短资金周转越快，费率与风险等级由平台评估。
+              </div>
+            </el-form-item>
+            <el-form-item label="自动打款">
+              <el-switch v-model="settingsForm.autoPayout" />
+              <div class="form-hint">
+                开启后每个结算周期结束自动把待结算余额打到结算卡；关闭后需客户经理手工出款。
+              </div>
+            </el-form-item>
+            <el-form-item label="起结金额">
+              <el-input-number
+                v-model="settingsForm.minPayout"
+                :min="0"
+                :precision="decimals(currency)"
+                :step="10"
+                controls-position="right"
+                style="width: 220px"
+              />
+              <span class="unit">{{ currency }}</span>
+              <div class="form-hint">余额不足此金额时顺延到下一周期，避免小额打款被手续费吃掉。</div>
+            </el-form-item>
+            <el-form-item>
+              <el-button type="primary" :loading="savingSettings" @click="saveSettings">保存设置</el-button>
+            </el-form-item>
+          </el-form>
+          <div v-else class="empty">加载中…</div>
+        </div>
+      </el-tab-pane>
+
       <el-tab-pane v-if="canManageUser" label="子账号" name="users">
         <div class="panel">
           <div class="panel-title">
@@ -356,6 +459,44 @@ async function copy(text, label) {
             <el-button type="primary" @click="saveWebhook">保存</el-button>
           </div>
           <div v-else class="muted">加载中…</div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">
+            <h3>通知投递记录</h3>
+            <span class="hint">最近 30 条事件；失败或商户侧漏单时可手动重发，重发不会重复记账</span>
+            <el-button link type="primary" size="small" @click="loadEvents">刷新</el-button>
+          </div>
+          <el-table v-loading="eventsLoading" :data="events" size="small" stripe>
+            <el-table-column label="事件类型" min-width="170">
+              <template #default="{ row }"><span class="mono">{{ row.eventType }}</span></template>
+            </el-table-column>
+            <el-table-column label="关联单号" min-width="200" show-overflow-tooltip>
+              <template #default="{ row }"><span class="mono">{{ row.refNo }}</span></template>
+            </el-table-column>
+            <el-table-column label="状态" width="100">
+              <template #default="{ row }">
+                <el-tag :type="EVENT_STATUS[row.status]?.type || 'info'" size="small">
+                  {{ EVENT_STATUS[row.status]?.text || row.status }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="重试" width="70" align="right">
+              <template #default="{ row }">{{ row.retryCount }}</template>
+            </el-table-column>
+            <el-table-column label="产生时间" width="150">
+              <template #default="{ row }"><span class="nowrap">{{ time(row.createdAt) }}</span></template>
+            </el-table-column>
+            <el-table-column label="投递时间" width="150">
+              <template #default="{ row }"><span class="nowrap">{{ row.sentAt ? time(row.sentAt) : '-' }}</span></template>
+            </el-table-column>
+            <el-table-column label="操作" width="80">
+              <template #default="{ row }">
+                <el-button link type="primary" size="small" @click="resend(row)">重发</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+          <div v-if="!events.length && !eventsLoading" class="empty">还没有产生事件，收到第一笔支付后会在这里看到。</div>
         </div>
       </el-tab-pane>
     </el-tabs>
@@ -460,6 +601,29 @@ async function copy(text, label) {
   display: flex;
   gap: 10px;
   max-width: 720px;
+}
+
+.settings-form {
+  max-width: 760px;
+  padding-top: 4px;
+}
+
+.form-hint {
+  width: 100%;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--his-muted);
+}
+
+.unit {
+  margin-left: 8px;
+  font-size: 12.5px;
+  color: var(--his-muted);
+}
+
+.nowrap {
+  white-space: nowrap;
 }
 
 @media (max-width: 1100px) {

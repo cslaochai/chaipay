@@ -36,6 +36,7 @@ public class RiskRuleController {
      * @return 规则列表
      */
     @GetMapping
+    @PreAuthorize("hasAuthority('risk:view')")
     public ApiResult<List<RiskRule>> list() {
         return ApiResult.ok(service.list());
     }
@@ -85,6 +86,7 @@ public class RiskRuleController {
      * @return 是否命中
      */
     @GetMapping("/test")
+    @PreAuthorize("hasAuthority('risk:rule')")
     public ApiResult<Boolean> test(@RequestParam @NotBlank(message = "表达式不能为空") String expression,
                                    @RequestParam(required = false) BigDecimal amount,
                                    @RequestParam(required = false) String country,

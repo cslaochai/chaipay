@@ -48,6 +48,7 @@ public class PaymentController {
      * @return 支付单列表
      */
     @GetMapping
+    @PreAuthorize("hasAuthority('payment:view')")
     public ApiResult<List<PaymentIntent>> list(
             @RequestParam(required = false) String merchantNo,
             @RequestParam(required = false) String status,
@@ -63,12 +64,14 @@ public class PaymentController {
      * @return 详情聚合
      */
     @GetMapping("/{intentNo}")
+    @PreAuthorize("hasAuthority('payment:view')")
     public ApiResult<PaymentDetailVO> detail(@PathVariable String intentNo) {
         return ApiResult.ok(paymentService.detail(intentNo));
     }
 
     /** 异常池：超时未知、3DS 超时、授权未请款、退款失败，按持续时长倒序 */
     @GetMapping("/anomalies")
+    @PreAuthorize("hasAuthority('anomaly:view')")
     public ApiResult<List<PaymentService.AnomalyRow>> anomalies(
             @RequestParam(defaultValue = "24") int hours) {
         return ApiResult.ok(paymentService.anomalies(hours));

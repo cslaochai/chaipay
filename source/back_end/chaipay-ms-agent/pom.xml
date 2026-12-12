@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>com.chaipay</groupId>
+    <artifactId>chaipay-parent</artifactId>
+    <version>1.0.0</version>
+  </parent>
+
+  <artifactId>chaipay-ms-agent</artifactId>
+  <name>chaipay-ms-agent</name>
+  <description>代理与服务商域：代理主体、名下商户绑定、分佣流水、代理钱包与结算单</description>
+
+  <dependencies>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-validation</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.chaipay</groupId>
+      <artifactId>chaipay-core-common</artifactId>
+    </dependency>
+    <!-- 代理控制台同样要认登录态里的 agent_no，和商户端用同一个 LoginUser。 -->
+    <dependency>
+      <groupId>com.chaipay</groupId>
+      <artifactId>chaipay-ms-auth</artifactId>
+    </dependency>
+    <!-- 名下商户要回显名称与状态，只读 merchant 这一张表，不碰资金字段。 -->
+    <dependency>
+      <groupId>com.chaipay</groupId>
+      <artifactId>chaipay-ms-merchant</artifactId>
+    </dependency>
+  </dependencies>
+
+</project>

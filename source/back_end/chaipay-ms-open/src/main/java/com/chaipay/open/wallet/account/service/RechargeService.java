@@ -1,5 +1,6 @@
 package com.chaipay.open.wallet.account.service;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.chaipay.common.base.PageResult;
 import com.chaipay.common.enums.Enums;
 import com.chaipay.common.exception.BizException;
@@ -13,7 +14,6 @@ import com.chaipay.open.wallet.account.repository.PayAccountRepository;
 import com.chaipay.open.wallet.account.repository.PayRechargeOrderRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -148,9 +148,9 @@ public class RechargeService {
      */
     public PageResult<PayRechargeOrder> list(RechargePageQueryDTO query) {
         String accountNo = query.getAccountNo();
-        Page<PayRechargeOrder> page = accountNo == null || accountNo.isBlank()
-                ? orders.findAllByOrderByIdDesc(query.toPageable())
-                : orders.findByAccountNoOrderByIdDesc(accountNo, query.toPageable());
+        IPage<PayRechargeOrder> page = accountNo == null || accountNo.isBlank()
+                ? orders.findAllByOrderByIdDesc(query.toPage())
+                : orders.findByAccountNoOrderByIdDesc(accountNo, query.toPage());
         return PageResult.of(page);
     }
 

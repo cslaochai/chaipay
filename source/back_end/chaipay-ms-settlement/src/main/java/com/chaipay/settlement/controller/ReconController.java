@@ -52,6 +52,7 @@ public class ReconController {
      * @return 对账记录
      */
     @GetMapping
+    @PreAuthorize("hasAuthority('recon:view')")
     public ApiResult<List<ReconRecord>> list(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         return ApiResult.ok(service.list(date));
@@ -63,6 +64,7 @@ public class ReconController {
      * @return 差错记录
      */
     @GetMapping("/exceptions")
+    @PreAuthorize("hasAuthority('recon:view')")
     public ApiResult<List<ReconRecord>> exceptions() {
         return ApiResult.ok(service.exceptions());
     }

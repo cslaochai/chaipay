@@ -49,6 +49,15 @@ public class MerchantProfileInitializer implements CommandLineRunner {
                 m.setApiSecret("sk_live_" + UUID.randomUUID().toString().replace("-", ""));
                 changed = true;
             }
+            // 结算设置三列是后加的，老库升级后是 NULL：补成默认口径 T+1、自动打款、无起结额
+            if (m.getSettleCycle() == null || m.getSettleCycle().isBlank()) {
+                m.setSettleCycle("T1");
+                changed = true;
+            }
+            if (m.getAutoPayout() == null) {
+                m.setAutoPayout(true);
+                changed = true;
+            }
             if (changed) {
                 merchants.save(m);
                 patched++;

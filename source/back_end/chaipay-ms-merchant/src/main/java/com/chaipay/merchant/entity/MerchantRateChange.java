@@ -1,15 +1,11 @@
 package com.chaipay.merchant.entity;
 
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
 import com.chaipay.common.enums.Enums;
-import com.chaipay.common.util.id.SnowflakeId;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -23,76 +19,70 @@ import java.time.LocalDateTime;
  * 审核通过时由服务层把新费率写回商户，并把生效时间记为审核通过时间。
  * 这样谁申请的、谁批的、什么时候生效，都能从这一行查出来。
  */
-@Entity
-@Table(name = "merchant_rate_change",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"change_no"}))
+@TableName("merchant_rate_change")
 @Getter
 @Setter
 @NoArgsConstructor
 public class MerchantRateChange {
 
     /** 主键，雪花号。 */
-    @Id
-    @SnowflakeId
+    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
     /** 变更单号，对外唯一，形如 FRC20261210103012345。 */
-    @Column(name = "change_no", nullable = false, length = 40)
+    @TableField("change_no")
     private String changeNo;
 
     /** 商户号。 */
-    @Column(name = "merchant_no", nullable = false, length = 40)
+    @TableField("merchant_no")
     private String merchantNo;
 
     /** 调整前费率（万分比）。 */
-    @Column(name = "before_rate_bps", nullable = false)
+    @TableField("before_rate_bps")
     private int beforeRateBps;
 
     /** 调整后费率（万分比）。 */
-    @Column(name = "after_rate_bps", nullable = false)
+    @TableField("after_rate_bps")
     private int afterRateBps;
 
     /** 调整前固定手续费（结算币种最小单位）。 */
-    @Column(name = "before_fixed_fee_minor", nullable = false)
+    @TableField("before_fixed_fee_minor")
     private long beforeFixedFeeMinor;
 
     /** 调整后固定手续费（结算币种最小单位）。 */
-    @Column(name = "after_fixed_fee_minor", nullable = false)
+    @TableField("after_fixed_fee_minor")
     private long afterFixedFeeMinor;
 
     /** 变更原因，审核时的主要依据。 */
-    @Column(nullable = false, length = 300)
     private String reason;
 
     /** 状态：PENDING 待审核 / APPROVED 已通过 / REJECTED 已驳回。 */
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 16)
     private Enums.RateChangeStatus status = Enums.RateChangeStatus.PENDING;
 
     /** 申请人。 */
-    @Column(name = "requested_by", nullable = false, length = 40)
+    @TableField("requested_by")
     private String requestedBy;
 
     /** 申请时间。 */
-    @Column(name = "requested_at", nullable = false)
+    @TableField("requested_at")
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime requestedAt = LocalDateTime.now();
 
     /** 审核人。 */
-    @Column(name = "reviewed_by", length = 40)
+    @TableField("reviewed_by")
     private String reviewedBy;
 
     /** 审核时间。 */
-    @Column(name = "reviewed_at")
+    @TableField("reviewed_at")
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime reviewedAt;
 
     /** 审核意见。 */
-    @Column(name = "review_remark", length = 300)
+    @TableField("review_remark")
     private String reviewRemark;
 
     /** 生效时间：申请时为提交时间占位，审核通过后改为通过时间。 */
-    @Column(name = "effective_at", nullable = false)
+    @TableField("effective_at")
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime effectiveAt = LocalDateTime.now();
 }

@@ -35,6 +35,7 @@ public class ChannelController {
      * @return 全部通道配置
      */
     @GetMapping
+    @PreAuthorize("hasAuthority('channel:view')")
     public ApiResult<List<Channel>> list() {
         return ApiResult.ok(service.list());
     }

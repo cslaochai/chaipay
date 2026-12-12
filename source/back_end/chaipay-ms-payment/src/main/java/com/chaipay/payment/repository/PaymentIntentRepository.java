@@ -1,77 +1,133 @@
 package com.chaipay.payment.repository;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chaipay.common.enums.Enums;
+import com.chaipay.common.mybatis.BaseRepository;
 import com.chaipay.payment.entity.PaymentIntent;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
  * 支付意图仓储：列表、统计与「卡住超过 N 分钟」的巡检查询都在这里。
  */
-public interface PaymentIntentRepository extends JpaRepository<PaymentIntent, Long> {
+public interface PaymentIntentRepository extends BaseRepository<PaymentIntent> {
 
-    Optional<PaymentIntent> findByIntentNo(String intentNo);
+    /** 按支付单号查询。 */
+    default Optional<PaymentIntent> findByIntentNo(String intentNo) {
+        return Optional.ofNullable(selectOne(Wrappers.<PaymentIntent>lambdaQuery()
+                .eq(PaymentIntent::getIntentNo, intentNo)));
+    }
 
-    List<PaymentIntent> findAllByOrderByIdDesc();
+    /** 后台列表：新单在前。 */
+    default List<PaymentIntent> findAllByOrderByIdDesc() {
+        return selectList(Wrappers.<PaymentIntent>lambdaQuery().orderByDesc(PaymentIntent::getId));
+    }
 
-    List<PaymentIntent> findByMerchantNoOrderByIdDesc(String merchantNo);
+    /** 商户端列表：只看自己的单。 */
+    default List<PaymentIntent> findByMerchantNoOrderByIdDesc(String merchantNo) {
+        return selectList(Wrappers.<PaymentIntent>lambdaQuery()
+                .eq(PaymentIntent::getMerchantNo, merchantNo)
+                .orderByDesc(PaymentIntent::getId));
+    }
 
     /** 商户控制台：按创建时间窗口取本商户的单，含失败与未完结，用于列表与成功率。 */
-    @Query("select p from PaymentIntent p where p.merchantNo = ?1 and p.createdAt >= ?2 order by p.id desc")
-    List<PaymentIntent> findByMerchantNoCreatedSince(String merchantNo, LocalDateTime since);
+    @Select("SELECT * FROM payment_intent WHERE merchant_no = #{merchantNo} "
+            + "AND created_at >= #{since} ORDER BY id DESC")
+    List<PaymentIntent> findByMerchantNoCreatedSince(@Param("merchantNo") String merchantNo,
+                                                    @Param("since") LocalDateTime since);
 
     /** 商户控制台：按请款时间窗口取本商户的成功单，用于交易额与趋势。 */
-    @Query("select p from PaymentIntent p where p.merchantNo = ?1 and p.capturedAt >= ?2 order by p.capturedAt desc")
-    List<PaymentIntent> findByMerchantNoCapturedSince(String merchantNo, LocalDateTime since);
+    @Select("SELECT * FROM payment_intent WHERE merchant_no = #{merchantNo} "
+            + "AND captured_at >= #{since} ORDER BY captured_at DESC")
+    List<PaymentIntent> findByMerchantNoCapturedSince(@Param("merchantNo") String merchantNo,
+                                                     @Param("since") LocalDateTime since);
 
-    List<PaymentIntent> findByStatusOrderByIdDesc(com.chaipay.common.enums.Enums.PaymentStatus status);
+    /** 按状态筛选，新单在前。 */
+    default List<PaymentIntent> findByStatusOrderByIdDesc(Enums.PaymentStatus status) {
+        return selectList(Wrappers.<PaymentIntent>lambdaQuery()
+                .eq(PaymentIntent::getStatus, status)
+                .orderByDesc(PaymentIntent::getId));
+    }
 
-    long countByStatus(com.chaipay.common.enums.Enums.PaymentStatus status);
+    /** 某状态的单量。 */
+    default long countByStatus(Enums.PaymentStatus status) {
+        Long total = selectCount(Wrappers.<PaymentIntent>lambdaQuery().eq(PaymentIntent::getStatus, status));
+        return total == null ? 0L : total;
+    }
 
     /** 统计时间窗口内的结算金额合计（已请款口径）。 */
-    @Query("select coalesce(sum(p.settleAmountMinor), 0) from PaymentIntent p where p.status in ('CAPTURED','PARTIALLY_REFUNDED','REFUNDED') and p.capturedAt >= ?1")
-    long sumCapturedSince(LocalDateTime since);
+    @Select("SELECT COALESCE(SUM(settle_amount_minor), 0) FROM payment_intent "
+            + "WHERE status IN ('CAPTURED','PARTIALLY_REFUNDED','REFUNDED') AND captured_at >= #{since}")
+    long sumCapturedSince(@Param("since") LocalDateTime since);
 
     /** 统计时间窗口内的平台手续费合计。 */
-    @Query("select coalesce(sum(p.platformFeeMinor), 0) from PaymentIntent p where p.status in ('CAPTURED','PARTIALLY_REFUNDED','REFUNDED') and p.capturedAt >= ?1")
-    long sumPlatformFeeSince(LocalDateTime since);
+    @Select("SELECT COALESCE(SUM(platform_fee_minor), 0) FROM payment_intent "
+            + "WHERE status IN ('CAPTURED','PARTIALLY_REFUNDED','REFUNDED') AND captured_at >= #{since}")
+    long sumPlatformFeeSince(@Param("since") LocalDateTime since);
 
     /** 巡检：找出创建时间早于阈值仍未完结的单，喂给异常池。 */
-    @Query("select p from PaymentIntent p where p.status in ('CREATED','AUTHORIZING','AUTHORIZED') and p.createdAt <= ?1")
-    List<PaymentIntent> findStalePending(LocalDateTime before);
-
-    /** 按通道汇总成功笔数与平均金额，用于成功率与成本分析。 */
-    @Query("select p.channelCode, count(p), coalesce(avg(p.settleAmountMinor), 0) from PaymentIntent p where p.status in ('CAPTURED','PARTIALLY_REFUNDED','REFUNDED') group by p.channelCode")
-    List<Object[]> channelStats();
+    @Select("SELECT * FROM payment_intent "
+            + "WHERE status IN ('CREATED','AUTHORIZING','AUTHORIZED') AND created_at <= #{before}")
+    List<PaymentIntent> findStalePending(@Param("before") LocalDateTime before);
 
     // ---------------------------------------------------------------- 地图流向
 
     /**
      * 跨境图按国家聚合：只扫当日窗口，不全表加载。
      * 高频造数下当天可能几万笔，地图每秒轮询两次，必须让数据库做聚合而不是把行拉进内存。
+     *
+     * <p>聚合结果按列别名返回 Map，不用 Object[]：MyBatis 只按列名/别名映射，
+     * 下标式取值在换驱动、换列顺序时会静默错位。
      */
-    @Query("select p.country, count(p), coalesce(sum(p.settleAmountMinor), 0), max(p.capturedAt) from PaymentIntent p "
-            + "where p.status in :statuses and p.capturedAt >= :since "
-            + "and (p.country is null or p.country <> 'CN') and (p.currency is null or p.currency <> 'CNY') "
-            + "group by p.country")
-    List<Object[]> aggregateCrossByCountry(LocalDateTime since, Collection<Enums.PaymentStatus> statuses);
+    @Select("""
+            <script>
+            SELECT country AS country, COUNT(*) AS txCount, COALESCE(SUM(settle_amount_minor), 0) AS amountMinor,
+                   MAX(captured_at) AS latestAt
+            FROM payment_intent
+            WHERE status IN <foreach collection="statuses" item="s" open="(" separator="," close=")">#{s}</foreach>
+              AND captured_at &gt;= #{since}
+              AND (country IS NULL OR country != 'CN')
+              AND (currency IS NULL OR currency != 'CNY')
+            GROUP BY country
+            </script>
+            """)
+    List<Map<String, Object>> aggregateCrossByCountry(@Param("since") LocalDateTime since,
+                                                      @Param("statuses") Collection<Enums.PaymentStatus> statuses);
 
     /** 跨境图 KPI：当日在用的结算币种。 */
-    @Query("select distinct p.currency from PaymentIntent p where p.status in :statuses and p.capturedAt >= :since "
-            + "and (p.country is null or p.country <> 'CN') and (p.currency is null or p.currency <> 'CNY')")
-    List<String> crossCurrenciesSince(LocalDateTime since, Collection<Enums.PaymentStatus> statuses);
+    @Select("""
+            <script>
+            SELECT DISTINCT currency FROM payment_intent
+            WHERE status IN <foreach collection="statuses" item="s" open="(" separator="," close=")">#{s}</foreach>
+              AND captured_at &gt;= #{since}
+              AND (country IS NULL OR country != 'CN')
+              AND (currency IS NULL OR currency != 'CNY')
+            </script>
+            """)
+    List<String> crossCurrenciesSince(@Param("since") LocalDateTime since,
+                                      @Param("statuses") Collection<Enums.PaymentStatus> statuses);
 
-    /** 跨境图逐笔飞线：按请款时间倒序取最近一段，分页参数负责截断。 */
-    @Query("select p from PaymentIntent p where p.status in :statuses and p.capturedAt >= :since "
-            + "and (p.country is null or p.country <> 'CN') and (p.currency is null or p.currency <> 'CNY') "
-            + "order by p.capturedAt desc")
-    List<PaymentIntent> recentCross(LocalDateTime since, Collection<Enums.PaymentStatus> statuses, Pageable page);
+    /** 跨境图逐笔飞线：按请款时间倒序取最近一段，limit 负责截断。 */
+    @Select("""
+            <script>
+            SELECT * FROM payment_intent
+            WHERE status IN <foreach collection="statuses" item="s" open="(" separator="," close=")">#{s}</foreach>
+              AND captured_at &gt;= #{since}
+              AND (country IS NULL OR country != 'CN')
+              AND (currency IS NULL OR currency != 'CNY')
+            ORDER BY captured_at DESC
+            LIMIT #{limit}
+            </script>
+            """)
+    List<PaymentIntent> recentCross(@Param("since") LocalDateTime since,
+                                   @Param("statuses") Collection<Enums.PaymentStatus> statuses,
+                                   @Param("limit") int limit);
 
     /**
      * 国内图 KPI：当日本币单的笔数与金额。
@@ -81,14 +137,29 @@ public interface PaymentIntentRepository extends JpaRepository<PaymentIntent, Lo
      * 早先为了躲开重复计数把 CH_CHAIPAY 剔掉、改用网关交易补，结果造数一切到钱包通道，
      * 国内图就只剩停更的历史单。现在统一以支付单为事实，网关侧只补「没有支付单」的 HIS 扫码。
      */
-    @Query("select count(p), coalesce(sum(p.amountMinor), 0) from PaymentIntent p "
-            + "where p.status in :statuses and p.capturedAt >= :since "
-            + "and (p.country = 'CN' or p.currency = 'CNY')")
-    List<Object[]> domesticSummary(LocalDateTime since, Collection<Enums.PaymentStatus> statuses);
+    @Select("""
+            <script>
+            SELECT COUNT(*) AS txCount, COALESCE(SUM(amount_minor), 0) AS amountMinor FROM payment_intent
+            WHERE status IN <foreach collection="statuses" item="s" open="(" separator="," close=")">#{s}</foreach>
+              AND captured_at &gt;= #{since}
+              AND (country = 'CN' OR currency = 'CNY')
+            </script>
+            """)
+    Map<String, Object> domesticSummary(@Param("since") LocalDateTime since,
+                                        @Param("statuses") Collection<Enums.PaymentStatus> statuses);
 
     /** 国内图逐笔飞线：城市归属靠单号散列，SQL 分不了组，只取最近一段在内存里散列。 */
-    @Query("select p from PaymentIntent p where p.status in :statuses and p.capturedAt >= :since "
-            + "and (p.country = 'CN' or p.currency = 'CNY') "
-            + "order by p.capturedAt desc")
-    List<PaymentIntent> recentDomestic(LocalDateTime since, Collection<Enums.PaymentStatus> statuses, Pageable page);
+    @Select("""
+            <script>
+            SELECT * FROM payment_intent
+            WHERE status IN <foreach collection="statuses" item="s" open="(" separator="," close=")">#{s}</foreach>
+              AND captured_at &gt;= #{since}
+              AND (country = 'CN' OR currency = 'CNY')
+            ORDER BY captured_at DESC
+            LIMIT #{limit}
+            </script>
+            """)
+    List<PaymentIntent> recentDomestic(@Param("since") LocalDateTime since,
+                                       @Param("statuses") Collection<Enums.PaymentStatus> statuses,
+                                       @Param("limit") int limit);
 }

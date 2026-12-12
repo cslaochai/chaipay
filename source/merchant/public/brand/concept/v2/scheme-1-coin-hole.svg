@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <rect width="240" height="240" fill="#ffffff"/>
+  <!-- 外圆币环：钱币实体 -->
+  <circle cx="120" cy="120" r="86" fill="none" stroke="#0A3D6B" stroke-width="18"/>
+  <!-- 内孔：方形三边，右侧内凹成 C 弧开口 -->
+  <path d="M 93 93 L 147 93 L 147 113 A 27 27 0 1 0 147 127 L 147 147 L 93 147 Z"
+        fill="none" stroke="#1269B5" stroke-width="14" stroke-linejoin="round"/>
+  <!-- 开口两端青色点缀 -->
+  <circle cx="147" cy="113" r="5" fill="#0E9488"/>
+  <circle cx="147" cy="127" r="5" fill="#0E9488"/>
+</svg>

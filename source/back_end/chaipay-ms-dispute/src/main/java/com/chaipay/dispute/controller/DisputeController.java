@@ -52,6 +52,7 @@ public class DisputeController {
      * @return 案件列表
      */
     @GetMapping
+    @PreAuthorize("hasAuthority('dispute:view')")
     public ApiResult<List<Dispute>> list() {
         return ApiResult.ok(service.list());
     }

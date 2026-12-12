@@ -57,6 +57,7 @@ public class AccountController {
      * @return 账户列表
      */
     @GetMapping
+    @PreAuthorize("hasAuthority('account:view')")
     public ApiResult<List<PayAccount>> list(@RequestParam(required = false) String ownerType) {
         return ApiResult.ok(accountService.list(ownerType));
     }
@@ -68,6 +69,7 @@ public class AccountController {
      * @return 账户信息
      */
     @GetMapping("/{accountNo}")
+    @PreAuthorize("hasAuthority('account:view')")
     public ApiResult<PayAccount> detail(@PathVariable String accountNo) {
         return ApiResult.ok(accountService.require(accountNo));
     }
@@ -80,6 +82,7 @@ public class AccountController {
      * @return 流水分页结果
      */
     @GetMapping("/{accountNo}/txns")
+    @PreAuthorize("hasAuthority('account:view')")
     public ApiResult<PageResult<PayAccountTxn>> txns(@PathVariable String accountNo,
                                                      @ModelAttribute AccountTxnPageQueryDTO query) {
         return ApiResult.ok(accountService.txnsPage(accountNo, query));

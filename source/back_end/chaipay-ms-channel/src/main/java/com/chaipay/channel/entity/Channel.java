@@ -1,15 +1,10 @@
 package com.chaipay.channel.entity;
 
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
 import com.chaipay.common.enums.Enums;
-import com.chaipay.common.util.id.SnowflakeId;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -23,54 +18,41 @@ import java.util.List;
  *
  * <p>支持币种与国家用逗号分隔的字符串存，读的时候拆成 List，避免为演示系统再建两张关联表。
  */
-@Entity
-@Table(name = "channel", uniqueConstraints = @UniqueConstraint(columnNames = {"code"}))
+@TableName("channel")
 @Getter
 @Setter
 @NoArgsConstructor
 public class Channel {
 
     /** 主键，雪花号。 */
-    @Id
-    @SnowflakeId
+    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
     /** 通道编码，全局唯一，如 CARD_A / WALLET_SG / STRIPE_MAIN。 */
-    @Column(nullable = false, length = 40)
     private String code;
 
     /** 通道显示名。 */
-    @Column(nullable = false, length = 80)
     private String name;
 
     /** 通道类型：卡收单、本地钱包、银行清算。 */
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
     private Enums.ChannelType type;
 
     /** 逗号分隔的 ISO 币种 */
-    @Column(nullable = false, length = 200)
     private String supportedCurrencies;
 
     /** 逗号分隔的 ISO 国家，* 表示全球 */
-    @Column(nullable = false, length = 200)
     private String supportedCountries;
 
     /** 渠道成本，万分比。路由的成本维度直接用它 */
-    @Column(nullable = false)
     private int costBps;
 
     /** 历史授权成功率 0~1，生产上来自滑动窗口统计 */
-    @Column(nullable = false)
     private double authRate;
 
     /** 优先级，同分时大的优先，用于人工强制主推某条通道。 */
-    @Column(nullable = false)
     private int priority;
 
     /** 运行状态：ACTIVE / SUSPENDED / DOWN，非 ACTIVE 不参与路由。 */
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 12)
     private Enums.ChannelStatus status = Enums.ChannelStatus.ACTIVE;
 
     /**
@@ -78,15 +60,12 @@ public class Channel {
      * 不能被卡支付的路由选中 —— 否则一笔卡单会被路由到扫码产品上。
      * 老数据该列为 null，按「可路由」处理。
      */
-    @Column
     private Boolean routable = Boolean.TRUE;
 
     /** 熔断开关：开启后路由跳过该通道，等人工或探活恢复。 */
-    @Column(nullable = false)
     private boolean circuitOpen = false;
 
     /** 创建时间。 */
-    @Column(nullable = false)
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createdAt = LocalDateTime.now();
 

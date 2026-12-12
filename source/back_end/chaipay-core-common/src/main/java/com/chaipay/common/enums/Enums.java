@@ -169,6 +169,36 @@ public final class Enums {
         PLATFORM, MERCHANT, AGENT
     }
 
+    /** 代理主体类型：自然人代理 / 公司代理，决定进件材料的种类。 */
+    public enum AgentType {
+        INDIVIDUAL, COMPANY
+    }
+
+    /** 代理状态：ACTIVE 正常发展商户，FROZEN 暂停分佣，CLOSED 解约。 */
+    public enum AgentStatus {
+        ACTIVE, FROZEN, CLOSED
+    }
+
+    /** 代理与商户的绑定状态：ACTIVE 在合作，RELEASED 已解除。 */
+    public enum AgentMerchantRelStatus {
+        ACTIVE, RELEASED
+    }
+
+    /** 分佣流水状态：PENDING 待结算、SETTLED 已结算、CANCELLED 已冲销。 */
+    public enum AgentCommissionStatus {
+        PENDING, SETTLED, CANCELLED
+    }
+
+    /** 代理钱包动账类型：分佣入账、提现出账、人工调账。 */
+    public enum AgentWalletBizType {
+        COMMISSION, WITHDRAW, ADJUST
+    }
+
+    /** 代理结算单状态：CALCULATED 已算出、PAID 已打款、FAILED 打款失败。 */
+    public enum AgentSettleStatus {
+        CALCULATED, PAID, FAILED
+    }
+
     public enum RoleStatus {
         ENABLED, DISABLED
     }

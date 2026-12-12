@@ -5,7 +5,6 @@ import com.chaipay.open.wallet.trade.entity.ChaipayTrade;
 import com.chaipay.open.wallet.trade.repository.ChaipayTradeRepository;
 import com.chaipay.payment.entity.PaymentIntent;
 import com.chaipay.payment.repository.PaymentIntentRepository;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -91,11 +90,11 @@ public class MapFlowService {
         List<GlobalLink> links = new ArrayList<>();
         long totalCount = 0;
         long totalAmount = 0;
-        for (Object[] row : intents.aggregateCrossByCountry(dayStart, SETTLED)) {
-            String country = (String) row[0];
-            long count = num(row[1]);
-            long amount = num(row[2]);
-            LocalDateTime latestAt = (LocalDateTime) row[3];
+        for (Map<String, Object> row : intents.aggregateCrossByCountry(dayStart, SETTLED)) {
+            String country = (String) row.get("country");
+            long count = num(row, "txCount");
+            long amount = num(row, "amountMinor");
+            LocalDateTime latestAt = time(row.get("latestAt"));
             links.add(new GlobalLink(country == null ? "XX" : country, CROSS_NODE, count, amount,
                     String.join(",", currencies), latestAt));
             totalCount += count;
@@ -103,7 +102,7 @@ public class MapFlowService {
         }
 
         List<FlowPoint> flows = new ArrayList<>();
-        for (PaymentIntent intent : intents.recentCross(dayStart, SETTLED, PageRequest.of(0, MAX_FLOWS))) {
+        for (PaymentIntent intent : intents.recentCross(dayStart, SETTLED, MAX_FLOWS)) {
             flows.add(new FlowPoint(intent.getIntentNo(), intent.getCountry() == null ? "XX" : intent.getCountry(),
                     intent.getCurrency(), intent.getAmountMinor(), intent.getCapturedAt()));
         }
@@ -116,9 +115,9 @@ public class MapFlowService {
         LocalDateTime dayStart = LocalDate.now().atStartOfDay();
         LocalDateTime dayEnd = dayStart.plusDays(1);
 
-        Object[] agg = firstRow(intents.domesticSummary(dayStart, SETTLED));
-        long totalCount = num(agg, 0);
-        long totalAmount = num(agg, 1);
+        Map<String, Object> agg = intents.domesticSummary(dayStart, SETTLED);
+        long totalCount = num(agg, "txCount");
+        long totalAmount = num(agg, "amountMinor");
 
         Map<String, long[]> byCity = new LinkedHashMap<>();
         Map<String, LocalDateTime> latestByCity = new LinkedHashMap<>();
@@ -126,7 +125,7 @@ public class MapFlowService {
 
         // 收单逐笔：付款事实统一取 payment_intent，钱包通道 CH_CHAIPAY 也算在内。
         // 支付报文里没有买家城市，按单号散列落到全国城市池，同一笔单归属稳定。
-        for (PaymentIntent intent : intents.recentDomestic(dayStart, SETTLED, PageRequest.of(0, SAMPLE_ROWS))) {
+        for (PaymentIntent intent : intents.recentDomestic(dayStart, SETTLED, SAMPLE_ROWS)) {
             String city = pickCity(intent.getIntentNo());
             bucket(byCity, city, intent.getAmountMinor());
             latestByCity.merge(city, intent.getCapturedAt(), (a, b) -> a.isAfter(b) ? a : b);
@@ -137,10 +136,10 @@ public class MapFlowService {
         // HIS 收费台直连网关下单，没有对应的支付单，是 payment_intent 之外唯一还要补的一路。
         // 它只走本币，本地医院也不支持跨境，所以只进国内图。院内扫码同样属于商户收单，
         // 不再单列「HIS」来源；出发地就是医院所在的长沙。
-        Object[] his = firstRow(chaipayTrades.gatewayOnlySummaryBetween(dayStart, dayEnd, "CNY"));
-        totalCount += num(his, 0);
-        totalAmount += num(his, 1);
-        for (ChaipayTrade trade : chaipayTrades.recentGatewayOnlyBetween(dayStart, dayEnd, "CNY", PageRequest.of(0, SAMPLE_ROWS))) {
+        Map<String, Object> his = chaipayTrades.gatewayOnlySummaryBetween(dayStart, dayEnd, "CNY");
+        totalCount += num(his, "txCount");
+        totalAmount += num(his, "amountMinor");
+        for (ChaipayTrade trade : chaipayTrades.recentGatewayOnlyBetween(dayStart, dayEnd, "CNY", SAMPLE_ROWS)) {
             bucket(byCity, HOSPITAL_CITY, trade.getAmountMinor());
             latestByCity.merge(HOSPITAL_CITY, trade.getPaidAt(), (a, b) -> a.isAfter(b) ? a : b);
             flows.add(new FlowPoint(trade.getOutTradeNo(), HOSPITAL_CITY, "CNY",
@@ -161,18 +160,24 @@ public class MapFlowService {
         b[1] += amountMinor;
     }
 
-    /** 聚合查询回的是 Object[]，count/sum 的具体类型由数据库驱动决定，统一按 Number 取 */
+    /** 聚合查询按别名回的是 Map，count/sum 的具体类型由数据库驱动决定，统一按 Number 取 */
     private static long num(Object value) {
         return value instanceof Number n ? n.longValue() : 0L;
     }
 
-    private static long num(Object[] row, int idx) {
-        return row == null || idx >= row.length ? 0L : num(row[idx]);
+    private static long num(Map<String, Object> row, String column) {
+        return row == null ? 0L : num(row.get(column));
     }
 
-    /** 聚合列表只取第一行；无结果时返回 null，由 num 兜底为 0。 */
-    private static Object[] firstRow(List<Object[]> rows) {
-        return rows == null || rows.isEmpty() ? null : rows.get(0);
+    /** 聚合里的 MAX(时间列)：驱动可能回 LocalDateTime 也可能回 Timestamp，统一收口 */
+    private static LocalDateTime time(Object value) {
+        if (value instanceof LocalDateTime t) {
+            return t;
+        }
+        if (value instanceof java.sql.Timestamp ts) {
+            return ts.toLocalDateTime();
+        }
+        return null;
     }
 
     /**

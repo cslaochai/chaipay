@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <rect width="240" height="240" fill="#ffffff"/>
+  <!-- 右侧外币币 -->
+  <circle cx="144" cy="120" r="54" fill="#0E9488" opacity="0.92"/>
+  <!-- 左侧人民币币 -->
+  <circle cx="96" cy="120" r="54" fill="#1269B5"/>
+  <!-- 左币 ¥ 浮雕：国内结算 -->
+  <g stroke="#ffffff" stroke-width="5" stroke-linecap="round" fill="none">
+    <path d="M 84 104 L 96 120 L 108 104"/>
+    <line x1="96" y1="120" x2="96" y2="138"/>
+    <line x1="88" y1="126" x2="104" y2="126"/>
+    <line x1="88" y1="133" x2="104" y2="133"/>
+  </g>
+  <!-- 右币外币符号：抽象 S 形，居中 -->
+  <path d="M 140 108 q14 -4 14 6 q0 8 -14 8 q-14 0 -14 8 q0 10 14 6"
+        fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+  <!-- 交叠分界：白色 C 形月牙 -->
+  <path d="M 120 94 A 26 26 0 1 1 120 146"
+        fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/>
+  <!-- 币面高光 -->
+  <path d="M 64 100 A 40 40 0 0 1 98 78"
+        fill="none" stroke="#ffffff" stroke-width="4" opacity="0.5"/>
+</svg>
