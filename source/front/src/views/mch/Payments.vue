@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import mchApi from '@/api/mch'
 import { hasPerm } from '@/lib/auth'
-import { amount, channelName, decimals, money, statusText, statusType, time } from '@/lib/format'
+import { amount, channelName, decimals, money, paymentMethodText, statusText, statusType, time } from '@/lib/format'
 
 /**
  * 商户交易与退款。
@@ -238,7 +238,7 @@ onMounted(load)
             <el-descriptions-item label="结算金额">
               {{ money(detail.intent.settleAmountMinor, detail.intent.settleCurrency) }}
             </el-descriptions-item>
-            <el-descriptions-item label="支付方式">{{ detail.intent.paymentMethod || '-' }}</el-descriptions-item>
+            <el-descriptions-item label="支付方式">{{ paymentMethodText(detail.intent.paymentMethod) }}</el-descriptions-item>
             <el-descriptions-item label="渠道">{{ channelName(detail.intent.channelCode) }}</el-descriptions-item>
             <el-descriptions-item label="状态">
               <el-tag :type="statusType(detail.intent.status)" size="small">

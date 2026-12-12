@@ -72,7 +72,7 @@ public interface RefundRepository extends BaseRepository<Refund> {
      */
     @org.apache.ibatis.annotations.Select("SELECT COUNT(*) AS cnt, "
             + "COALESCE(SUM(settle_amount_minor), 0) AS amount FROM refund "
-            + "WHERE merchant_no = #{merchantNo} AND created_at &gt;= #{since}")
+            + "WHERE merchant_no = #{merchantNo} AND created_at >= #{since}")
     Map<String, Object> summarizeSince(@Param("merchantNo") String merchantNo,
                                        @Param("since") LocalDateTime since);
 

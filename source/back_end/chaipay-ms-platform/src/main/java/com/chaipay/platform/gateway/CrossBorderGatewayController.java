@@ -7,6 +7,8 @@ import com.chaipay.payment.dto.CreatePaymentDTO;
 import com.chaipay.payment.entity.PaymentIntent;
 import com.chaipay.payment.service.PaymentService;
 import com.chaipay.payment.vo.PaymentDetailVO;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -33,6 +35,8 @@ import java.util.function.Supplier;
 @RestController
 @RequestMapping("/openapi/chaipay/trade")
 public class CrossBorderGatewayController {
+
+    private static final Logger log = LoggerFactory.getLogger(CrossBorderGatewayController.class);
 
     private final PaymentService paymentService;
     private final ChaipayProperties props;
@@ -133,6 +137,10 @@ public class CrossBorderGatewayController {
         } catch (BizException e) {
             return error("40004", e.getMessage());
         } catch (Exception e) {
+            // 对外只回一句「系统异常」，是因为开放协议不能把堆栈吐给商户；
+            // 但服务端必须留痕，否则像 MyBatisSystemException 这种 message 为 null 的包装异常
+            // 在调用方看来永远只是「系统异常：null」，排查时无迹可查。
+            log.error("chaipay 跨境网关处理失败", e);
             return error("20000", "系统异常：" + e.getMessage());
         }
     }

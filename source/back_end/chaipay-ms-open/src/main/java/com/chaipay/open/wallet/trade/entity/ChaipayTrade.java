@@ -78,8 +78,13 @@ public class ChaipayTrade {
 
     /**
      * 是否已入账，已入账的交易才能退款。
+     *
+     * <p>方法名不能叫 isApplied：字段是包装类型 Boolean，Lombok 已生成 getApplied()，
+     * 再补一个 boolean isApplied() 会让 MyBatis 的 Reflector 认为同一属性有两个类型不一致的
+     * getter（Illegal overloaded getter method with ambiguous type），插入/更新绑参直接抛
+     * ReflectionException，仓库存不进去。语义靠方法名表达，别占 JavaBean 的 getter 位。
      */
-    public boolean isApplied() {
+    public boolean appliedConfirmed() {
         return applied != null && applied;
     }
 

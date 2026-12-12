@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
 import request from '@/api/request'
+import { MCH_MENUS } from '@/lib/menus'
 
 const TOKEN_KEY = 'chaipay.token'
 const USER_KEY = 'chaipay.user'
@@ -63,8 +64,9 @@ export async function loadProfile() {
   auth.loaded = true
 }
 
-async function loadMenus() {
-  auth.menus = await request.get('/auth/menus')
+/** 菜单固定在前端常量里：商户端只有一套页面，不再每次登录都问后端要一份 sys_menu。 */
+function loadMenus() {
+  auth.menus = MCH_MENUS
 }
 
 export async function logout() {

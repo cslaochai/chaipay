@@ -107,6 +107,34 @@ public final class Enums {
         ACTIVE, USED, EXPIRED
     }
 
+    /**
+     * 换汇成交类型：客户视角。
+     * SETTLE 结汇（客户卖外币换本币）、SALE 售汇（客户买外币）、BUY 平台买入、SELL 平台卖出。
+     */
+    public enum FxDealType {
+        SETTLE, SALE, BUY, SELL
+    }
+
+    /** 换汇成交状态：PENDING 已成交未交割、SUCCESS 已交割、FAILED 交割失败、REVERSED 已冲正。 */
+    public enum FxDealStatus {
+        PENDING, SUCCESS, FAILED, REVERSED
+    }
+
+    /** 申报类型：涉外收款 / 涉外付款。 */
+    public enum DeclarationBizType {
+        COLLECTION, PAYMENT
+    }
+
+    /** 申报关联单据类型。 */
+    public enum DeclarationRefType {
+        TRADE, PAYOUT, REFUND
+    }
+
+    /** 申报状态：与 digital 外管回执口径一致，PENDING 待报送 → SUBMITTED 已报送 → ACCEPTED 已受理。 */
+    public enum DeclarationStatus {
+        PENDING, SUBMITTED, ACCEPTED, REJECTED, CORRECTED
+    }
+
     /** 结算政策作用范围。 */
     public enum ScheduleScope {
         GLOBAL, MERCHANT, CHANNEL, CURRENCY

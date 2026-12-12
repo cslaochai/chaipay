@@ -1,8 +1,9 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
-import api from '@/api'
+import { ElMessage } from 'element-plus'
+import fxApi from '@/api/fx'
 import merchantApi from '@/api/merchant'
-import { amount, decimals, time, currencyFull, currencyText, intentTail } from '@/lib/format'
+import { amount, decimals, time, currencyFull, currencyText, fxDealTypeText, intentTail } from '@/lib/format'
 
 const merchants = ref([])
 const merchantLoading = ref(false)
@@ -12,10 +13,17 @@ const calc = reactive({ amount: 100, result: null, loading: false })
 
 const form = reactive({ merchantNo: 'MERCN0001', baseCurrency: 'USD', quoteCurrency: 'CNY' })
 
+const dealing = ref(false)
+const dealAmount = ref(1000)
+const deals = ref([])
+const positions = ref([])
+const gainLosses = ref([])
+const settlingNo = ref('')
+
 async function askQuote() {
   quoting.value = true
   try {
-    quote.value = await api.quote({ ...form })
+    quote.value = await fxApi.quote({ ...form })
     calc.result = null
   } finally {
     quoting.value = false
@@ -27,13 +35,51 @@ async function convert() {
   calc.loading = true
   try {
     const minor = Math.round(Number(calc.amount) * Math.pow(10, decimals(quote.value.baseCurrency)))
-    calc.result = await api.convert(quote.value.quoteNo, minor)
+    calc.result = await fxApi.convert(quote.value.quoteNo, minor)
   } finally {
     calc.loading = false
   }
 }
 
-/** 万级商户不走全量下拉，输入关键字远程取前 20 条 */
+/** 按锁汇报价成交：价格锁定，T+1 交割 */
+async function deal() {
+  if (!quote.value) return
+  dealing.value = true
+  try {
+    const minor = Math.round(Number(dealAmount.value) * Math.pow(10, decimals(quote.value.baseCurrency)))
+    const created = await fxApi.deal({
+      quoteNo: quote.value.quoteNo,
+      amountMinor: minor,
+      dealType: 'SETTLE'
+    })
+    ElMessage.success(`已成交 ${created.dealNo}，起息日 ${created.valueDate}`)
+    quote.value = null
+    calc.result = null
+    await loadBooks()
+  } finally {
+    dealing.value = false
+  }
+}
+
+/** 交割：两币种互相划付，记复式账、动头寸、确认损益 */
+async function settle(row) {
+  settlingNo.value = row.dealNo
+  try {
+    const done = await fxApi.settle(row.dealNo)
+    ElMessage.success(`交割完成，记账凭证 ${done.voucherNo}`)
+    await loadBooks()
+  } finally {
+    settlingNo.value = ''
+  }
+}
+
+async function loadBooks() {
+  const [d, p, g] = await Promise.all([fxApi.deals(20), fxApi.positions(), fxApi.gainLoss(20)])
+  deals.value = d
+  positions.value = p
+  gainLosses.value = g
+}
+
 async function searchMerchants(keyword = '') {
   merchantLoading.value = true
   try {
@@ -43,8 +89,19 @@ async function searchMerchants(keyword = '') {
   }
 }
 
+function dealStatusType(status) {
+  if (status === 'SUCCESS') return 'success'
+  if (status === 'FAILED' || status === 'REVERSED') return 'danger'
+  return 'warning'
+}
+
+function dealStatusText(status) {
+  return { PENDING: '待交割', SUCCESS: '已交割', FAILED: '失败', REVERSED: '已冲正' }[status] || status
+}
+
 onMounted(async () => {
   await searchMerchants(form.merchantNo)
+  await loadBooks()
 })
 </script>
 
@@ -52,8 +109,10 @@ onMounted(async () => {
   <div class="page">
     <div class="page-head">
       <div>
-        <h2>汇率与锁汇</h2>
+        <h2>汇率与换汇</h2>
+        <p class="sub">锁汇报价 → 成交 → 交割 → 头寸与损益，四步走完才是一笔完整的外汇业务</p>
       </div>
+      <el-button @click="loadBooks">刷新账簿</el-button>
     </div>
 
     <div class="cols">
@@ -82,7 +141,7 @@ onMounted(async () => {
         </el-form>
 
         <div v-if="quote" class="quote-card">
-          <div class="quote-no">{{ intentTail(quote.quoteNo) }}</div>
+          <div class="quote-no">{{ quote.quoteNo }}</div>
           <div class="quote-grid">
             <div>
               <div class="lbl">中间价</div>
@@ -124,17 +183,122 @@ onMounted(async () => {
               <span class="num accent">{{ amount(calc.result.spreadIncomeMinor, calc.result.quoteCurrency) }} {{ currencyText(calc.result.quoteCurrency) }}</span>
             </div>
           </div>
+
+          <div class="deal-box">
+            <div class="lbl">按此价格成交</div>
+            <div class="toolbar" style="margin-top: 8px">
+              <el-input-number v-model="dealAmount" :min="1" :step="100" style="width: 160px" />
+              <span class="muted">{{ currencyFull(quote.baseCurrency) }}</span>
+              <el-button v-perm="'fx:deal'" type="primary" :loading="dealing" @click="deal">成交</el-button>
+            </div>
+            <div class="hint">成交后价格锁定，起息日 T+1，需再做一次交割资金才真正划付</div>
+          </div>
         </template>
+        <div v-else class="empty">先申请一张锁汇报价，再换算或成交</div>
+      </div>
+    </div>
+
+    <div class="panel section">
+      <div class="panel-title">
+        <h3>成交与交割</h3>
+        <span class="muted small">成交不等于到账，交割才记复式账、动头寸</span>
+      </div>
+      <el-table :data="deals" size="small" empty-text="暂无成交">
+        <el-table-column prop="dealNo" label="成交号" min-width="190">
+          <template #default="{ row }"><span class="mono">{{ row.dealNo }}</span></template>
+        </el-table-column>
+        <el-table-column label="类型" width="80">
+          <template #default="{ row }">{{ fxDealTypeText(row.dealType) }}</template>
+        </el-table-column>
+        <el-table-column label="货币对" width="120">
+          <template #default="{ row }">{{ row.baseCurrency }}→{{ row.quoteCurrency }}</template>
+        </el-table-column>
+        <el-table-column label="卖出" min-width="120" align="right">
+          <template #default="{ row }">
+            <span class="num">{{ amount(row.amountMinor, row.baseCurrency) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="买入" min-width="120" align="right">
+          <template #default="{ row }">
+            <span class="num">{{ amount(row.convertedMinor, row.quoteCurrency) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="rate" label="成交汇率" width="110" align="right" />
+        <el-table-column prop="valueDate" label="起息日" width="110" />
+        <el-table-column label="状态" width="100">
+          <template #default="{ row }">
+            <el-tag size="small" :type="dealStatusType(row.status)">{{ dealStatusText(row.status) }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="110" fixed="right">
+          <template #default="{ row }">
+            <el-button
+              v-if="row.status === 'PENDING'"
+              v-perm="'fx:deal'"
+              link
+              type="primary"
+              :loading="settlingNo === row.dealNo"
+              @click="settle(row)"
+            >交割</el-button>
+            <span v-else class="muted small">{{ row.voucherNo || '—' }}</span>
+          </template>
+        </el-table-column>
+      </el-table>
+    </div>
+
+    <div class="cols section">
+      <div class="panel">
+        <div class="panel-title"><h3>当日外汇头寸</h3></div>
+        <el-table :data="positions" size="small" empty-text="暂无头寸，交割后生成">
+          <el-table-column prop="currency" label="币种" width="90" />
+          <el-table-column label="多头" align="right">
+            <template #default="{ row }"><span class="num">{{ amount(row.longMinor, row.currency) }}</span></template>
+          </el-table-column>
+          <el-table-column label="空头" align="right">
+            <template #default="{ row }"><span class="num">{{ amount(row.shortMinor, row.currency) }}</span></template>
+          </el-table-column>
+          <el-table-column label="净敞口" align="right">
+            <template #default="{ row }">
+              <span class="num" :class="row.netMinor < 0 ? 'neg' : ''">{{ amount(row.netMinor, row.currency) }}</span>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title"><h3>汇兑损益</h3></div>
+        <el-table :data="gainLosses" size="small" empty-text="暂无损益记录">
+          <el-table-column prop="glNo" label="损益号" min-width="180">
+            <template #default="{ row }"><span class="mono">{{ row.glNo }}</span></template>
+          </el-table-column>
+          <el-table-column prop="bizDate" label="业务日" width="110" />
+          <el-table-column prop="currency" label="币种" width="80" />
+          <el-table-column label="点差收益" align="right">
+            <template #default="{ row }">
+              <span class="num ok">{{ amount(row.gainMinor, row.currency) }}</span>
+            </template>
+          </el-table-column>
+        </el-table>
       </div>
     </div>
   </div>
 </template>
 
 <style scoped>
+.sub {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
 .cols {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 16px;
+}
+
+.section {
+  margin-top: 16px;
 }
 
 .quote-card {
@@ -174,6 +338,14 @@ onMounted(async () => {
   color: var(--brand);
 }
 
+.ok {
+  color: var(--ok);
+}
+
+.neg {
+  color: var(--bad);
+}
+
 .result {
   margin-top: 18px;
 }
@@ -189,5 +361,26 @@ onMounted(async () => {
 .strong {
   font-weight: 700;
 }
-</style>
 
+.deal-box {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.empty {
+  padding: 40px 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.mono {
+  font-family: 'SF Mono', Consolas, monospace;
+  font-size: 12px;
+}
+
+.small {
+  font-size: 12px;
+}
+</style>

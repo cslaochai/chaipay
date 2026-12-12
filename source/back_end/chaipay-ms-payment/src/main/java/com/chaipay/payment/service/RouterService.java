@@ -48,7 +48,7 @@ public class RouterService {
                 reject = "通道状态为 " + channel.getStatus();
             } else if (channel.isCircuitOpen()) {
                 reject = "熔断中";
-            } else if (!channel.isRoutable()) {
+            } else if (!channel.routingAllowed()) {
                 reject = "专属产品通道，不参与通用路由";
             } else if (!channel.supportsCurrency(currency)) {
                 reject = "不支持币种 " + currency;

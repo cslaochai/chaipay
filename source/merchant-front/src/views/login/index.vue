@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Lock, User } from '@element-plus/icons-vue'
@@ -68,34 +68,15 @@ const nodes = CITIES.map((city) => {
 })
 
 /* 商户中心只列商户侧账号：平台岗走运营台（5176），两个产品不混在一张凭据表里。
+   一个商户一个账号——商户端不按角色细分，登录后五个页面全开，越权由后端按商户号兜底。
    一键登录走正常登录链路（验证码照样由后端校验），初始口令统一 admin123。 */
 const demoAccounts = [
-  { label: '商户管理员', realName: '陈嘉佑', username: 'chenjiayou', password: 'admin123' },
-  { label: '商户管理员', realName: '黄志远', username: 'huangzhiyuan', password: 'admin123' },
-  { label: '商户财务', realName: '林婉婷', username: 'linwanting', password: 'admin123' },
-  { label: '商户对账', realName: '郭敏', username: 'guomin', password: 'admin123' }
+  { realName: '陈嘉佑', merchant: '极光环球百货（美国）', username: 'chenjiayou', password: 'admin123' },
+  { realName: '黄志远', merchant: '海峡数码（新加坡）', username: 'huangzhiyuan', password: 'admin123' },
+  { realName: '徐浩然', merchant: '长江出口贸易（中国）', username: 'xuhaoran', password: 'admin123' },
+  { realName: '欧阳琳', merchant: '伦敦买手集合店（英国）', username: 'ouyanglin', password: 'admin123' },
+  { realName: '罗嘉怡', merchant: '维港跨境药房（中国香港）', username: 'luojiayi', password: 'admin123' }
 ]
-
-/* 同一角色的若干账号：角色列按组合并，避免十几行重复同样的字 */
-const roleSpans = computed(() => {
-  const starts = new Map()
-  let i = 0
-  while (i < demoAccounts.length) {
-    let j = i
-    while (j + 1 < demoAccounts.length && demoAccounts[j + 1].label === demoAccounts[i].label) j++
-    starts.set(i, j - i + 1)
-    i = j + 1
-  }
-  return starts
-})
-
-const MERGED_COLUMNS = [1]
-
-function spanMethod({ rowIndex, columnIndex }) {
-  if (!MERGED_COLUMNS.includes(columnIndex)) return
-  const span = roleSpans.value.get(rowIndex)
-  return span ? { rowspan: span, colspan: 1 } : { rowspan: 0, colspan: 0 }
-}
 
 /**
  * 拉一张验证码。reveal=true 时后端连明文一起给（仅演示环境），顺手填进输入框，
@@ -300,18 +281,20 @@ onMounted(() => {
     </footer>
 
     <el-dialog v-model="credVisible" title="登录凭据" top="8vh" width="min(720px, 92vw)">
-      <p class="cred-hint">初始口令统一为 <b>admin123</b>，点「一键登录」直接进入</p>
+      <p class="cred-hint">
+        每个商户一个账号，角色固定为 <b>商户管理员</b>，登录后五个页面全部可用（交易退款、对账账单、结算与子账号、拒付举证）。
+        初始口令统一 <b>admin123</b>，点「一键登录」直接进入。
+      </p>
       <el-table
         border
         class="cred-table"
         max-height="60vh"
         size="small"
         :data="demoAccounts"
-        :span-method="spanMethod"
       >
         <el-table-column label="姓名" prop="realName" width="104" />
-        <el-table-column label="角色" prop="label" width="120" />
-        <el-table-column label="登录名" min-width="140">
+        <el-table-column label="所属商户" min-width="200" prop="merchant" />
+        <el-table-column label="登录名" min-width="150">
           <template #default="{ row }"><span class="cred-code">{{ row.username }}</span></template>
         </el-table-column>
         <el-table-column align="center" label="操作" width="112">

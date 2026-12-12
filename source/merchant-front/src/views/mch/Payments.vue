@@ -321,10 +321,6 @@ onMounted(load)
 </template>
 
 <style scoped>
-.mch-page {
-  max-width: 1400px;
-}
-
 .nowrap {
   white-space: nowrap;
 }

@@ -192,10 +192,6 @@ onMounted(load)
 </template>
 
 <style scoped>
-.mch-page {
-  max-width: 1280px;
-}
-
 .bill-box {
   padding: 22px 20px 28px;
 }

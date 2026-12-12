@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import traceApi from '@/api/trace'
-import { amount, countryText, currencyText, statusText, time } from '@/lib/format'
+import { amount, countryText, currencyText, paymentMethodText, statusText, time, traceExtraLabel, traceExtraValue } from '@/lib/format'
 
 const route = useRoute()
 const keyword = ref(route.query.intentNo || '')
@@ -18,10 +18,13 @@ const STAGES = [
   { key: 'CREATE', label: '受理' },
   { key: 'RISK', label: '风控' },
   { key: 'FX', label: '锁汇' },
+  { key: 'FX_DEAL', label: '交割' },
   { key: 'CHANNEL', label: '通道' },
   { key: 'CAPTURE', label: '请款' },
+  { key: 'DECLARATION', label: '申报' },
   { key: 'SETTLEMENT', label: '清算' },
-  { key: 'PAYOUT', label: '出款' }
+  { key: 'PAYOUT', label: '出款' },
+  { key: 'NOTIFY', label: '通知' }
 ]
 
 const stageLabel = (stage) => STAGES.find(s => s.key === stage)?.label || stage
@@ -118,7 +121,7 @@ onMounted(() => {
           </div>
           <div class="cell">
             <span>支付方式</span>
-            <b>{{ intent.paymentMethod || 'CARD' }} <i v-if="intent.cardBin">· {{ intent.cardBin }}</i></b>
+            <b>{{ paymentMethodText(intent.paymentMethod || 'CARD') }} <i v-if="intent.cardBin">· {{ intent.cardBin }}</i></b>
           </div>
           <div class="cell">
             <span>受理时间</span>
@@ -130,7 +133,7 @@ onMounted(() => {
       <div class="panel">
         <div class="panel-title">
           <h3>链路时间轴</h3>
-          <span class="muted">共 {{ nodes.length }} 个节点 · 已完成 {{ STAGES.filter(s => nodes.some(n => n.stage === s.key)).length }}/7 段</span>
+          <span class="muted">共 {{ nodes.length }} 个节点 · 已完成 {{ STAGES.filter(s => nodes.some(n => n.stage === s.key)).length }}/{{ STAGES.length }} 段</span>
         </div>
 
         <ol class="steps">
@@ -149,7 +152,7 @@ onMounted(() => {
                 {{ amount(node.amountMinor, node.currency) }} <i>{{ currencyText(node.currency) }}</i>
               </div>
               <div v-if="node.extra && Object.keys(node.extra).length" class="extra">
-                <span v-for="(v, k) in node.extra" :key="k" class="kv">{{ k }}<em>{{ v || '-' }}</em></span>
+                <span v-for="(v, k) in node.extra" :key="k" class="kv">{{ traceExtraLabel(k) }}<em>{{ traceExtraValue(k, v) }}</em></span>
               </div>
             </div>
           </li>

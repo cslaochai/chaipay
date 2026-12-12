@@ -67,11 +67,14 @@ public class PaymentService {
     private final PaymentAttemptRepository attempts;
     private final RefundRepository refunds;
     private final OutboxService outbox;
+    /** 跨境收款要逐笔申报：请款成功的那一刻就落申报单，避免事后补报 */
+    private final com.chaipay.fx.service.DeclarationService declarations;
 
     public PaymentService(MerchantService merchantService, FxService fxService, ChannelService channelService,
                           RouterService routerService, AdapterRegistry adapterRegistry, LedgerService ledgerService,
                           RiskService riskService, IdempotencyService idem, PaymentIntentRepository intents,
-                          PaymentAttemptRepository attempts, RefundRepository refunds, OutboxService outbox) {
+                          PaymentAttemptRepository attempts, RefundRepository refunds, OutboxService outbox,
+                          com.chaipay.fx.service.DeclarationService declarations) {
         this.merchantService = merchantService;
         this.fxService = fxService;
         this.channelService = channelService;
@@ -84,6 +87,7 @@ public class PaymentService {
         this.attempts = attempts;
         this.refunds = refunds;
         this.outbox = outbox;
+        this.declarations = declarations;
     }
 
     /**
@@ -351,6 +355,12 @@ public class PaymentService {
         intent.setUpdatedAt(LocalDateTime.now());
         intents.save(intent);
         outbox.publish("payment.captured", intent.getIntentNo(), payload(intent));
+
+        // 跨境单（交易币种与结算币种不同）在请款成功时生成涉外收款申报，供后续报送
+        if (intent.getCurrency() != null && !intent.getCurrency().equals(settleCurrency(intent))) {
+            declarations.recordCollection(intent.getMerchantNo(), intent.getMerchantName(), intent.getIntentNo(),
+                    intent.getAmountMinor(), intent.getCurrency(), intent.getCountry());
+        }
     }
 
     /**

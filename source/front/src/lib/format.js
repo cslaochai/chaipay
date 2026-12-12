@@ -514,3 +514,99 @@ export function reasonText(v) {
   Object.entries(STRATEGY).forEach(([k, t]) => { s = s.split(k).join(t) })
   return s.replace(/(\d+(?:\.\d+)?)\s*bps/g, '$1 个基点')
 }
+
+// ---------------------------------------------------------------- 交易链路
+
+/** 支付方式：CARD / WALLET / BANK_TRANSFER / CHAIPAY */
+export const PAYMENT_METHOD = {
+  CARD: '银行卡', WALLET: '电子钱包', BANK_TRANSFER: '银行转账', CHAIPAY: '财付宝钱包'
+}
+
+export function paymentMethodText(v) {
+  return PAYMENT_METHOD[v] || v || '-'
+}
+
+/** 换汇成交类型：结汇 / 售汇 / 平台买入 / 平台卖出 */
+export const FX_DEAL_TYPE = { SETTLE: '结汇', SALE: '售汇', BUY: '平台买入', SELL: '平台卖出' }
+
+export function fxDealTypeText(v) {
+  return FX_DEAL_TYPE[v] || v || '-'
+}
+
+/** 涉外申报方式：平台代申报 / 商户自行申报 */
+export const DECLARE_TYPE = { AGENT: '平台代申报', SELF: '商户自行申报' }
+
+export function declareTypeText(v) {
+  return DECLARE_TYPE[v] || v || '-'
+}
+
+/** 商户回调事件类型：事件名是网关协议原词，界面只出中文含义 */
+export const NOTIFY_EVENT = {
+  'payment.pending': '支付待处理',
+  'payment.captured': '收款成功',
+  'payment.failed': '支付失败',
+  'payment.canceled': '支付撤销',
+  'payment.unknown': '状态未知',
+  'payment.3ds_required': '需 3DS 验证',
+  'refund.succeeded': '退款成功',
+  'dispute.opened': '拒付开案',
+  'settlement.paid': '结算已打款',
+  'merchant.payout': '商户出款',
+  'merchant.payout.submitted': '出款已提交',
+  'merchant.payout.success': '出款成功',
+  'merchant.payout.reversed': '出款冲正',
+  'settlement.reserve.held': '保证金扣留',
+  'settlement.reserve.released': '保证金释放'
+}
+
+export function notifyEventText(v) {
+  return NOTIFY_EVENT[v] || v || '-'
+}
+
+/**
+ * 链路节点 extra 字段名 -> 中文标签。
+ * 后端把散落在各段的明细以 key-value 透到前端，这里统一翻成中文；
+ * 未收录的新字段兜底回显原 key，不编造译名。
+ */
+export const TRACE_EXTRA_LABEL = {
+  intentNo: '支付单号', orderNo: '商户订单号', merchantNo: '商户编号', country: '国家/地区',
+  paymentMethod: '支付方式', cardBin: '卡号 BIN',
+  decision: '风控结论',
+  quoteNo: '报价单号', midRate: '中间价', clientRate: '客户成交价', spreadBps: '点差（基点）',
+  expiresAt: '报价过期时间', lockedRate: '锁定汇率',
+  dealNo: '成交单号', dealType: '成交类型', base: '基准币种', quote: '报价币种', rate: '成交汇率',
+  converted: '换算金额', valueDate: '起息日', voucherNo: '记账凭证号', bankRef: '银行参考号',
+  attemptNo: '通道尝试号', channelCode: '通道编码', channelName: '通道名称', channelRef: '通道流水号',
+  declineCode: '拒付码', latencyMs: '耗时（毫秒）', routeReason: '路由理由',
+  settleCurrency: '结算币种', settleAmount: '结算金额', fee: '商户手续费', channelCost: '通道成本',
+  platformFee: '平台净收入',
+  declarationNo: '申报单号', tradeCode: '交易编码', usdAmount: '折美元金额', declareType: '申报方式',
+  batchNo: '清算批次号', settleDate: '清算日期', itemCount: '笔数', gross: '毛额', net: '净额',
+  payoutNo: '打款单号', settleAccountNo: '结算账号', bankReceiptNo: '银行回执号', failReason: '失败原因',
+  eventId: '事件 ID', eventType: '事件类型', retryCount: '重试次数'
+}
+
+export function traceExtraLabel(k) {
+  return TRACE_EXTRA_LABEL[k] || k
+}
+
+/** 按字段名翻译取值：代码类字段复用既有字典，纯数字字段补上单位，其余原样回显 */
+export function traceExtraValue(k, v) {
+  if (v === null || v === undefined || v === '') return '-'
+  switch (k) {
+    case 'country': return countryText(v)
+    case 'paymentMethod': return paymentMethodText(v)
+    case 'channelCode': return channelName(v)
+    case 'decision': return statusText(v)
+    case 'dealType': return fxDealTypeText(v)
+    case 'base':
+    case 'quote':
+    case 'settleCurrency': return currencyText(v)
+    case 'declareType': return declareTypeText(v)
+    case 'eventType': return notifyEventText(v)
+    case 'spreadBps': return `${v} 个基点`
+    case 'latencyMs': return `${v} ms`
+    case 'routeReason': return reasonText(v)
+    default: return v
+  }
+}

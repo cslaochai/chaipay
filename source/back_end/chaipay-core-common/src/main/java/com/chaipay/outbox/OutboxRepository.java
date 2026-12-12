@@ -33,6 +33,13 @@ public interface OutboxRepository extends BaseRepository<OutboxEvent> {
                 .eq(OutboxEvent::getEventId, eventId)));
     }
 
+    /** 按业务单号查事件，链路追踪看「这笔单通知出去了没有」。 */
+    default List<OutboxEvent> findByRefNoOrderByIdDesc(String refNo) {
+        return selectList(Wrappers.<OutboxEvent>lambdaQuery()
+                .eq(OutboxEvent::getRefNo, refNo)
+                .orderByDesc(OutboxEvent::getId));
+    }
+
     /** 商户侧事件日志：报文里带商户号的最近 30 条。 */
     default List<OutboxEvent> findTop30ByPayloadContainingOrderByIdDesc(String payload) {
         return selectList(Wrappers.<OutboxEvent>lambdaQuery()

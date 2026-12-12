@@ -4,6 +4,8 @@ import com.chaipay.common.enums.Enums;
 import com.chaipay.common.exception.BizException;
 import com.chaipay.open.wallet.trade.entity.ChaipayTrade;
 import com.chaipay.open.wallet.trade.repository.ChaipayTradeRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,6 +28,8 @@ import java.util.function.Supplier;
 @RestController
 @RequestMapping("/openapi/chaipay")
 public class ChaipayGatewayController {
+
+    private static final Logger log = LoggerFactory.getLogger(ChaipayGatewayController.class);
 
     private final ChaipayGatewayService gateway;
     private final ChaipayTradeRepository trades;
@@ -155,6 +159,10 @@ public class ChaipayGatewayController {
         } catch (BizException e) {
             return error("40004", e.getMessage());
         } catch (Exception e) {
+            // 对外只回「系统异常」，是因为开放协议不能把堆栈吐给商户；
+            // 但服务端必须留痕：MyBatisSystemException 这类包装异常 message 恒为 null，
+            // 不打日志的话调用方永远只看到一句「系统异常：null」，无从排查。
+            log.error("chaipay 网关处理失败", e);
             return error("20000", "系统异常：" + e.getMessage());
         }
     }

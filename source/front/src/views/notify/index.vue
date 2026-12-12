@@ -6,7 +6,7 @@ import DetailDialog from '@/components/DetailDialog.vue'
 import PaymentDetailDialog from '@/components/PaymentDetailDialog.vue'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
-import { statusText, statusType, time } from '@/lib/format'
+import { statusText, statusType, time, notifyEventText } from '@/lib/format'
 
 const tab = ref('tasks')
 const loading = ref(false)
@@ -48,11 +48,11 @@ function showTask(row) {
 function showEvent(row) {
   detail.title = '事件投递详情'
   detail.subject = row.eventId
-  detail.subtitle = row.eventType
+  detail.subtitle = notifyEventText(row.eventType)
   detail.status = { text: statusText(row.status), type: statusType(row.status) }
   detail.fields = [
     { label: '事件ID', value: row.eventId, mono: true },
-    { label: '事件类型', value: row.eventType },
+    { label: '事件类型', value: notifyEventText(row.eventType) },
     { label: '关联单号', value: row.refNo, mono: true },
     { label: '状态', value: statusText(row.status) },
     { label: '重试次数', value: row.retryCount },
@@ -232,7 +232,9 @@ onMounted(load)
         <el-tab-pane :label="`事件投递（${eventList.length}）`" name="outbox">
           <el-table v-loading="loading" :data="eventRows" size="small" stripe>
             <el-table-column class-name="font-mono no-cell" prop="eventId" label="事件ID" min-width="220" />
-            <el-table-column prop="eventType" label="事件类型" width="180" />
+            <el-table-column label="事件类型" width="180">
+              <template #default="{ row }">{{ notifyEventText(row.eventType) }}</template>
+            </el-table-column>
             <el-table-column label="关联单号" min-width="190">
               <template #default="{ row }">
                 <el-button v-if="String(row.refNo).startsWith('PAY')" link type="primary" @click="goPayment(row.refNo)">

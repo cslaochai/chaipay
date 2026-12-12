@@ -171,7 +171,7 @@ onUnmounted(() => timer && clearInterval(timer))
                 <span class="font-mono">{{ shortNo(row.intentNo) }}</span>
               </template>
             </el-table-column>
-            <el-table-column prop="merchantName" label="商户" width="132" show-overflow-tooltip />
+            <el-table-column prop="merchantName" label="商户" min-width="132" show-overflow-tooltip />
             <el-table-column label="金额" width="108" align="right">
               <template #default="{ row }">
                 <span class="num">{{ amount(row.amountMinor, row.currency) }}</span>

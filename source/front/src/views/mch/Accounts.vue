@@ -3,7 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import mchApi from '@/api/mch'
 import { auth, hasPerm } from '@/lib/auth'
-import { decimals, mccText, money, riskText, time } from '@/lib/format'
+import { decimals, mccText, money, notifyEventText, riskText, time } from '@/lib/format'
 
 /**
  * 商户账户与结算。
@@ -469,7 +469,7 @@ async function copy(text, label) {
           </div>
           <el-table v-loading="eventsLoading" :data="events" size="small" stripe>
             <el-table-column label="事件类型" min-width="170">
-              <template #default="{ row }"><span class="mono">{{ row.eventType }}</span></template>
+              <template #default="{ row }">{{ notifyEventText(row.eventType) }}</template>
             </el-table-column>
             <el-table-column label="关联单号" min-width="200" show-overflow-tooltip>
               <template #default="{ row }"><span class="mono">{{ row.refNo }}</span></template>

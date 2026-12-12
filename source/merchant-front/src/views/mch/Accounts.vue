@@ -399,7 +399,7 @@ async function copy(text, label) {
               <template #default="{ row }"><span class="mono">{{ row.username }}</span></template>
             </el-table-column>
             <el-table-column label="姓名" width="100" prop="realName" />
-            <el-table-column label="角色" width="130" prop="roleName" />
+            <el-table-column label="角色" min-width="130" prop="roleName" />
             <el-table-column label="状态" width="80">
               <template #default="{ row }">
                 <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'info'" size="small">
@@ -550,10 +550,6 @@ async function copy(text, label) {
 </template>
 
 <style scoped>
-.mch-page {
-  max-width: 1280px;
-}
-
 .fund-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

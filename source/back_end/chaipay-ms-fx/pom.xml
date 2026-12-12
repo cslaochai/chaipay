@@ -30,6 +30,11 @@
         <groupId>com.chaipay</groupId>
         <artifactId>chaipay-ms-merchant</artifactId>
       </dependency>
+    <!-- 交割要落复式分录：跨币种拆成卖币种、买币种两笔，各自借贷平衡 -->
+    <dependency>
+      <groupId>com.chaipay</groupId>
+      <artifactId>chaipay-ms-ledger</artifactId>
+    </dependency>
 
   </dependencies>
 

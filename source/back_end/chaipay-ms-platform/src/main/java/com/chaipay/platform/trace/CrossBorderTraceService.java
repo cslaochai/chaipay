@@ -1,9 +1,16 @@
 package com.chaipay.platform.trace;
 
+import com.chaipay.common.enums.Enums;
 import com.chaipay.common.exception.BizException;
+import com.chaipay.fx.entity.Declaration;
+import com.chaipay.fx.entity.FxDeal;
 import com.chaipay.fx.entity.FxQuote;
+import com.chaipay.fx.repository.DeclarationRepository;
+import com.chaipay.fx.repository.FxDealRepository;
 import com.chaipay.fx.repository.FxQuoteRepository;
 import com.chaipay.open.gateway.ChaipaySign;
+import com.chaipay.outbox.OutboxEvent;
+import com.chaipay.outbox.OutboxRepository;
 import com.chaipay.payment.entity.PaymentAttempt;
 import com.chaipay.payment.entity.PaymentIntent;
 import com.chaipay.payment.repository.PaymentAttemptRepository;
@@ -28,10 +35,10 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * 跨境交易全链路聚合：把散在五张表里的七段状态按一笔单拼成时间轴。
+ * 跨境交易全链路聚合：把散在多张表里的分段状态按一笔单拼成时间轴。
  *
- * <p>只读聚合，不改任何状态。某一段没发生（还没清算、没打款）就不出节点，
- * 前端据此判断「卡在哪一段」，不需要再回头翻五张表。
+ * <p>只读聚合，不改任何状态。某一段没发生（没成交、没申报、还没清算）就不出节点，
+ * 前端据此判断「卡在哪一段」，不需要再回头翻七八张表。
  */
 @Service
 public class CrossBorderTraceService {
@@ -44,6 +51,9 @@ public class CrossBorderTraceService {
     private final PaymentIntentRepository intents;
     private final PaymentAttemptRepository attempts;
     private final FxQuoteRepository quotes;
+    private final FxDealRepository deals;
+    private final DeclarationRepository declarations;
+    private final OutboxRepository outbox;
     private final SettlementItemRepository items;
     private final SettlementBatchRepository batches;
     private final SettlementPayoutRepository payouts;
@@ -52,6 +62,9 @@ public class CrossBorderTraceService {
     public CrossBorderTraceService(PaymentIntentRepository intents,
                                    PaymentAttemptRepository attempts,
                                    FxQuoteRepository quotes,
+                                   FxDealRepository deals,
+                                   DeclarationRepository declarations,
+                                   OutboxRepository outbox,
                                    SettlementItemRepository items,
                                    SettlementBatchRepository batches,
                                    SettlementPayoutRepository payouts,
@@ -59,6 +72,9 @@ public class CrossBorderTraceService {
         this.intents = intents;
         this.attempts = attempts;
         this.quotes = quotes;
+        this.deals = deals;
+        this.declarations = declarations;
+        this.outbox = outbox;
         this.items = items;
         this.batches = batches;
         this.payouts = payouts;
@@ -80,16 +96,19 @@ public class CrossBorderTraceService {
         nodes.add(createNode(intent));
         riskNode(intent).ifPresent(nodes::add);
         fxNode(intent).ifPresent(nodes::add);
+        dealNode(intent).ifPresent(nodes::add);
         for (PaymentAttempt attempt : tryList) {
             nodes.add(attemptNode(attempt));
         }
         captureNode(intent).ifPresent(nodes::add);
+        declarationNode(intentNo).ifPresent(nodes::add);
 
         String batchNo = resolveBatchNo(intentNo, tryList);
         if (batchNo != null) {
             batchNode(batchNo).ifPresent(nodes::add);
         }
         payoutNode(intentNo).ifPresent(nodes::add);
+        notifyNode(intentNo).ifPresent(nodes::add);
         return new CrossBorderTraceVO(intent, nodes);
     }
 
@@ -155,6 +174,44 @@ public class CrossBorderTraceService {
                 fmt(intent.getCreatedAt()), detail, null, null, extra));
     }
 
+    /**
+     * 换汇成交与交割：锁汇只是锁住价格，成交才真正换掉币种，交割才动账。
+     * 这一段没出现，说明商户用的是通道自动换汇，没有走平台的换汇台。
+     */
+    private Optional<CrossBorderTraceVO.Node> dealNode(PaymentIntent intent) {
+        if (intent.getFxQuoteNo() == null) {
+            return Optional.empty();
+        }
+        FxDeal deal = deals.findByQuoteNo(intent.getFxQuoteNo()).orElse(null);
+        if (deal == null) {
+            return Optional.empty();
+        }
+        Map<String, String> extra = new LinkedHashMap<>();
+        extra.put("dealNo", deal.getDealNo());
+        extra.put("dealType", deal.getDealType().name());
+        extra.put("base", deal.getBaseCurrency());
+        extra.put("quote", deal.getQuoteCurrency());
+        extra.put("rate", plain(deal.getRate()));
+        extra.put("converted", plain(java.math.BigDecimal.valueOf(deal.getConvertedMinor())));
+        extra.put("valueDate", deal.getValueDate() == null ? "" : deal.getValueDate().toString());
+        if (deal.getVoucherNo() != null) {
+            extra.put("voucherNo", deal.getVoucherNo());
+        }
+        if (deal.getBankRef() != null) {
+            extra.put("bankRef", deal.getBankRef());
+        }
+
+        String detail = "成交 " + deal.getDealNo() + "（" + deal.getDealType().name() + "），"
+                + deal.getBaseCurrency() + "→" + deal.getQuoteCurrency()
+                + "，汇率 " + plain(deal.getRate())
+                + "，起息日 " + (deal.getValueDate() == null ? "未定" : deal.getValueDate())
+                + (deal.getStatus() == Enums.FxDealStatus.SUCCESS
+                    ? "，已交割，记账批次 " + deal.getVoucherNo()
+                    : "，待交割");
+        return Optional.of(new CrossBorderTraceVO.Node("FX_DEAL", "换汇交割", deal.getStatus().name(),
+                fmt(deal.getCreatedAt()), detail, deal.getAmountMinor(), deal.getBaseCurrency(), extra));
+    }
+
     private CrossBorderTraceVO.Node attemptNode(PaymentAttempt attempt) {
         Map<String, String> extra = new LinkedHashMap<>();
         extra.put("attemptNo", attempt.getAttemptNo());
@@ -202,6 +259,33 @@ public class CrossBorderTraceService {
         return Optional.of(new CrossBorderTraceVO.Node("CAPTURE", "请款入账", "CAPTURED",
                 fmt(intent.getCapturedAt()), detail, intent.getSettleAmountMinor(),
                 intent.getSettleCurrency(), extra));
+    }
+
+    /**
+     * 涉外收付申报：跨境收款在请款成功时生成，走到这里说明合规动作已经落库。
+     */
+    private Optional<CrossBorderTraceVO.Node> declarationNode(String intentNo) {
+        Declaration d = declarations.findByBizTypeAndRefNo(Enums.DeclarationBizType.COLLECTION, intentNo)
+                .orElse(null);
+        if (d == null) {
+            return Optional.empty();
+        }
+        Map<String, String> extra = new LinkedHashMap<>();
+        extra.put("declarationNo", d.getDeclarationNo());
+        extra.put("tradeCode", d.getTradeCode());
+        extra.put("usdAmount", ChaipaySign.toMajor(d.getAmountUsdMinor(), "USD"));
+        extra.put("declareType", d.getDeclareType());
+        if (d.getBankRef() != null) {
+            extra.put("bankRef", d.getBankRef());
+        }
+        String detail = "申报单 " + d.getDeclarationNo() + "，国际收支交易编码 " + d.getTradeCode()
+                + "，折美元 " + ChaipaySign.toMajor(d.getAmountUsdMinor(), "USD")
+                + "，申报方式 " + d.getDeclareType()
+                + (d.getStatus() == Enums.DeclarationStatus.ACCEPTED ? "，银行已受理"
+                    : d.getStatus() == Enums.DeclarationStatus.SUBMITTED ? "，已报送待受理" : "，待报送");
+        return Optional.of(new CrossBorderTraceVO.Node("DECLARATION", "涉外申报", d.getStatus().name(),
+                fmt(d.getSubmittedAt() == null ? d.getCreatedAt() : d.getSubmittedAt()),
+                detail, d.getAmountMinor(), d.getCurrency(), extra));
     }
 
     private Optional<CrossBorderTraceVO.Node> batchNode(String batchNo) {
@@ -254,6 +338,27 @@ public class CrossBorderTraceService {
         return Optional.of(new CrossBorderTraceVO.Node("PAYOUT", "结算出款", payout.getStatus().name(),
                 fmt(payout.getCompletedAt() == null ? payout.getSubmittedAt() : payout.getCompletedAt()),
                 detail, payout.getNetMinor(), payout.getCurrency(), extra));
+    }
+
+    /**
+     * 商户回调：外盒事件是否已真正送到商户 webhook，看状态与重试次数就知道卡在哪。
+     */
+    private Optional<CrossBorderTraceVO.Node> notifyNode(String intentNo) {
+        List<OutboxEvent> events = outbox.findByRefNoOrderByIdDesc(intentNo);
+        if (events.isEmpty()) {
+            return Optional.empty();
+        }
+        OutboxEvent event = events.get(0);
+        Map<String, String> extra = new LinkedHashMap<>();
+        extra.put("eventId", event.getEventId());
+        extra.put("eventType", event.getEventType());
+        extra.put("retryCount", String.valueOf(event.getRetryCount()));
+        String detail = "事件 " + event.getEventType() + " 当前 " + event.getStatus().name()
+                + "，重试 " + event.getRetryCount() + " 次"
+                + (event.getSentAt() == null ? "，尚未送达" : "，送达时间 " + fmt(event.getSentAt()));
+        return Optional.of(new CrossBorderTraceVO.Node("NOTIFY", "商户通知", event.getStatus().name(),
+                fmt(event.getSentAt() == null ? event.getCreatedAt() : event.getSentAt()),
+                detail, null, null, extra));
     }
 
     // ---------------------------------------------------------------- 辅助

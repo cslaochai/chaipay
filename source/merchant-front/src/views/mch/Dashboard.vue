@@ -163,10 +163,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.mch-page {
-  max-width: 1280px;
-}
-
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

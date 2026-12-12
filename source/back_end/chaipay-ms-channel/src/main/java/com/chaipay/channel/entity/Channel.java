@@ -69,8 +69,14 @@ public class Channel {
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createdAt = LocalDateTime.now();
 
-    /** 是否可参与通用路由，null 视为可路由。 */
-    public boolean isRoutable() {
+    /**
+     * 是否可参与通用路由，null 视为可路由。
+     *
+     * <p>不叫 isRoutable：字段是包装类型 Boolean，Lombok 已生成 getRoutable()，
+     * 再补一个 boolean isRoutable() 会让 MyBatis 的 Reflector 判成「同一属性两个不同类型 getter」，
+     * 通道表写入时绑参直接抛 ReflectionException。
+     */
+    public boolean routingAllowed() {
         return routable == null || routable;
     }
 

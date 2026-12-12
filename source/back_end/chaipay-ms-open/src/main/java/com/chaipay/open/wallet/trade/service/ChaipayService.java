@@ -92,7 +92,7 @@ public class ChaipayService {
      */
     public ChaipayTradeVO query(String intentNo) {
         ChaipayTrade trade = requireTrade(intentNo);
-        if (!trade.isApplied()) {
+        if (!trade.appliedConfirmed()) {
             Map<String, String> response = client.query(intentNo);
             if (Enums.ChaipayTradeStatus.TRADE_SUCCESS.name().equals(response.get("trade_status"))) {
                 applyPaid(trade, response.get("total_amount"), response.get("buyer_id"), response.get("gmt_payment"));
@@ -170,7 +170,7 @@ public class ChaipayService {
         if (!Enums.ChaipayTradeStatus.TRADE_SUCCESS.name().equals(params.get("trade_status"))) {
             return "success";
         }
-        if (trade.isApplied()) {
+        if (trade.appliedConfirmed()) {
             return "success";
         }
         try {

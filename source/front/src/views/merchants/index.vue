@@ -385,7 +385,7 @@ onMounted(async () => {
     <el-card class="table-card" shadow="never">
       <el-table v-loading="loading" :data="list" size="small" stripe class="merchant-table">
         <el-table-column class-name="font-mono" prop="merchantNo" label="商户号" width="116" />
-        <el-table-column prop="name" label="商户名称" width="240" show-overflow-tooltip />
+        <el-table-column prop="name" label="商户名称" min-width="240" show-overflow-tooltip />
         <el-table-column label="注册地 / 行业" width="150" show-overflow-tooltip>
           <template #default="{ row }">
             {{ countryText(row.country) }}<span class="muted"> · {{ mccText(row.mcc) }}</span>

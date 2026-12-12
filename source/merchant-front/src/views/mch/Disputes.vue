@@ -145,10 +145,6 @@ function overdue(row) {
 </template>
 
 <style scoped>
-.mch-page {
-  max-width: 1280px;
-}
-
 .alert {
   padding: 6px 14px;
   border-radius: 6px;
