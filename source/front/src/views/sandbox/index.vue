@@ -32,8 +32,8 @@ const form = reactive({
 
 /** 直连发卡行的通道：填卡号才走真实授权，能触发 3DS 挑战 */
 const CARD_CHANNELS = [
-  { code: 'CSBANK_CN', label: 'CS Bank 境内卡收单（CNY）' },
-  { code: 'CSBANK_OS', label: 'CS Bank 境外卡收单（USD 等）' }
+  { code: 'CHAIBANK_CN', label: 'ChaiBank 境内卡收单（CNY）' },
+  { code: 'CHAIBANK_OS', label: 'ChaiBank 境外卡收单（USD 等）' }
 ]
 
 const challenge = reactive({ open: false, otp: '123456', busy: false, result: '' })
@@ -100,7 +100,7 @@ function resetOrderNo() {
 
 /** 演示卡：境内卡 1500 元，正好越过 1000 元门槛触发 3DS 挑战 */
 function fillDemoCard() {
-  form.channelCode = 'CSBANK_CN'
+  form.channelCode = 'CHAIBANK_CN'
   form.cardNo = '4242424242424242'
   form.expiry = '1230'
   form.cardBin = '424242'

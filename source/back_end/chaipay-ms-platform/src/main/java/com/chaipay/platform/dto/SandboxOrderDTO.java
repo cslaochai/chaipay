@@ -13,7 +13,7 @@ package com.chaipay.platform.dto;
  * @param paymentMethod  支付方式，空按 CARD
  * @param autoCapture    是否受理即请款
  * @param autoRetry      首次失败是否换通道重试
- * @param channelCode    指定通道，如 CSBANK_CN；空则按策略路由
+ * @param channelCode    指定通道，如 CHAIBANK_CN；空则按策略路由
  * @param cardNo         卡号，填了才走真实发卡行授权
  * @param expiry         有效期 MMYY
  * @param ecom           是否电商（无卡）交易

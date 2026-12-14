@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS reason_code (
   id          BIGINT       NOT NULL COMMENT '主键',
   code        VARCHAR(64)  NOT NULL COMMENT '平台统一码',
   scope       VARCHAR(16)  NOT NULL COMMENT 'AUTH / PAYOUT / CHARGEBACK / CHANNEL',
-  source      VARCHAR(32)  NOT NULL COMMENT '来源系统 CSBANK / VISA / MASTERCARD / UPOP',
+  source      VARCHAR(32)  NOT NULL COMMENT '来源系统 CHAIBANK / VISA / MASTERCARD / UPOP',
   source_code VARCHAR(32)  NOT NULL COMMENT '来源原始码',
   title       VARCHAR(64)  NOT NULL COMMENT '中文标题',
   description VARCHAR(255) DEFAULT NULL COMMENT '说明',

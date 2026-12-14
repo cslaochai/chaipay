@@ -1,4 +1,4 @@
-package com.chaipay.channel.csbank;
+package com.chaipay.channel.chaibank;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
@@ -21,12 +21,12 @@ import java.util.Base64;
  * <p>银行用私钥对响应体签名，放在 {@code X-Bank-Signature}；这里用钉在配置里的银行公钥验。
  * 验不过直接抛异常——宁可当这笔失败，也不能拿一条被改过的应答码去入账。
  */
-public class CsBankResponseVerifier implements ClientHttpRequestInterceptor {
+public class ChaiBankResponseVerifier implements ClientHttpRequestInterceptor {
 
     private final PublicKey bankPublicKey;
     private final String expectedKeyId;
 
-    public CsBankResponseVerifier(CsBankProperties properties) {
+    public ChaiBankResponseVerifier(ChaiBankProperties properties) {
         this.bankPublicKey = loadPublicKey(properties.bankPublicKey());
         this.expectedKeyId = properties.bankKeyId();
     }

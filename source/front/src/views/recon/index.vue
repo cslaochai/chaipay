@@ -26,7 +26,7 @@ const bankDiffs = ref([])
 
 const codes = ref([])
 const codeScope = ref('')
-const tester = reactive({ source: 'CSBANK', sourceCode: '51', result: null })
+const tester = reactive({ source: 'CHAIBANK', sourceCode: '51', result: null })
 
 const { page: excPage, size: excSize, total: excTotal, rows: excRows } = usePager(exceptions)
 const { page: recPage, size: recSize, total: recTotal, rows: recRows } = usePager(records)
@@ -320,7 +320,7 @@ const DIFF_TEXT = { BANK_ONLY: '银行有平台无', PLATFORM_ONLY: '平台有�
             <el-button v-perm="'settlement:run'" size="small" type="primary" :loading="bankLoading" @click="fetchBank">
               拉取并对账
             </el-button>
-            <span class="muted">从 CS Bank 拉 HDR/DTL/TRL 文件，先核头尾与校验值，再按业务单号逐笔勾对</span>
+            <span class="muted">从 ChaiBank 拉 HDR/DTL/TRL 文件，先核头尾与校验值，再按业务单号逐笔勾对</span>
           </div>
 
           <el-table v-loading="bankLoading" :data="bankFiles" size="small" stripe>

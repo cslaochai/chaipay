@@ -1,4 +1,4 @@
-package com.chaipay.channel.csbank;
+package com.chaipay.channel.chaibank;
 
 import org.springframework.boot.web.client.ClientHttpRequestFactories;
 import org.springframework.boot.web.client.ClientHttpRequestFactorySettings;
@@ -8,13 +8,13 @@ import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 /**
- * CS Bank 适配配置：一个带超时的 RestClient，超时短一点，
+ * ChaiBank 适配配置：一个带超时的 RestClient，超时短一点，
  * 银行慢不能把平台的线程池一起拖死。
  *
- * <p>CsBankProperties 由启动类的 @ConfigurationPropertiesScan 扫描注册，这里不再重复声明。
+ * <p>ChaiBankProperties 由启动类的 @ConfigurationPropertiesScan 扫描注册，这里不再重复声明。
  */
 @Configuration
-public class CsBankConfig {
+public class ChaiBankConfig {
 
     /**
      * 银行调用专用 RestClient。
@@ -22,8 +22,8 @@ public class CsBankConfig {
      * @param properties 连接参数
      * @return RestClient
      */
-    @Bean("csBankRestClient")
-    public RestClient csBankRestClient(CsBankProperties properties) {
+    @Bean("chaiBankRestClient")
+    public RestClient chaiBankRestClient(ChaiBankProperties properties) {
         ClientHttpRequestFactory factory = ClientHttpRequestFactories.get(
                 ClientHttpRequestFactorySettings.DEFAULTS
                         .withConnectTimeout(java.time.Duration.ofMillis(properties.connectTimeout()))
@@ -33,11 +33,11 @@ public class CsBankConfig {
                 .requestFactory(factory);
         // 配了私钥才签名：本机不配也能联调，配了之后银行侧一律验签
         if (properties.signed()) {
-            builder.requestInterceptor(new CsBankSigner(properties));
+            builder.requestInterceptor(new ChaiBankSigner(properties));
         }
         // 配了银行公钥才验响应；不配则兼容老版本银行
         if (properties.verifiesResponse()) {
-            builder.requestInterceptor(new CsBankResponseVerifier(properties));
+            builder.requestInterceptor(new ChaiBankResponseVerifier(properties));
         }
         return builder.build();
     }

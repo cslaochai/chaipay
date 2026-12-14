@@ -101,7 +101,7 @@ public class ChaipayClient {
      *
      * @param cardNo      卡号，只在本单内使用，不落库
      * @param expiry      有效期 MMYY
-     * @param channelCode 指定通道，如 CSBANK_CN；空则按策略路由
+     * @param channelCode 指定通道，如 CHAIBANK_CN；空则按策略路由
      * @param ecom        是否电商（无卡）交易，决定发卡行是否强制 3DS
      */
     public Map<String, String> crossBorderPrecreate(String outTradeNo, String totalAmount, String currency,

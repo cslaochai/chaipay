@@ -43,14 +43,14 @@ public class PayoutService {
     private final SettlementItemRepository batchItems;
     private final LedgerService ledgerService;
     private final OutboxService outbox;
-    private final com.chaipay.channel.csbank.CsBankService csBank;
+    private final com.chaipay.channel.chaibank.ChaiBankService chaiBank;
 
     public PayoutService(SettlementPayoutRepository payouts, PayoutItemRepository payoutItems,
                          PayoutApprovalRepository approvalRepo,
                          PayoutScheduleRepository schedules,
                          SettlementItemRepository batchItems,
                          LedgerService ledgerService, OutboxService outbox,
-                         com.chaipay.channel.csbank.CsBankService csBank) {
+                         com.chaipay.channel.chaibank.ChaiBankService chaiBank) {
         this.payouts = payouts;
         this.payoutItems = payoutItems;
         this.approvalRepo = approvalRepo;
@@ -58,7 +58,7 @@ public class PayoutService {
         this.batchItems = batchItems;
         this.ledgerService = ledgerService;
         this.outbox = outbox;
-        this.csBank = csBank;
+        this.chaiBank = chaiBank;
     }
 
     /**
@@ -209,7 +209,7 @@ public class PayoutService {
         payout.setSubmittedAt(LocalDateTime.now());
         // 真正把钱交给银行：指令号直接复用平台出款单号，两边一一对应；
         // 银行没起时退回占位回执，单子仍停在 SUBMITTED，由同步任务或人工收尾
-        var submit = csBank.submitPayout(payout.getPayoutNo(), payout.getMerchantNo(), payout.getCurrency(),
+        var submit = chaiBank.submitPayout(payout.getPayoutNo(), payout.getMerchantNo(), payout.getCurrency(),
                 amount, payout.getSettleAccountNo());
         payout.setBankReceiptNo(submit.receiptNo() != null ? submit.receiptNo() : IdGen.next("BRC"));
         if (!submit.submitted()) {

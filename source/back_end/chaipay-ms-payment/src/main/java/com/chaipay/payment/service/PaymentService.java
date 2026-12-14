@@ -191,7 +191,7 @@ public class PaymentService {
         int maxAttempts = req.autoRetry() ? MAX_AUTO_RETRY : 1;
         String lastFail = null;
 
-        // 收银台锁定通道（如 CSBANK_CN）时不走路由：既不能换通道，也不能翻倍扣款
+        // 收银台锁定通道（如 CHAIBANK_CN）时不走路由：既不能换通道，也不能翻倍扣款
         RouteDecisionDTO forced = forcedDecision(req.channelCode());
         if (forced != null) {
             maxAttempts = 1;

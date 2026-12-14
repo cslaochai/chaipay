@@ -51,15 +51,15 @@ public class SettlementService {
     private final LedgerEntryMapper entries;
     private final OutboxService outbox;
     private final PayoutScheduleRepository schedules;
-    private final com.chaipay.channel.csbank.CsBankService csBank;
-    private final com.chaipay.channel.csbank.CsBankProperties csBankProperties;
+    private final com.chaipay.channel.chaibank.ChaiBankService chaiBank;
+    private final com.chaipay.channel.chaibank.ChaiBankProperties chaiBankProperties;
 
     public SettlementService(PaymentAttemptRepository attempts, PaymentIntentRepository intents,
                              SettlementBatchRepository batches, SettlementItemRepository items,
                              LedgerService ledgerService, LedgerEntryMapper entries, OutboxService outbox,
                              PayoutScheduleRepository schedules,
-                             com.chaipay.channel.csbank.CsBankService csBank,
-                             com.chaipay.channel.csbank.CsBankProperties csBankProperties) {
+                             com.chaipay.channel.chaibank.ChaiBankService chaiBank,
+                             com.chaipay.channel.chaibank.ChaiBankProperties chaiBankProperties) {
         this.attempts = attempts;
         this.intents = intents;
         this.batches = batches;
@@ -68,8 +68,8 @@ public class SettlementService {
         this.entries = entries;
         this.outbox = outbox;
         this.schedules = schedules;
-        this.csBank = csBank;
-        this.csBankProperties = csBankProperties;
+        this.chaiBank = chaiBank;
+        this.chaiBankProperties = chaiBankProperties;
     }
 
     /**
@@ -206,13 +206,13 @@ public class SettlementService {
      * @param batch 批次
      */
     private void creditBank(SettlementBatch batch) {
-        if (!csBank.enabled()) {
+        if (!chaiBank.enabled()) {
             batch.setStatus(Enums.SettlementStatus.BANK_CREDITED);
             batch.setFailReason("未启用银行对接，按单账模式清算");
             batches.updateById(batch);
             return;
         }
-        boolean ok = csBank.creditSettlement(batch.getBatchNo(), batch.getCurrency(), batch.getNetMinor());
+        boolean ok = chaiBank.creditSettlement(batch.getBatchNo(), batch.getCurrency(), batch.getNetMinor());
         if (!ok) {
             batch.setFailReason("银行入账未确认，等待重试");
             batches.updateById(batch);
@@ -221,7 +221,7 @@ public class SettlementService {
         }
         batch.setStatus(Enums.SettlementStatus.BANK_CREDITED);
         batch.setBankCreditedAt(java.time.LocalDateTime.now());
-        batch.setBankAccountNo(csBankProperties.settleAccount());
+        batch.setBankAccountNo(chaiBankProperties.settleAccount());
         batch.setFailReason(null);
         batches.updateById(batch);
         log.info("settlement bank credited batchNo={} account={}", batch.getBatchNo(), batch.getBankAccountNo());

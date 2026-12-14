@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 差错码字典铺底：CS Bank 与三家卡组织的常用码。
+ * 差错码字典铺底：ChaiBank 与三家卡组织的常用码。
  *
  * <p>只铺最小可用集合，够把出款退票和授权拒绝翻译成人话；
  * 真接卡组织时按对账单里的码逐条补，不追求一次铺全。
@@ -35,18 +35,18 @@ public class ReasonCodeSeedData implements CommandLineRunner {
             return;
         }
         List<ReasonCode> rows = List.of(
-                // CS Bank 出款退汇
-                row("RC-PAYEE-MISMATCH", "PAYOUT", "CSBANK", "R01", "账户名与账号不符",
+                // ChaiBank 出款退汇
+                row("RC-PAYEE-MISMATCH", "PAYOUT", "CHAIBANK", "R01", "账户名与账号不符",
                         "收款户名与账号在银行侧校验不通过，资金原路退回", "让商户核对收款账户信息后重发"),
-                row("RC-AMOUNT-INVALID", "PAYOUT", "CSBANK", "R02", "金额校验不通过",
+                row("RC-AMOUNT-INVALID", "PAYOUT", "CHAIBANK", "R02", "金额校验不通过",
                         "银行侧金额规则校验失败（联调环境为能被 97 整除即失败）", "核对金额精度与手续费口径"),
-                // CS Bank 授权应答
-                row("RC-APPROVED", "AUTH", "CSBANK", "00", "授权批准", "发卡行同意该笔授权", "正常请款"),
-                row("RC-DECLINED", "AUTH", "CSBANK", "05", "不予承兑", "发卡行拒绝，未给出具体原因", "联系持卡人换卡或改用其他支付方式"),
-                row("RC-INVALID-CARD", "AUTH", "CSBANK", "14", "卡号无效", "卡号校验位或发卡行 BIN 不通过", "提示持卡人核对卡号"),
-                row("RC-INSUFFICIENT", "AUTH", "CSBANK", "51", "余额不足", "可用额度不足", "提示持卡人更换卡或降低金额"),
-                row("RC-LIMIT-EXCEEDED", "AUTH", "CSBANK", "61", "超出单笔限额", "超过发卡行单笔限额", "拆分订单或改用其他通道"),
-                row("RC-ISSUER-DOWN", "AUTH", "CSBANK", "91", "发卡行系统不可用", "发卡行暂时无法处理", "稍后重试，超过 3 次转其他通道"),
+                // ChaiBank 授权应答
+                row("RC-APPROVED", "AUTH", "CHAIBANK", "00", "授权批准", "发卡行同意该笔授权", "正常请款"),
+                row("RC-DECLINED", "AUTH", "CHAIBANK", "05", "不予承兑", "发卡行拒绝，未给出具体原因", "联系持卡人换卡或改用其他支付方式"),
+                row("RC-INVALID-CARD", "AUTH", "CHAIBANK", "14", "卡号无效", "卡号校验位或发卡行 BIN 不通过", "提示持卡人核对卡号"),
+                row("RC-INSUFFICIENT", "AUTH", "CHAIBANK", "51", "余额不足", "可用额度不足", "提示持卡人更换卡或降低金额"),
+                row("RC-LIMIT-EXCEEDED", "AUTH", "CHAIBANK", "61", "超出单笔限额", "超过发卡行单笔限额", "拆分订单或改用其他通道"),
+                row("RC-ISSUER-DOWN", "AUTH", "CHAIBANK", "91", "发卡行系统不可用", "发卡行暂时无法处理", "稍后重试，超过 3 次转其他通道"),
                 // 卡组织
                 row("RC-DECLINED", "AUTH", "VISA", "05", "Do Not Honor", "发卡行拒绝", "联系持卡人"),
                 row("RC-INSUFFICIENT", "AUTH", "VISA", "51", "Insufficient Funds", "余额不足", "更换支付方式"),

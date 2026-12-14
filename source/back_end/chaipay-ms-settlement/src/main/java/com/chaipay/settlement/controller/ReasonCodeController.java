@@ -40,7 +40,7 @@ public class ReasonCodeController {
     /**
      * 翻译一条来源码。
      *
-     * @param source     来源系统，如 CSBANK
+     * @param source     来源系统，如 CHAIBANK
      * @param sourceCode 原始码，如 R01
      * @return 平台码与处置建议
      */

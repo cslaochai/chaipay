@@ -1,4 +1,4 @@
-# CSBank 接口冒烟
+# ChaiBank 接口冒烟
 $base = "http://127.0.0.1:8096"
 $pass = 0; $fail = 0; $lines = New-Object System.Collections.ArrayList
 

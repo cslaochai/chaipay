@@ -1,11 +1,11 @@
-package com.chaipay.channel.csbank;
+package com.chaipay.channel.chaibank;
 
 /**
- * CS Bank 报文：只保留适配层真正用到的字段，与银行侧 DTO 解耦。
+ * ChaiBank 报文：只保留适配层真正用到的字段，与银行侧 DTO 解耦。
  */
-public final class CsBankDtos {
+public final class ChaiBankDtos {
 
-    private CsBankDtos() {
+    private ChaiBankDtos() {
     }
 
     /**

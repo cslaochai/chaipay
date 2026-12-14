@@ -32,7 +32,7 @@ public class ReasonCode {
     /** 码域：AUTH 授权 / PAYOUT 出款 / CHARGEBACK 拒付 / CHANNEL 渠道。 */
     private String scope;
 
-    /** 来源系统：CSBANK / VISA / MASTERCARD / UPOP / ALIPAY 等。 */
+    /** 来源系统：CHAIBANK / VISA / MASTERCARD / UPOP / ALIPAY 等。 */
     private String source;
 
     /** 来源系统原始码，如 51 / R01。 */

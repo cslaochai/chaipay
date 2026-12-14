@@ -1,11 +1,11 @@
-package com.chaipay.channel.csbank;
+package com.chaipay.channel.chaibank;
 
-import com.chaipay.channel.csbank.CsBankDtos.BankAccount;
-import com.chaipay.channel.csbank.CsBankDtos.BankAuth;
-import com.chaipay.channel.csbank.CsBankDtos.BankPayout;
-import com.chaipay.channel.csbank.CsBankDtos.CardAuthCommand;
-import com.chaipay.channel.csbank.CsBankDtos.CreditCommand;
-import com.chaipay.channel.csbank.CsBankDtos.PayoutCommand;
+import com.chaipay.channel.chaibank.ChaiBankDtos.BankAccount;
+import com.chaipay.channel.chaibank.ChaiBankDtos.BankAuth;
+import com.chaipay.channel.chaibank.ChaiBankDtos.BankPayout;
+import com.chaipay.channel.chaibank.ChaiBankDtos.CardAuthCommand;
+import com.chaipay.channel.chaibank.ChaiBankDtos.CreditCommand;
+import com.chaipay.channel.chaibank.ChaiBankDtos.PayoutCommand;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -19,14 +19,14 @@ import java.util.List;
  * 出款提交失败会返回失败结果，由调用方决定是置失败还是留待人工。
  */
 @Service
-public class CsBankService {
+public class ChaiBankService {
 
-    private static final Logger log = LoggerFactory.getLogger(CsBankService.class);
+    private static final Logger log = LoggerFactory.getLogger(ChaiBankService.class);
 
-    private final CsBankClient client;
-    private final CsBankProperties properties;
+    private final ChaiBankClient client;
+    private final ChaiBankProperties properties;
 
-    public CsBankService(CsBankClient client, CsBankProperties properties) {
+    public ChaiBankService(ChaiBankClient client, ChaiBankProperties properties) {
         this.client = client;
         this.properties = properties;
     }
@@ -51,11 +51,11 @@ public class CsBankService {
         try {
             BankAccount account = client.credit(new CreditCommand(properties.settleAccount(), netMinor, currency,
                     batchNo, "ACQUIRING_SETTLE", "ChaiPay 收单清算", "清算批次 " + batchNo));
-            log.info("csbank settle credit ok batch={} net={} balance={}", batchNo, netMinor,
+            log.info("chaibank settle credit ok batch={} net={} balance={}", batchNo, netMinor,
                      account == null ? null : account.balanceMinor());
             return true;
         } catch (RuntimeException e) {
-            log.warn("csbank settle credit failed batch={} net={} reason={}", batchNo, netMinor, e.getMessage());
+            log.warn("chaibank settle credit failed batch={} net={} reason={}", batchNo, netMinor, e.getMessage());
             return false;
         }
     }
@@ -79,12 +79,12 @@ public class CsBankService {
             BankPayout payout = client.submitPayout(new PayoutCommand(payoutNo, properties.settleAccount(),
                     "商户 " + merchantNo, payeeAccountNo, properties.payoutBank(), amountMinor, currency,
                     "商户结算出款 " + merchantNo));
-            log.info("csbank payout submitted no={} status={} receipt={}", payoutNo,
+            log.info("chaibank payout submitted no={} status={} receipt={}", payoutNo,
                      payout == null ? null : payout.status(), payout == null ? null : payout.receiptNo());
             return new PayoutSubmit(true, payout == null ? null : payout.receiptNo(),
                     payout == null ? "ACCEPTED" : payout.status(), "银行已受理");
         } catch (RuntimeException e) {
-            log.warn("csbank payout submit failed no={} reason={}", payoutNo, e.getMessage());
+            log.warn("chaibank payout submit failed no={} reason={}", payoutNo, e.getMessage());
             return new PayoutSubmit(false, null, null, e.getMessage());
         }
     }
@@ -102,7 +102,7 @@ public class CsBankService {
         try {
             return client.payout(payoutNo);
         } catch (RuntimeException e) {
-            log.warn("csbank payout query failed no={} reason={}", payoutNo, e.getMessage());
+            log.warn("chaibank payout query failed no={} reason={}", payoutNo, e.getMessage());
             return null;
         }
     }
@@ -123,12 +123,12 @@ public class CsBankService {
     }
 
     /** 3DS2 发起认证，收单方代商户向发卡行要挑战。 */
-    public CsBankDtos.ThreeDsSession threeDsStart(String authNo, String deviceChannel) {
+    public ChaiBankDtos.ThreeDsSession threeDsStart(String authNo, String deviceChannel) {
         return client.threeDsStart(authNo, deviceChannel);
     }
 
     /** 3DS2 提交挑战码。 */
-    public CsBankDtos.ThreeDsSession threeDsChallenge(String transId, String otp) {
+    public ChaiBankDtos.ThreeDsSession threeDsChallenge(String transId, String otp) {
         return client.threeDsChallenge(transId, otp);
     }
 
@@ -137,7 +137,7 @@ public class CsBankService {
      *
      * @return 法人
      */
-    public List<CsBankDtos.BankOrg> orgs() {
+    public List<ChaiBankDtos.BankOrg> orgs() {
         return client.orgs();
     }
 
@@ -148,7 +148,7 @@ public class CsBankService {
      * @param date  业务日期
      * @return 文件登记信息
      */
-    public CsBankDtos.BankReconFile generateReconFile(String orgNo, java.time.LocalDate date) {
+    public ChaiBankDtos.BankReconFile generateReconFile(String orgNo, java.time.LocalDate date) {
         return client.generateReconFile(orgNo, date.toString());
     }
 

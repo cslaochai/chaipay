@@ -1,4 +1,4 @@
-package com.chaipay.channel.csbank;
+package com.chaipay.channel.chaibank;
 
 import org.springframework.http.HttpRequest;
 import org.springframework.http.client.ClientHttpRequestExecution;
@@ -27,12 +27,12 @@ import java.util.UUID;
  * <p>银行侧按 partner_key 表登记的公钥验签，时间戳 5 分钟内有效、nonce 一次性。
  * 演示环境不做 CA，私钥明文放配置里；生产应换成 KMS / 加密配置。
  */
-public class CsBankSigner implements ClientHttpRequestInterceptor {
+public class ChaiBankSigner implements ClientHttpRequestInterceptor {
 
     private final String partnerId;
     private final PrivateKey privateKey;
 
-    public CsBankSigner(CsBankProperties properties) {
+    public ChaiBankSigner(ChaiBankProperties properties) {
         this.partnerId = properties.partnerId();
         this.privateKey = loadKey(properties.signPrivateKey());
     }

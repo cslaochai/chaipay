@@ -1,9 +1,9 @@
-package com.chaipay.channel.csbank;
+package com.chaipay.channel.chaibank;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * CS Bank 银行仿真的连接参数。
+ * ChaiBank 银行仿真的连接参数。
  *
  * <p>不配也能跑：默认连本机 8096，连不上只记日志，不影响平台自身记账。
  *
@@ -18,16 +18,16 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param bankPublicKey  银行签名公钥（X.509 的 Base64），配了就验响应
  * @param bankKeyId      银行密钥标识，配了会校验响应头里的 Key-Id
  */
-@ConfigurationProperties(prefix = "csbank")
-public record CsBankProperties(boolean enabled, String baseUrl, String settleAccount,
+@ConfigurationProperties(prefix = "chaibank")
+public record ChaiBankProperties(boolean enabled, String baseUrl, String settleAccount,
                                String payoutBank, int connectTimeout, int readTimeout,
                                String partnerId, String signPrivateKey,
                                String bankPublicKey, String bankKeyId) {
 
-    public CsBankProperties {
+    public ChaiBankProperties {
         baseUrl = baseUrl == null || baseUrl.isBlank() ? "http://localhost:8096" : baseUrl;
         settleAccount = settleAccount == null || settleAccount.isBlank() ? "6217000000000001" : settleAccount;
-        payoutBank = payoutBank == null || payoutBank.isBlank() ? "CS Bank" : payoutBank;
+        payoutBank = payoutBank == null || payoutBank.isBlank() ? "ChaiBank" : payoutBank;
         connectTimeout = connectTimeout <= 0 ? 2000 : connectTimeout;
         readTimeout = readTimeout <= 0 ? 5000 : readTimeout;
         partnerId = partnerId == null || partnerId.isBlank() ? "CHAIPAY" : partnerId;

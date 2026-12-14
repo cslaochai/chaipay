@@ -1,7 +1,7 @@
 package com.chaipay.settlement.service;
 
-import com.chaipay.channel.csbank.CsBankDtos;
-import com.chaipay.channel.csbank.CsBankService;
+import com.chaipay.channel.chaibank.ChaiBankDtos;
+import com.chaipay.channel.chaibank.ChaiBankService;
 import com.chaipay.common.exception.BizException;
 import com.chaipay.settlement.entity.BankReconDiff;
 import com.chaipay.settlement.entity.BankReconFile;
@@ -38,17 +38,17 @@ public class BankReconService {
     private static final Logger log = LoggerFactory.getLogger(BankReconService.class);
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
 
-    private final CsBankService csBank;
+    private final ChaiBankService chaiBank;
     private final BankReconFileRepository files;
     private final BankReconLineRepository lines;
     private final BankReconDiffRepository diffs;
     private final SettlementBatchRepository batches;
     private final SettlementPayoutRepository payouts;
 
-    public BankReconService(CsBankService csBank, BankReconFileRepository files, BankReconLineRepository lines,
+    public BankReconService(ChaiBankService chaiBank, BankReconFileRepository files, BankReconLineRepository lines,
                             BankReconDiffRepository diffs, SettlementBatchRepository batches,
                             SettlementPayoutRepository payouts) {
-        this.csBank = csBank;
+        this.chaiBank = chaiBank;
         this.files = files;
         this.lines = lines;
         this.diffs = diffs;
@@ -64,13 +64,13 @@ public class BankReconService {
      */
     @Transactional
     public List<BankReconFile> fetch(LocalDate date) {
-        if (!csBank.enabled()) {
+        if (!chaiBank.enabled()) {
             throw new BizException("未启用银行对接，无法拉取对账文件");
         }
         LocalDate day = date == null ? LocalDate.now() : date;
         List<BankReconFile> result = new ArrayList<>();
-        for (CsBankDtos.BankOrg org : csBank.orgs()) {
-            CsBankDtos.BankReconFile bankFile = csBank.generateReconFile(org.orgNo(), day);
+        for (ChaiBankDtos.BankOrg org : chaiBank.orgs()) {
+            ChaiBankDtos.BankReconFile bankFile = chaiBank.generateReconFile(org.orgNo(), day);
             result.add(importFile(bankFile, day));
         }
         return result;
@@ -109,8 +109,8 @@ public class BankReconService {
 
     /* ---------------- 解析与勾对 ---------------- */
 
-    private BankReconFile importFile(CsBankDtos.BankReconFile bankFile, LocalDate day) {
-        String content = csBank.reconFileContent(bankFile.fileNo());
+    private BankReconFile importFile(ChaiBankDtos.BankReconFile bankFile, LocalDate day) {
+        String content = chaiBank.reconFileContent(bankFile.fileNo());
         Parsed parsed = parse(content);
         BankReconFile file = files.findByFileNo(bankFile.fileNo()).orElseGet(BankReconFile::new);
         file.setFileNo(bankFile.fileNo());
@@ -241,7 +241,7 @@ public class BankReconService {
     /** 某法人名下的银行账号，用来把平台单据归到对应法人的文件里。 */
     private Set<String> accountsOf(String orgNo) {
         Set<String> set = new HashSet<>();
-        for (CsBankDtos.BankAccount a : csBank.accounts()) {
+        for (ChaiBankDtos.BankAccount a : chaiBank.accounts()) {
             if (orgNo.equals(a.orgNo())) {
                 set.add(a.accountNo());
             }

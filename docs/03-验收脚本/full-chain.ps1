@@ -12,13 +12,13 @@ $t = (Invoke-RestMethod -Method Post "$cp/api/auth/login" -ContentType 'applicat
 $h = @{ Authorization = "Bearer $t" }
 Chk '平台登录' ([bool]$t) ''
 
-Write-Host "`n=== 2. 收银台下单（CS Bank 境内通道，1500 元 → 触发 3DS）===" -ForegroundColor Cyan
+Write-Host "`n=== 2. 收银台下单（ChaiBank 境内通道，1500 元 → 触发 3DS）===" -ForegroundColor Cyan
 $before = (Invoke-RestMethod -Method Get "$bk/api/bank/accounts/6217000000000001").data.balanceMinor
 $outNo = 'CHAIN' + (Get-Date -Format 'HHmmssfff')
 $body = @{
   merchantNo = $null; outTradeNo = $outNo; amount = '1500.00'; currency = 'CNY'; settleCurrency = 'CNY'
   country = 'CN'; cardBin = '424242'; paymentMethod = 'CARD'; strategy = 'BALANCED'
-  autoCapture = $true; autoRetry = $false; channelCode = 'CSBANK_CN'
+  autoCapture = $true; autoRetry = $false; channelCode = 'CHAIBANK_CN'
   cardNo = '4242424242424242'; expiry = '1230'; ecom = $true
 }
 $m = (Invoke-RestMethod -Method Get "$cp/api/dev/sandbox/options" -Headers $h).data.merchants[0].merchantNo

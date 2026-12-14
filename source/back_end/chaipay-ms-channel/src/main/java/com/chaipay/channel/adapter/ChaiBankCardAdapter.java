@@ -1,7 +1,7 @@
 package com.chaipay.channel.adapter;
 
-import com.chaipay.channel.csbank.CsBankClient;
-import com.chaipay.channel.csbank.CsBankDtos;
+import com.chaipay.channel.chaibank.ChaiBankClient;
+import com.chaipay.channel.chaibank.ChaiBankDtos;
 import com.chaipay.channel.entity.Channel;
 import com.chaipay.common.enums.Enums;
 import com.chaipay.common.exception.BizException;
@@ -10,11 +10,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * CS Bank 卡收单适配器：把平台的授权请求翻译成发卡行报文，再把发卡行结果收敛成
+ * ChaiBank 卡收单适配器：把平台的授权请求翻译成发卡行报文，再把发卡行结果收敛成
  * 成功 / 拒绝 / 超时未知 / 需 3DS 四种状态。
  *
- * <p>两类通道共用一套实现，由通道编码区分：{@code CSBANK_CN} 走境内法人，
- * {@code CSBANK_OS} 走境外法人。到底哪家法人受理，最终由卡 BIN 决定——
+ * <p>两类通道共用一套实现，由通道编码区分：{@code CHAIBANK_CN} 走境内法人，
+ * {@code CHAIBANK_OS} 走境外法人。到底哪家法人受理，最终由卡 BIN 决定——
  * 收单方按 BIN 段路由，不能自己指定发卡行。
  *
  * <p>3DS 的处理是本适配器的关键：真实发卡行一笔交易只有一个授权号，
@@ -22,20 +22,20 @@ import org.springframework.stereotype.Component;
  * 所以这里把 {@code authNo|transId} 作为 3DS 引用串存进尝试记录。
  */
 @Component
-public class CsBankCardAdapter implements ChannelAdapter {
+public class ChaiBankCardAdapter implements ChannelAdapter {
 
-    private static final Logger log = LoggerFactory.getLogger(CsBankCardAdapter.class);
+    private static final Logger log = LoggerFactory.getLogger(ChaiBankCardAdapter.class);
 
-    /** 通道编码前缀：CSBANK_CN / CSBANK_OS 都归本适配器。 */
-    private static final String CODE_PREFIX = "CSBANK";
+    /** 通道编码前缀：CHAIBANK_CN / CHAIBANK_OS 都归本适配器。 */
+    private static final String CODE_PREFIX = "CHAIBANK";
 
-    private final CsBankClient client;
+    private final ChaiBankClient client;
 
-    public CsBankCardAdapter(CsBankClient client) {
+    public ChaiBankCardAdapter(ChaiBankClient client) {
         this.client = client;
     }
 
-    /** 只有 CSBANK 开头的卡收单通道由本适配器处理。 */
+    /** 只有 CHAIBANK 开头的卡收单通道由本适配器处理。 */
     @Override
     public boolean supports(Channel channel) {
         return channel.getType() == Enums.ChannelType.CARD_ACQUIRER
@@ -48,13 +48,13 @@ public class CsBankCardAdapter implements ChannelAdapter {
      */
     @Override
     public ChannelResponse authorize(Channel channel, ChannelRequest request) {
-        log.info("csbank adapter authorize channel={} attempt={} cardBin={} amount={}", channel.getCode(), request.attemptNo(), request.cardBin(), request.amountMinor());
+        log.info("chaibank adapter authorize channel={} attempt={} cardBin={} amount={}", channel.getCode(), request.attemptNo(), request.cardBin(), request.amountMinor());
         if (request.cardNo() == null || request.cardNo().isBlank()) {
             return ChannelResponse.declined("14", "卡支付缺少卡号");
         }
-        CsBankDtos.BankAuth auth;
+        ChaiBankDtos.BankAuth auth;
         try {
-            auth = client.authorize(new CsBankDtos.CardAuthCommand(
+            auth = client.authorize(new ChaiBankDtos.CardAuthCommand(
                     request.attemptNo(), request.cardNo().replaceAll("\\s", ""), request.amountMinor(),
                     request.currency(), request.merchantName(), "5411",
                     request.ecom() ? "ECOM" : "POS"));
@@ -71,14 +71,14 @@ public class CsBankCardAdapter implements ChannelAdapter {
         }
 
         // 需要 3DS：先发 AReq。金额低于挑战门槛时发卡行直接免验放行
-        CsBankDtos.ThreeDsSession session;
+        ChaiBankDtos.ThreeDsSession session;
         try {
             session = client.threeDsStart(auth.authNo(), "02");
         } catch (BizException e) {
             return translateFailure(e);
         }
         if ("AUTHENTICATED".equals(session.status())) {
-            log.info("csbank 3ds frictionless auth={} eci={}", auth.authNo(), session.eci());
+            log.info("chaibank 3ds frictionless auth={} eci={}", auth.authNo(), session.eci());
             return ChannelResponse.approved(auth.authNo());
         }
         return ChannelResponse.threeDs(auth.authNo() + "|" + session.transId());
@@ -101,7 +101,7 @@ public class CsBankCardAdapter implements ChannelAdapter {
         String[] parts = threeDsRef.split("\\|", 2);
         String authNo = parts[0];
         String transId = parts[1];
-        CsBankDtos.ThreeDsSession session;
+        ChaiBankDtos.ThreeDsSession session;
         try {
             session = client.threeDsChallenge(transId, otp);
         } catch (BizException e) {
@@ -111,7 +111,7 @@ public class CsBankCardAdapter implements ChannelAdapter {
             return ChannelResponse.declined("3DS_FAILED",
                     "3DS 认证失败，ECI=" + session.eci() + "，发卡行已拒绝");
         }
-        log.info("csbank 3ds passed auth={} trans={} eci={}", authNo, transId, session.eci());
+        log.info("chaibank 3ds passed auth={} trans={} eci={}", authNo, transId, session.eci());
         return ChannelResponse.approved(authNo);
     }
 
@@ -130,6 +130,6 @@ public class CsBankCardAdapter implements ChannelAdapter {
     /** 适配器标识。 */
     @Override
     public ChannelAdapterMeta meta() {
-        return new ChannelAdapterMeta("csbank-card-acquirer", "3DS2.2", false);
+        return new ChannelAdapterMeta("chaibank-card-acquirer", "3DS2.2", false);
     }
 }

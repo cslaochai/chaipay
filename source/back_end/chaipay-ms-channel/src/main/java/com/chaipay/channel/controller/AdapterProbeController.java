@@ -32,7 +32,7 @@ public class AdapterProbeController {
     /**
      * 列出全部适配器，并按指定通道算出谁命中。
      *
-     * @param channelCode 通道编码，如 CSBANK_CN
+     * @param channelCode 通道编码，如 CHAIBANK_CN
      * @return 适配器清单与命中结论
      */
     @GetMapping

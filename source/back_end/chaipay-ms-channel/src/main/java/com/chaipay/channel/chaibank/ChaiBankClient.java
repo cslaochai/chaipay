@@ -1,11 +1,11 @@
-package com.chaipay.channel.csbank;
+package com.chaipay.channel.chaibank;
 
-import com.chaipay.channel.csbank.CsBankDtos.BankAccount;
-import com.chaipay.channel.csbank.CsBankDtos.BankAuth;
-import com.chaipay.channel.csbank.CsBankDtos.BankPayout;
-import com.chaipay.channel.csbank.CsBankDtos.CardAuthCommand;
-import com.chaipay.channel.csbank.CsBankDtos.CreditCommand;
-import com.chaipay.channel.csbank.CsBankDtos.PayoutCommand;
+import com.chaipay.channel.chaibank.ChaiBankDtos.BankAccount;
+import com.chaipay.channel.chaibank.ChaiBankDtos.BankAuth;
+import com.chaipay.channel.chaibank.ChaiBankDtos.BankPayout;
+import com.chaipay.channel.chaibank.ChaiBankDtos.CardAuthCommand;
+import com.chaipay.channel.chaibank.ChaiBankDtos.CreditCommand;
+import com.chaipay.channel.chaibank.ChaiBankDtos.PayoutCommand;
 import com.chaipay.common.exception.BizException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -20,18 +20,18 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * CS Bank 报文客户端：只负责「发出去、拆信封、转对象」，不做业务判断。
+ * ChaiBank 报文客户端：只负责「发出去、拆信封、转对象」，不做业务判断。
  *
  * <p>银行返回统一信封 {@code {code,message,data}}，code 非 200 一律抛业务异常 —
  * 不能把"没成功"当成成功往下走。
  */
 @Component
-public class CsBankClient {
+public class ChaiBankClient {
 
     private final RestClient rest;
     private final ObjectMapper mapper;
 
-    public CsBankClient(@Qualifier("csBankRestClient") RestClient rest, ObjectMapper mapper) {
+    public ChaiBankClient(@Qualifier("chaiBankRestClient") RestClient rest, ObjectMapper mapper) {
         this.rest = rest;
         this.mapper = mapper;
     }
@@ -122,10 +122,10 @@ public class CsBankClient {
      * @param deviceChannel 01 App / 02 Browser / 03 3RI
      * @return 会话
      */
-    public CsBankDtos.ThreeDsSession threeDsStart(String authNo, String deviceChannel) {
+    public ChaiBankDtos.ThreeDsSession threeDsStart(String authNo, String deviceChannel) {
         String ch = deviceChannel == null || deviceChannel.isBlank() ? "02" : deviceChannel;
         return convert(call(rest.post().uri("/api/bank/3ds/authenticate?authNo={no}&deviceChannel={ch}", authNo, ch),
-                "银行 3DS2 认证"), CsBankDtos.ThreeDsSession.class);
+                "银行 3DS2 认证"), ChaiBankDtos.ThreeDsSession.class);
     }
 
     /**
@@ -135,9 +135,9 @@ public class CsBankClient {
      * @param otp     短信验证码
      * @return 会话
      */
-    public CsBankDtos.ThreeDsSession threeDsChallenge(String transId, String otp) {
+    public ChaiBankDtos.ThreeDsSession threeDsChallenge(String transId, String otp) {
         return convert(call(rest.post().uri("/api/bank/3ds/challenge?transId={no}&otp={otp}", transId, otp),
-                "银行 3DS2 挑战"), CsBankDtos.ThreeDsSession.class);
+                "银行 3DS2 挑战"), ChaiBankDtos.ThreeDsSession.class);
     }
 
     /**
@@ -145,11 +145,11 @@ public class CsBankClient {
      *
      * @return 法人
      */
-    public List<com.chaipay.channel.csbank.CsBankDtos.BankOrg> orgs() {
+    public List<com.chaipay.channel.chaibank.ChaiBankDtos.BankOrg> orgs() {
         JsonNode data = call(rest.get().uri("/api/bank/orgs"), "查询银行法人");
-        List<com.chaipay.channel.csbank.CsBankDtos.BankOrg> list = new ArrayList<>();
+        List<com.chaipay.channel.chaibank.ChaiBankDtos.BankOrg> list = new ArrayList<>();
         for (JsonNode node : data) {
-            list.add(convert(node, com.chaipay.channel.csbank.CsBankDtos.BankOrg.class));
+            list.add(convert(node, com.chaipay.channel.chaibank.ChaiBankDtos.BankOrg.class));
         }
         return list;
     }
@@ -161,9 +161,9 @@ public class CsBankClient {
      * @param date  业务日期 yyyy-MM-dd
      * @return 文件登记信息
      */
-    public com.chaipay.channel.csbank.CsBankDtos.BankReconFile generateReconFile(String orgNo, String date) {
+    public com.chaipay.channel.chaibank.ChaiBankDtos.BankReconFile generateReconFile(String orgNo, String date) {
         return convert(call(rest.post().uri("/api/bank/recon-files/generate?orgNo={org}&date={date}", orgNo, date),
-                "生成银行对账文件"), com.chaipay.channel.csbank.CsBankDtos.BankReconFile.class);
+                "生成银行对账文件"), com.chaipay.channel.chaibank.ChaiBankDtos.BankReconFile.class);
     }
 
     /**
