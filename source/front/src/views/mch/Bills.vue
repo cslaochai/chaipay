@@ -78,8 +78,7 @@ onMounted(load)
     <div class="page-head">
       <div>
         <h2>对账与账单</h2>
-        <p class="sub">结算单是清算批次里属于你的一份；打款是钱从平台落到结算卡的记录；账单用于财务入账。</p>
-      </div>
+              </div>
     </div>
 
     <el-card class="tabs-card" shadow="never">
@@ -114,7 +113,7 @@ onMounted(load)
               <template #default="{ row }">{{ row.itemCount }}</template>
             </el-table-column>
           </el-table>
-          <div v-if="!statements.length" class="empty">还没有结算单，交易清算后会自动生成</div>
+          <div v-if="!statements.length" class="empty">暂无结算单</div>
         </el-tab-pane>
 
         <el-tab-pane label="打款记录" name="payouts">
@@ -139,10 +138,6 @@ onMounted(load)
           <div class="bill-box">
             <div class="bill-form">
               <div class="bill-label">交易账单</div>
-              <p class="hint">
-                按自然月导出本商户全部交易，列为交易时间、商户订单号、平台单号、交易金额、结算金额、手续费、状态，
-                可直接用 Excel 打开并入账。
-              </p>
               <div class="bill-actions">
                 <el-date-picker
                   v-model="month"
@@ -166,9 +161,6 @@ onMounted(load)
 
             <div class="bill-form bill-form--split">
               <div class="bill-label">交易明细</div>
-              <p class="hint">
-                按时间窗口导出逐笔明细（含手续费、结算金额、渠道、支付方式），用于和自家订单表逐笔勾对。
-              </p>
               <div class="bill-actions">
                 <el-select v-model="exportDays" style="width: 130px">
                   <el-option :value="7" label="近 7 天" />

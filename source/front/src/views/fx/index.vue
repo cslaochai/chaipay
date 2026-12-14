@@ -110,8 +110,7 @@ onMounted(async () => {
     <div class="page-head">
       <div>
         <h2>汇率与换汇</h2>
-        <p class="sub">锁汇报价 → 成交 → 交割 → 头寸与损益，四步走完才是一笔完整的外汇业务</p>
-      </div>
+              </div>
       <el-button @click="loadBooks">刷新账簿</el-button>
     </div>
 
@@ -191,10 +190,9 @@ onMounted(async () => {
               <span class="muted">{{ currencyFull(quote.baseCurrency) }}</span>
               <el-button v-perm="'fx:deal'" type="primary" :loading="dealing" @click="deal">成交</el-button>
             </div>
-            <div class="hint">成交后价格锁定，起息日 T+1，需再做一次交割资金才真正划付</div>
-          </div>
+                      </div>
         </template>
-        <div v-else class="empty">先申请一张锁汇报价，再换算或成交</div>
+        <div v-else class="empty">暂无报价</div>
       </div>
     </div>
 
@@ -249,7 +247,7 @@ onMounted(async () => {
     <div class="cols section">
       <div class="panel">
         <div class="panel-title"><h3>当日外汇头寸</h3></div>
-        <el-table :data="positions" size="small" empty-text="暂无头寸，交割后生成">
+        <el-table :data="positions" size="small" empty-text="暂无头寸">
           <el-table-column prop="currency" label="币种" width="90" />
           <el-table-column label="多头" align="right">
             <template #default="{ row }"><span class="num">{{ amount(row.longMinor, row.currency) }}</span></template>

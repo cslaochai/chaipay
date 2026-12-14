@@ -271,7 +271,6 @@ onBeforeUnmount(() => {
         <el-input
           v-model="keyword"
           clearable
-          title="可输交易单号（PAY/CHP）、商户号（MER）、清算批次号（STL）、打款单号（PYO）、退款单号（RFN）"
           placeholder="交易单号 / 商户号 / 批次号"
           @keyup.enter="doSearch"
         >

@@ -226,8 +226,7 @@ async function copy(text, label) {
     <div class="page-head">
       <div>
         <h2>账户与结算</h2>
-        <p class="sub">账户主档、结算卡、子账号与开发者配置；结算卡变更由平台审核后生效。</p>
-      </div>
+              </div>
       <el-button v-if="tab === 'cards'" type="primary" @click="openCard">提交结算卡变更</el-button>
       <el-button v-if="tab === 'users'" type="primary" @click="openUser">新增子账号</el-button>
     </div>
@@ -237,8 +236,7 @@ async function copy(text, label) {
         <div class="panel">
           <div class="panel-title">
             <h3>商户档案</h3>
-            <span class="hint">主体信息变更请联系客户经理，费率由平台审批后生效</span>
-          </div>
+                      </div>
           <div class="fund-grid">
             <div v-for="f in funds" :key="f.label" class="fund">
               <span>{{ f.label }}</span>
@@ -286,8 +284,7 @@ async function copy(text, label) {
         <div class="panel">
           <div class="panel-title">
             <h3>结算账户</h3>
-            <span class="hint">一个币种一个账户，余额只增不减时请核对打款记录</span>
-          </div>
+            </div>
           <el-table :data="accounts" size="small" stripe>
             <el-table-column label="账户号" min-width="190">
               <template #default="{ row }"><span class="mono">{{ row.accountNo }}</span></template>
@@ -309,7 +306,7 @@ async function copy(text, label) {
               </template>
             </el-table-column>
           </el-table>
-          <div v-if="!accounts.length" class="empty">尚未开通结算账户，请联系客户经理。</div>
+          <div v-if="!accounts.length" class="empty">暂无结算账户</div>
         </div>
       </el-tab-pane>
 
@@ -317,8 +314,7 @@ async function copy(text, label) {
         <div class="panel">
           <div class="panel-title">
             <h3>提现结算卡</h3>
-            <span class="hint">变更需平台核对户名后生效；审核期间旧卡仍正常打款</span>
-          </div>
+            </div>
           <el-table :data="cards" size="small" stripe>
             <el-table-column label="开户银行" min-width="170" prop="bankName" show-overflow-tooltip />
             <el-table-column label="收款户名" min-width="150" prop="accountName" show-overflow-tooltip />
@@ -340,7 +336,7 @@ async function copy(text, label) {
               <template #default="{ row }">{{ row.reviewNote || '-' }}</template>
             </el-table-column>
           </el-table>
-          <div v-if="!cards.length" class="empty">还没有结算卡，点右上角提交一张。</div>
+          <div v-if="!cards.length" class="empty">暂无结算卡</div>
         </div>
       </el-tab-pane>
 
@@ -348,8 +344,7 @@ async function copy(text, label) {
         <div class="panel">
           <div class="panel-title">
             <h3>结算周期与打款</h3>
-            <span class="hint">修改后对下一结算周期生效，已生成的结算单不回改</span>
-          </div>
+            </div>
           <el-form v-if="settings" label-width="120px" class="settings-form">
             <el-form-item label="结算周期">
               <el-radio-group v-model="settingsForm.settleCycle">
@@ -357,16 +352,10 @@ async function copy(text, label) {
                 <el-radio-button value="T3">T+3 三日</el-radio-button>
                 <el-radio-button value="WEEKLY">每周固定日</el-radio-button>
               </el-radio-group>
-              <div class="form-hint">
-                当前生效：{{ CYCLE_TEXT[settings.settleCycle] || settings.settleCycle }}；
-                周期越短资金周转越快，费率与风险等级由平台评估。
-              </div>
+              <div class="form-hint">当前生效：{{ CYCLE_TEXT[settings.settleCycle] || settings.settleCycle }}</div>
             </el-form-item>
             <el-form-item label="自动打款">
               <el-switch v-model="settingsForm.autoPayout" />
-              <div class="form-hint">
-                开启后每个结算周期结束自动把待结算余额打到结算卡；关闭后需客户经理手工出款。
-              </div>
             </el-form-item>
             <el-form-item label="起结金额">
               <el-input-number
@@ -378,7 +367,6 @@ async function copy(text, label) {
                 style="width: 220px"
               />
               <span class="unit">{{ currency }}</span>
-              <div class="form-hint">余额不足此金额时顺延到下一周期，避免小额打款被手续费吃掉。</div>
             </el-form-item>
             <el-form-item>
               <el-button type="primary" :loading="savingSettings" @click="saveSettings">保存设置</el-button>
@@ -392,8 +380,7 @@ async function copy(text, label) {
         <div class="panel">
           <div class="panel-title">
             <h3>子账号</h3>
-            <span class="hint">商户管理员可新增财务、对账账号；对账只读不能退款</span>
-          </div>
+            </div>
           <el-table :data="users" size="small" stripe>
             <el-table-column label="登录名" width="130">
               <template #default="{ row }"><span class="mono">{{ row.username }}</span></template>
@@ -431,8 +418,7 @@ async function copy(text, label) {
         <div class="panel">
           <div class="panel-title">
             <h3>API 凭据</h3>
-            <span class="hint">演示环境明文展示；真实系统密钥只在创建时可见</span>
-          </div>
+            </div>
           <el-descriptions :column="1" border size="small">
             <el-descriptions-item label="应用号（appId）">
               <span class="mono">{{ dev?.appId || '-' }}</span>
@@ -452,8 +438,7 @@ async function copy(text, label) {
         <div class="panel">
           <div class="panel-title">
             <h3>异步通知</h3>
-            <span class="hint">支付、退款结果推送到这个地址，需公网可访问</span>
-          </div>
+            </div>
           <div v-if="dev" class="webhook">
             <el-input v-model="dev.webhookUrl" placeholder="https://your-domain.com/chaipay/notify" clearable />
             <el-button type="primary" @click="saveWebhook">保存</el-button>
@@ -464,7 +449,6 @@ async function copy(text, label) {
         <div class="panel">
           <div class="panel-title">
             <h3>通知投递记录</h3>
-            <span class="hint">最近 30 条事件；失败或商户侧漏单时可手动重发，重发不会重复记账</span>
             <el-button link type="primary" size="small" @click="loadEvents">刷新</el-button>
           </div>
           <el-table v-loading="eventsLoading" :data="events" size="small" stripe>
@@ -496,7 +480,7 @@ async function copy(text, label) {
               </template>
             </el-table-column>
           </el-table>
-          <div v-if="!events.length && !eventsLoading" class="empty">还没有产生事件，收到第一笔支付后会在这里看到。</div>
+          <div v-if="!events.length && !eventsLoading" class="empty">暂无事件</div>
         </div>
       </el-tab-pane>
     </el-tabs>

@@ -5,6 +5,8 @@ export default {
   batch: (batchNo) => request.get(`/settlements/${batchNo}`),
   run: () => request.post('/settlements/run', {}),
   items: (batchNo) => request.get(`/settlements/${batchNo}/items`),
+  /** 手动推进中间态批次：确认净额 → 银行入账 → 平台记账 */
+  advance: (batchNo) => request.post(`/settlements/${batchNo}/advance`, {}),
   payables: (params) => request.get('/settlements/payables', { params }),
   statements: () => request.get('/settlements/statements'),
   payouts: () => request.get('/settlements/payouts'),

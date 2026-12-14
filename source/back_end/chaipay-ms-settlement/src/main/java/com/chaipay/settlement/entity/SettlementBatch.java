@@ -58,6 +58,24 @@ public class SettlementBatch {
     /** 批次状态。 */
     private Enums.SettlementStatus status = Enums.SettlementStatus.CREATED;
 
+    /** 净额确认时间（CREATED → CONFIRMED）。 */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime confirmedAt;
+
+    /** 银行入账时间（CONFIRMED → BANK_CREDITED）。 */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime bankCreditedAt;
+
+    /** 银行入账账户。 */
+    private String bankAccountNo;
+
+    /** 平台记账完成时间（BANK_CREDITED → PAID）。 */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime paidAt;
+
+    /** 卡在哪一步、为什么，重试与排障直接看这一列。 */
+    private String failReason;
+
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createdAt = LocalDateTime.now();
 }

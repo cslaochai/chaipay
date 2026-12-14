@@ -326,7 +326,7 @@ onMounted(() => {
     </footer>
 
     <el-dialog v-model="credVisible" title="登录凭据" top="8vh" width="min(720px, 92vw)">
-      <p class="cred-hint">初始口令统一为 <b>admin123</b>，点「一键登录」直接进入</p>
+      <p class="cred-hint">初始口令统一为 <b>admin123</b></p>
       <el-table
         border
         class="cred-table"

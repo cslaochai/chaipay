@@ -208,8 +208,7 @@ onMounted(async () => {
     <div class="page-head">
       <div>
         <h2>{{ route.meta?.title || '结算保证金' }}</h2>
-        <p class="sub">按商户留存比例把待结算按住一部分，观察期满再放回；风控与拒付冻结也走同一条链路。</p>
-      </div>
+              </div>
     </div>
 
     <div class="summary">
@@ -339,11 +338,7 @@ onMounted(async () => {
       </el-tabs>
     </el-card>
 
-    <p class="hint">
-      保证金从「商户待结算」转入「商户保证金」负债科目，钱不出平台，但商户可打款余额同步减少；
-      释放时原路退回。批次计提按商户留存比例乘净额，同一批次只计提一次。
-    </p>
-
+    
     <el-dialog v-model="accrueOpen" title="手工暂扣" width="520px">
       <el-form label-width="100px">
         <el-form-item label="商户号">
@@ -384,7 +379,7 @@ onMounted(async () => {
         </el-form-item>
         <el-form-item label="观察天数">
           <el-input-number v-model="policyForm.holdDays" :min="0" :max="365" :step="1" style="width: 160px" />
-          <span class="muted" style="margin-left: 8px">天，到期后可批量释放</span>
+          <span class="muted" style="margin-left: 8px">天</span>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -399,7 +394,6 @@ onMounted(async () => {
           <el-input v-model="batchNo" placeholder="STL20261210-CH_US_CARD-USD" />
         </el-form-item>
       </el-form>
-      <p class="hint">按批次内每个商户的净额乘留存比例计提，比例在「留存策略」里维护；同一批次重复提交会被拦下。</p>
       <template #footer>
         <el-button @click="batchOpen = false">取消</el-button>
         <el-button type="primary" :loading="batchSaving" @click="submitBatch">计提</el-button>

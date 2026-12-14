@@ -64,8 +64,7 @@ onMounted(() => {
     <div class="page-head">
       <div>
         <h2>交易链路</h2>
-        <div class="sub">一笔单从受理到出款要过七段：受理、风控、锁汇、通道、请款、清算、出款。哪一段没出现，钱就卡在哪一段之前。</div>
-      </div>
+              </div>
     </div>
 
     <div class="panel">
@@ -78,8 +77,7 @@ onMounted(() => {
           @keyup.enter="load()"
         />
         <el-button :loading="loading" type="primary" @click="load()">查链路</el-button>
-        <span class="muted">也可以从「交易」列表点「链路」直接进来</span>
-      </div>
+              </div>
     </div>
 
     <template v-if="intent">

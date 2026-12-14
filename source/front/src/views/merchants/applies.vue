@@ -210,8 +210,7 @@ onMounted(load)
     <div class="page-head">
       <div>
         <h2>进件管理</h2>
-        <p class="sub">资料先落在申请单，审核通过才生成商户号——商户进来之后，才有交易、结算和对账。</p>
-      </div>
+              </div>
       <div class="toolbar">
         <el-button :loading="loading" @click="load">刷新</el-button>
         <el-button v-perm="'merchant:create'" type="primary" @click="openCreate">新建进件</el-button>
@@ -241,7 +240,7 @@ onMounted(load)
     <el-card class="table-card" shadow="never">
       <div class="card-head">
         <h3>申请单</h3>
-        <span class="hint">共 {{ total }} 张，待审核与待补件的单子需要人工处理</span>
+        <span class="hint">共 {{ total }} 张</span>
       </div>
       <el-table v-loading="loading" :data="rows" size="small" stripe>
         <el-table-column label="申请号" width="180">
@@ -288,11 +287,7 @@ onMounted(load)
       </div>
     </el-card>
 
-    <p class="hint">
-      审核通过时会用申请单里的企业名称、注册国、行业码生成商户号（如 MERUS0001），同时把结算币种、费率与风险等级定下来；
-      驳回与退回补件必须写意见，全部落在审核轨迹里，补件后再审会新增一条记录而不是覆盖。
-    </p>
-
+    
     <el-dialog v-model="formOpen" :title="editing ? '补件' : '新建进件'" width="720px">
       <el-form label-width="104px">
         <el-form-item label="申请类型">

@@ -90,10 +90,6 @@ onMounted(async () => {
     <div class="page-head">
       <div>
         <h2>跨境联调台</h2>
-        <div class="sub">
-          用真实的商户侧 SDK 代签一笔下单请求，走开放平台协议（RSA2 签名 → 验签 → 落支付单），
-          造出来的单可以直接跳「交易链路」看后面几段怎么走。
-        </div>
       </div>
     </div>
 
@@ -138,8 +134,7 @@ onMounted(async () => {
             <el-select v-model="form.settleCurrency" style="width: 100%">
               <el-option v-for="c in (options?.currencies || [])" :key="c" :label="currencyFull(c)" :value="c" />
             </el-select>
-            <div class="hint">与交易币种不同时，受理阶段自动按当前报价锁汇</div>
-          </el-form-item>
+                      </el-form-item>
           <el-form-item label="发生国家">
             <el-select v-model="form.country" filterable style="width: 100%">
               <el-option v-for="c in ['US', 'GB', 'DE', 'FR', 'JP', 'HK', 'SG', 'TH', 'MY', 'ID', 'AE', 'AU', 'BR', 'MX']"
@@ -155,8 +150,7 @@ onMounted(async () => {
             <el-select v-model="form.cardBin" allow-create filterable style="width: 100%">
               <el-option v-for="b in (options?.cardBins || [])" :key="b" :label="b" :value="b" />
             </el-select>
-            <div class="hint">决定风控档位与路由偏好，换一个 BIN 结果会不一样</div>
-          </el-form-item>
+                      </el-form-item>
           <el-form-item label="路由策略">
             <el-select v-model="form.strategy" style="width: 100%">
               <el-option v-for="s in (options?.strategies || [])" :key="s" :label="s" :value="s" />
@@ -199,7 +193,7 @@ onMounted(async () => {
         </template>
 
         <div v-else-if="!error" class="empty muted">
-          还没有下单。左边选好商户和金额，点「签名并下单」，这里会显示网关返回的贸易单号、锁定汇率和通道。
+          暂无响应
         </div>
       </div>
     </div>

@@ -281,10 +281,7 @@ onMounted(() => {
     </footer>
 
     <el-dialog v-model="credVisible" title="登录凭据" top="8vh" width="min(720px, 92vw)">
-      <p class="cred-hint">
-        每个商户一个账号，角色固定为 <b>商户管理员</b>，登录后五个页面全部可用（交易退款、对账账单、结算与子账号、拒付举证）。
-        初始口令统一 <b>admin123</b>，点「一键登录」直接进入。
-      </p>
+      <p class="cred-hint">初始口令统一 <b>admin123</b></p>
       <el-table
         border
         class="cred-table"

@@ -131,8 +131,7 @@ onMounted(load)
     <div class="page-head">
       <div>
         <h2>交易与退款</h2>
-        <p class="sub">查询自己的交易流水，按笔发起全额或部分退款；退款金额受已收款与已退款额度约束。</p>
-      </div>
+              </div>
     </div>
 
     <el-card class="query-card mb-3" shadow="never">

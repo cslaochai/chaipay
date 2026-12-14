@@ -389,7 +389,6 @@ onUnmounted(() => {
     <div class="panel map-panel">
       <div class="panel-title">
         <h3>{{ subtitle }}</h3>
-        <span class="hint">页面打开后真实成交的支付，会从来源地拉出一条连线飞向{{ settle.name }}，到站后连线淡出</span>
       </div>
 
       <div class="map-wrap">

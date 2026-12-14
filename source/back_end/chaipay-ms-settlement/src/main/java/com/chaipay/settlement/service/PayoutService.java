@@ -43,12 +43,14 @@ public class PayoutService {
     private final SettlementItemRepository batchItems;
     private final LedgerService ledgerService;
     private final OutboxService outbox;
+    private final com.chaipay.channel.csbank.CsBankService csBank;
 
     public PayoutService(SettlementPayoutRepository payouts, PayoutItemRepository payoutItems,
                          PayoutApprovalRepository approvalRepo,
                          PayoutScheduleRepository schedules,
                          SettlementItemRepository batchItems,
-                         LedgerService ledgerService, OutboxService outbox) {
+                         LedgerService ledgerService, OutboxService outbox,
+                         com.chaipay.channel.csbank.CsBankService csBank) {
         this.payouts = payouts;
         this.payoutItems = payoutItems;
         this.approvalRepo = approvalRepo;
@@ -56,6 +58,7 @@ public class PayoutService {
         this.batchItems = batchItems;
         this.ledgerService = ledgerService;
         this.outbox = outbox;
+        this.csBank = csBank;
     }
 
     /**
@@ -204,7 +207,14 @@ public class PayoutService {
 
         payout.setStatus(Enums.PayoutStatus.SUBMITTED);
         payout.setSubmittedAt(LocalDateTime.now());
-        payout.setBankReceiptNo(IdGen.next("BRC"));
+        // 真正把钱交给银行：指令号直接复用平台出款单号，两边一一对应；
+        // 银行没起时退回占位回执，单子仍停在 SUBMITTED，由同步任务或人工收尾
+        var submit = csBank.submitPayout(payout.getPayoutNo(), payout.getMerchantNo(), payout.getCurrency(),
+                amount, payout.getSettleAccountNo());
+        payout.setBankReceiptNo(submit.receiptNo() != null ? submit.receiptNo() : IdGen.next("BRC"));
+        if (!submit.submitted()) {
+            log.warn("payout approved but bank submit skipped no={} reason={}", payoutNo, submit.message());
+        }
         payouts.save(payout);
         record(payoutNo, 2, operator, "PASS", blankTo(remark, "复核通过，已提交银行"));
         outbox.publish("merchant.payout.submitted", payout.getPayoutNo(),
@@ -259,9 +269,24 @@ public class PayoutService {
     /** 银行到账回执 */
     @Transactional
     public SettlementPayout complete(String payoutNo) {
+        return complete(payoutNo, null);
+    }
+
+    /**
+     * 银行到账回执：银行给了正式回执号就用银行的，平台自编的只作提交占位。
+     *
+     * @param payoutNo      打款单号
+     * @param bankReceiptNo 银行回执号，可空
+     * @return 打款单
+     */
+    @Transactional
+    public SettlementPayout complete(String payoutNo, String bankReceiptNo) {
         SettlementPayout payout = load(payoutNo);
         if (payout.getStatus() != Enums.PayoutStatus.SUBMITTED) {
             throw new BizException(HttpStatus.BAD_REQUEST, "只有已提交的出款单可以确认到账");
+        }
+        if (bankReceiptNo != null && !bankReceiptNo.isBlank()) {
+            payout.setBankReceiptNo(bankReceiptNo);
         }
         payout.setStatus(Enums.PayoutStatus.SUCCESS);
         payout.setCompletedAt(LocalDateTime.now());

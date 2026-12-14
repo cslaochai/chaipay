@@ -51,11 +51,15 @@ public class SettlementService {
     private final LedgerEntryMapper entries;
     private final OutboxService outbox;
     private final PayoutScheduleRepository schedules;
+    private final com.chaipay.channel.csbank.CsBankService csBank;
+    private final com.chaipay.channel.csbank.CsBankProperties csBankProperties;
 
     public SettlementService(PaymentAttemptRepository attempts, PaymentIntentRepository intents,
                              SettlementBatchRepository batches, SettlementItemRepository items,
                              LedgerService ledgerService, LedgerEntryMapper entries, OutboxService outbox,
-                             PayoutScheduleRepository schedules) {
+                             PayoutScheduleRepository schedules,
+                             com.chaipay.channel.csbank.CsBankService csBank,
+                             com.chaipay.channel.csbank.CsBankProperties csBankProperties) {
         this.attempts = attempts;
         this.intents = intents;
         this.batches = batches;
@@ -64,6 +68,8 @@ public class SettlementService {
         this.entries = entries;
         this.outbox = outbox;
         this.schedules = schedules;
+        this.csBank = csBank;
+        this.csBankProperties = csBankProperties;
     }
 
     /**
@@ -133,19 +139,8 @@ public class SettlementService {
             batch.setChannelCostMinor(channelCost);
             batch.setNetMinor(net);
             batch.setItemCount(group.size());
-            batch.setStatus(Enums.SettlementStatus.PAID);
+            batch.setStatus(Enums.SettlementStatus.CREATED);
             batches.save(batch);
-
-            List<PostingDTO> postings = new ArrayList<>();
-            postings.add(PostingDTO.debit("A-CASH:PLATFORM:" + currency, "平台备付金",
-                    Enums.AccountType.ASSET, net, currency));
-            if (channelCost > 0) {
-                postings.add(PostingDTO.debit("L-CHANNEL-FEE:" + currency, "应付渠道费（清算冲销）",
-                        Enums.AccountType.LIABILITY, channelCost, currency));
-            }
-            postings.add(PostingDTO.credit("A-RECV:" + channelCode + ":" + currency,
-                    "渠道应收（清算冲销）", Enums.AccountType.ASSET, gross, currency));
-            ledgerService.post(Enums.LedgerBizType.CHANNEL_SETTLEMENT, batch.getBatchNo(), postings);
 
             for (PaymentAttempt attempt : group) {
                 SettlementItem item = new SettlementItem();
@@ -156,20 +151,122 @@ public class SettlementService {
                 item.setChannelCostMinor(attempt.getChannelCostMinor());
                 item.setNetMinor(attempt.getSettleAmountMinor() - attempt.getChannelCostMinor());
                 items.save(item);
-
-                attempt.setSettled(true);
-                attempt.setSettlementBatchNo(batch.getBatchNo());
-                attempts.save(attempt);
             }
 
-            outbox.publish("settlement.paid", batch.getBatchNo(),
-                    String.format("{\"batchNo\":\"%s\",\"net\":%d,\"currency\":\"%s\"}",
-                            batch.getBatchNo(), net, currency));
             log.info("settlement batch created batchNo={} items={} gross={} cost={} net={}",
                      batch.getBatchNo(), group.size(), gross, channelCost, net);
             created.add(batch);
         }
-        return created;
+        // 生成后立即走一遍状态机：确认净额 → 银行入账 → 平台记账。
+        // 任何一步没过就停在中间态，由 SettlementAdvanceJob 继续推进
+        for (SettlementBatch batch : created) {
+            advance(batch.getBatchNo());
+        }
+        List<SettlementBatch> result = new ArrayList<>();
+        for (SettlementBatch batch : created) {
+            result.add(requireBatch(batch.getBatchNo()));
+        }
+        return result;
+    }
+
+    /**
+     * 按状态推进一批：CREATED → CONFIRMED → BANK_CREDITED → PAID。
+     *
+     * <p>幂等：已经是 PAID 的直接返回；中间态失败只记 failReason，不抛异常，
+     * 让后台任务下一轮接着推，避免一次网络抖动把整批清算打死。
+     *
+     * @param batchNo 批次号
+     * @return 推进后的批次
+     */
+    @Transactional
+    public SettlementBatch advance(String batchNo) {
+        SettlementBatch batch = requireBatch(batchNo);
+        if (batch.getStatus() == Enums.SettlementStatus.PAID) {
+            return batch;
+        }
+        if (batch.getStatus() == Enums.SettlementStatus.CREATED) {
+            batch.setStatus(Enums.SettlementStatus.CONFIRMED);
+            batch.setConfirmedAt(java.time.LocalDateTime.now());
+            batch.setFailReason(null);
+            batches.updateById(batch);
+            log.info("settlement confirmed batchNo={} net={} {}", batchNo, batch.getNetMinor(), batch.getCurrency());
+        }
+        if (batch.getStatus() == Enums.SettlementStatus.CONFIRMED) {
+            creditBank(batch);
+        }
+        if (batch.getStatus() == Enums.SettlementStatus.BANK_CREDITED) {
+            postLedger(batch);
+        }
+        return requireBatch(batchNo);
+    }
+
+    /**
+     * 第二本账：净额进银行备付金户。银行未启用时视为单账模式，直接跳过这一步。
+     *
+     * @param batch 批次
+     */
+    private void creditBank(SettlementBatch batch) {
+        if (!csBank.enabled()) {
+            batch.setStatus(Enums.SettlementStatus.BANK_CREDITED);
+            batch.setFailReason("未启用银行对接，按单账模式清算");
+            batches.updateById(batch);
+            return;
+        }
+        boolean ok = csBank.creditSettlement(batch.getBatchNo(), batch.getCurrency(), batch.getNetMinor());
+        if (!ok) {
+            batch.setFailReason("银行入账未确认，等待重试");
+            batches.updateById(batch);
+            log.warn("settlement bank credit pending batchNo={} net={}", batch.getBatchNo(), batch.getNetMinor());
+            return;
+        }
+        batch.setStatus(Enums.SettlementStatus.BANK_CREDITED);
+        batch.setBankCreditedAt(java.time.LocalDateTime.now());
+        batch.setBankAccountNo(csBankProperties.settleAccount());
+        batch.setFailReason(null);
+        batches.updateById(batch);
+        log.info("settlement bank credited batchNo={} account={}", batch.getBatchNo(), batch.getBankAccountNo());
+    }
+
+    /**
+     * 第一本账：平台记账并把明细置为已清算，此后商户待结算可结。
+     *
+     * @param batch 批次
+     */
+    private void postLedger(SettlementBatch batch) {
+        String currency = batch.getCurrency();
+        long gross = batch.getGrossMinor();
+        long channelCost = batch.getChannelCostMinor();
+        long net = batch.getNetMinor();
+        List<PostingDTO> postings = new ArrayList<>();
+        postings.add(PostingDTO.debit("A-CASH:PLATFORM:" + currency, "平台备付金",
+                Enums.AccountType.ASSET, net, currency));
+        if (channelCost > 0) {
+            postings.add(PostingDTO.debit("L-CHANNEL-FEE:" + currency, "应付渠道费（清算冲销）",
+                    Enums.AccountType.LIABILITY, channelCost, currency));
+        }
+        postings.add(PostingDTO.credit("A-RECV:" + batch.getChannelCode() + ":" + currency,
+                "渠道应收（清算冲销）", Enums.AccountType.ASSET, gross, currency));
+        ledgerService.post(Enums.LedgerBizType.CHANNEL_SETTLEMENT, batch.getBatchNo(), postings);
+
+        for (SettlementItem item : items.findByBatchNoOrderByIdAsc(batch.getBatchNo())) {
+            PaymentAttempt attempt = attempts.findByAttemptNo(item.getAttemptNo()).orElse(null);
+            if (attempt == null || attempt.isSettled()) {
+                continue;
+            }
+            attempt.setSettled(true);
+            attempt.setSettlementBatchNo(batch.getBatchNo());
+            attempts.save(attempt);
+        }
+
+        batch.setStatus(Enums.SettlementStatus.PAID);
+        batch.setPaidAt(java.time.LocalDateTime.now());
+        batch.setFailReason(null);
+        batches.updateById(batch);
+
+        outbox.publish("settlement.paid", batch.getBatchNo(),
+                String.format("{\"batchNo\":\"%s\",\"net\":%d,\"currency\":\"%s\"}",
+                        batch.getBatchNo(), net, currency));
+        log.info("settlement paid batchNo={} net={} {}", batch.getBatchNo(), net, currency);
     }
 
     /**

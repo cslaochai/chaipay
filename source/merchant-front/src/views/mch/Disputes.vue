@@ -85,8 +85,7 @@ function overdue(row) {
     <div class="page-head">
       <div>
         <h2>拒付与争议</h2>
-        <p class="sub">开案即从待结算扣回本金与处理费；判赢本金退回，处理费不退。</p>
-      </div>
+              </div>
       <div v-if="openCount" class="alert">有 {{ openCount }} 笔待举证</div>
     </div>
 
@@ -129,12 +128,11 @@ function overdue(row) {
           </template>
         </el-table-column>
       </el-table>
-      <div v-if="!rows.length" class="empty">暂无拒付案件，保持当前的处理时效即可。</div>
+      <div v-if="!rows.length" class="empty">暂无拒付案件</div>
     </div>
 
     <el-dialog v-model="evidence.open" title="提交举证" width="520px">
-      <p class="muted tip">写清发货凭证、签收记录或沟通记录，平台会整理后提交卡组织。</p>
-      <el-input v-model="evidence.note" type="textarea" :rows="5" maxlength="300" show-word-limit
+            <el-input v-model="evidence.note" type="textarea" :rows="5" maxlength="300" show-word-limit
                 placeholder="例：2026-12-05 已顺丰发出，单号 SF123456789，客户本人签收" />
       <template #footer>
         <el-button @click="evidence.open = false">取消</el-button>

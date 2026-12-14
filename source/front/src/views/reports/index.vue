@@ -77,8 +77,7 @@ onMounted(async () => {
     <div class="page-head">
       <div>
         <h2>报表中心</h2>
-        <p class="sub">交易、结算、手续费三类口径在线出 CSV，生成记录留在下载中心，财务与运营按同一份底稿对数。</p>
-      </div>
+              </div>
     </div>
 
     <el-card class="query-card mb-3" shadow="never">
@@ -174,11 +173,6 @@ onMounted(async () => {
         />
       </div>
     </el-card>
-
-    <p class="hint">
-      报表按模板取数，单次上限 5000 行；文件带 BOM，Excel 直接打开不乱码。
-      交易与手续费报表按创建时间过滤，结算报表按结算日过滤。
-    </p>
   </div>
 </template>
 

@@ -133,7 +133,7 @@ onUnmounted(() => timer && clearInterval(timer))
     <div class="page-head">
       <div>
         <h2>运行总览</h2>
-        <p class="sub">数据更新于 {{ updatedAt || '—' }} · 60 秒自动刷新</p>
+        <p class="sub">数据更新于 {{ updatedAt || '—' }}</p>
       </div>
     </div>
 

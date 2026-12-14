@@ -29,6 +29,7 @@
     <module>chaipay-ms-ledger</module>
     <module>chaipay-ms-payment</module>
     <module>chaipay-ms-open</module>
+    <module>chaipay-ms-fee</module>
     <module>chaipay-ms-settlement</module>
     <module>chaipay-ms-dispute</module>
     <module>chaipay-ms-platform</module>
@@ -87,6 +88,11 @@
       <dependency>
         <groupId>com.chaipay</groupId>
         <artifactId>chaipay-ms-open</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.chaipay</groupId>
+        <artifactId>chaipay-ms-fee</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

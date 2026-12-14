@@ -39,4 +39,12 @@ public interface SettlementBatchRepository extends BaseRepository<SettlementBatc
                 .orderByDesc(SettlementBatch::getId)
                 .last("LIMIT " + limit));
     }
+
+    /** 在途批次：未到 PAID 的都算在途，后台任务按状态推进。 */
+    default List<SettlementBatch> findInFlight(int limit) {
+        return selectList(Wrappers.<SettlementBatch>lambdaQuery()
+                .in(SettlementBatch::getStatus, "CREATED", "CONFIRMED", "BANK_CREDITED")
+                .orderByAsc(SettlementBatch::getId)
+                .last("LIMIT " + limit));
+    }
 }

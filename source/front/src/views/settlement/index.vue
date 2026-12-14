@@ -227,6 +227,17 @@ async function openBatch(batch) {
   }
 }
 
+/** 手动推进一步：银行抖动或记账失败时，运营不用等后台任务 */
+async function advanceBatch(row) {
+  try {
+    const next = await api.settlementAdvance(row.batchNo)
+    ElMessage.success(`已推进：${statusText(next.status)}`)
+    await loadBatches()
+  } catch (e) {
+    ElMessage.error(e?.message || '推进失败')
+  }
+}
+
 async function doPayout(row) {
   await ElMessageBox.confirm(
     `确认为「${row.merchantName || row.merchantNo}」生成出款单？金额 ${money(row.payableMinor, row.currency)}，生成后需提交银行才真正出款。`,
@@ -496,10 +507,21 @@ function tabVisible(name) {
             <el-table-column label="生成时间" width="160">
               <template #default="{ row }"><span class="muted">{{ time(row.createdAt) }}</span></template>
             </el-table-column>
-            <el-table-column fixed="right" label="操作" width="180">
+            <el-table-column label="银行入账" width="160">
+              <template #default="{ row }">
+                <span v-if="row.bankCreditedAt" class="muted">{{ time(row.bankCreditedAt) }}</span>
+                <el-tooltip v-else :content="row.failReason || '等待银行入账'" placement="top">
+                  <span class="muted">{{ row.status === 'PAID' ? '单账模式' : '待入账' }}</span>
+                </el-tooltip>
+              </template>
+            </el-table-column>
+            <el-table-column fixed="right" label="操作" width="230">
               <template #default="{ row }">
                 <el-button link type="primary" size="small" @click="openBatch(row)">详情</el-button>
                 <el-button link type="primary" size="small" @click="toReserve(row)">计提保证金</el-button>
+                <el-button v-if="row.status !== 'PAID'" link type="warning" size="small" @click="advanceBatch(row)">
+                  推进
+                </el-button>
               </template>
             </el-table-column>
           </el-table>

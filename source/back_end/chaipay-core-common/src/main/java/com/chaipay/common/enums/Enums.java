@@ -39,7 +39,16 @@ public final class Enums {
     }
 
     public enum SettlementStatus {
-        CREATED, PAID, FAILED
+        /** 批次已生成，明细齐，尚未与渠道确认净额。 */
+        CREATED,
+        /** 已确认净额，等银行把净额打进备付金户。 */
+        CONFIRMED,
+        /** 银行已入账，平台尚未记账（记账失败可重试，不会重复进钱）。 */
+        BANK_CREDITED,
+        /** 平台记账完成，商户待结算可结。 */
+        PAID,
+        /** 银行入账或记账失败，等重试或人工处理。 */
+        FAILED
     }
 
     public enum RefundStatus {

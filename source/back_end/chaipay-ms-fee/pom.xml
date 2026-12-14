@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>com.chaipay</groupId>
+    <artifactId>chaipay-parent</artifactId>
+    <version>1.0.0</version>
+  </parent>
+
+  <artifactId>chaipay-ms-fee</artifactId>
+  <name>chaipay-ms-fee</name>
+  <description>计费域：费率规则、阶梯定价、定价快照、逐笔费用明细与商户账单</description>
+
+  <dependencies>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-validation</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.chaipay</groupId>
+      <artifactId>chaipay-core-common</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.chaipay</groupId>
+      <artifactId>chaipay-ms-payment</artifactId>
+    </dependency>
+  </dependencies>
+</project>

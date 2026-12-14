@@ -89,8 +89,7 @@ onMounted(load)
     <div class="page-head">
       <div>
         <h2>涉外申报</h2>
-        <p class="sub">跨境收款逐笔落到国际收支交易编码，报送后由银行受理闭环</p>
-      </div>
+              </div>
       <el-button @click="load" :loading="loading">刷新</el-button>
     </div>
 
@@ -114,7 +113,7 @@ onMounted(load)
     </div>
 
     <div class="panel">
-      <el-table :data="rows" v-loading="loading" size="small" empty-text="暂无申报单，先跑一笔跨境收款">
+      <el-table :data="rows" v-loading="loading" size="small" empty-text="暂无申报单">
         <el-table-column prop="declarationNo" label="申报号" min-width="190">
           <template #default="{ row }"><span class="mono">{{ row.declarationNo }}</span></template>
         </el-table-column>

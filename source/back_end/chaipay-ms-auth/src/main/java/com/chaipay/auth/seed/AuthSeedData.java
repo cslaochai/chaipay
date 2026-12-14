@@ -79,6 +79,14 @@ public class AuthSeedData implements CommandLineRunner {
             new Perm("recon:view", "对账查询", "MENU", "recon", 110),
             new Perm("recon:run", "跑对账", "BUTTON", "recon", 111),
             new Perm("recon:resolve", "差错处理", "BUTTON", "recon", 112),
+            new Perm("recon:rule", "对账规则与文件模板", "BUTTON", "recon", 113),
+            new Perm("fee:view", "计费中心", "MENU", "fee", 114),
+            new Perm("fee:rule", "计费规则维护与补定价", "BUTTON", "fee", 115),
+            new Perm("fee:bill", "生成商户账单", "BUTTON", "fee", 116),
+            new Perm("accounting:view", "会计中心", "MENU", "accounting", 121),
+            new Perm("accounting:post", "补凭证/记账", "BUTTON", "accounting", 122),
+            new Perm("accounting:adjust", "提交调账申请", "BUTTON", "accounting", 123),
+            new Perm("accounting:approve", "调账审批", "BUTTON", "accounting", 124),
             new Perm("ledger:view", "账本查询", "MENU", "ledger", 120),
             new Perm("risk:view", "风控事件", "MENU", "risk", 130),
             new Perm("risk:rule", "风控规则维护", "BUTTON", "risk", 131),
@@ -86,12 +94,15 @@ public class AuthSeedData implements CommandLineRunner {
             new Perm("risk:approve", "风控审批（解冻/放行）", "BUTTON", "risk", 133),
             new Perm("dispute:view", "拒付与争议", "MENU", "dispute", 140),
             new Perm("dispute:operate", "拒付举证/材料提交", "BUTTON", "dispute", 141),
+            new Perm("dispute:handle", "拒付流程推进（调单/举证）", "BUTTON", "dispute", 143),
                      new Perm("dispute:arbitrate", "裁决与申诉", "BUTTON", "dispute", 142),
             new Perm("notify:view", "通知日志", "MENU", "notify", 150),
             new Perm("notify:retry", "通知重投", "BUTTON", "notify", 151),
             new Perm("channel:view", "通道与路由", "MENU", "channel", 160),
             new Perm("channel:edit", "通道状态与熔断", "BUTTON", "channel", 161),
             new Perm("channel:credential", "通道凭证轮换", "BUTTON", "channel", 162),
+            new Perm("apm:view", "本地支付方式", "MENU", "apm", 165),
+            new Perm("apm:operate", "PIX 收款与 SEPA 授权操作", "BUTTON", "apm", 166),
             new Perm("ticket:view", "客服工单", "MENU", "ticket", 180),
                      new Perm("ticket:handle", "工单处理", "BUTTON", "ticket", 181),
             new Perm("ticket:close", "工单归档", "BUTTON", "ticket", 182),
@@ -182,21 +193,27 @@ public class AuthSeedData implements CommandLineRunner {
             new MenuSeed("agent-settles", "代理结算", "/agent/settles", "G_AGENT", "Wallet", "agent:settle:view", 30),
             new MenuSeed("settlement", "清算与结算", "/settlement", "G_FUND", "Money", "menu:settlement", 10),
             new MenuSeed("settlement-reserve", "结算保证金", "/settlement/reserve", "G_FUND", "Lock", "menu:settlement-reserve", 15),
+            new MenuSeed("fee", "计费中心", "/fee", "G_FUND", "Coin", "fee:view", 25),
+            new MenuSeed("accounting", "会计中心", "/accounting", "G_FUND", "Notebook", "accounting:view", 26),
             new MenuSeed("accounts", "支付账户", "/accounts", "G_FUND", "Wallet", "account:view", 20),
             new MenuSeed("fx", "汇率与换汇", "/fx", "G_FUND", "Coin", "fx:view", 30),
             new MenuSeed("declarations", "涉外申报", "/declarations", "G_FUND", "Document", "declaration:view", 35),
             new MenuSeed("review-payouts", "出款单据", "/review/payouts", "G_REVIEW", "Money", "menu:review-payout", 10),
             new MenuSeed("review-reserve", "保证金释放", "/review/reserve", "G_REVIEW", "Lock", "menu:review-reserve", 20),
             new MenuSeed("recon", "对账", "/recon", "G_RECON", "DocumentChecked", "recon:view", 10),
+            new MenuSeed("recon-rules", "对账规则", "/recon/rules", "G_RECON", "Setting", "recon:view", 12),
+            new MenuSeed("recon-cases", "差错工单", "/recon/cases", "G_RECON", "ChatLineSquare", "recon:view", 14),
             new MenuSeed("ledger", "账本", "/ledger", "G_RECON", "Notebook", "ledger:view", 20),
             new MenuSeed("risk", "风控事件", "/risk", "G_RISK", "Aim", "menu:risk", 10),
             new MenuSeed("risk-rules", "风控规则", "/risk/rules", "G_RISK", "Operation", "menu:risk", 15),
             new MenuSeed("disputes", "拒付与争议", "/disputes", "G_RISK", "ChatDotSquare", "menu:dispute", 20),
+            new MenuSeed("dispute-flow", "拒付流程", "/disputes/flow", "G_RISK", "Timer", "menu:dispute", 22),
             new MenuSeed("approve-rate", "费率审批", "/approvals/rate", "G_APPROVE", "Coin", "menu:approve-rate", 10),
             new MenuSeed("approve-disputes", "拒付裁决", "/approvals/disputes", "G_APPROVE", "ChatDotSquare", "menu:approve-dispute", 20),
             new MenuSeed("reports", "报表中心", "/reports", "G_REPORT", "DataLine", "report:view", 10),
             new MenuSeed("notify", "通知与日志", "/notify", "G_ACCESS", "Message", "notify:view", 10),
             new MenuSeed("channels", "通道与路由", "/channels", "G_ACCESS", "Connection", "channel:view", 20),
+            new MenuSeed("apm", "本地支付方式", "/apm", "G_ACCESS", "CreditCard", "apm:view", 25),
             new MenuSeed("sandbox", "跨境联调台", "/sandbox", "G_ACCESS", "Promotion", "chaipay:operate", 15),
             new MenuSeed("tickets", "客服工单", "/tickets", "G_ACCESS", "ChatLineSquare", "ticket:view", 30),
             new MenuSeed("users", "用户管理", "/system/users", "G_SYSTEM", "User", "system:user:view", 10),
@@ -231,6 +248,8 @@ public class AuthSeedData implements CommandLineRunner {
                 "account:view", "account:operate", "fx:view", "fx:quote", "fx:deal",
                 "declaration:view", "declaration:submit",
                 "recon:view", "recon:run", "recon:resolve", "ledger:view",
+                "recon:rule", "fee:view", "fee:rule", "fee:bill",
+                "accounting:view", "accounting:post", "accounting:adjust",
                 "report:view", "report:export",
                 "menu:trade", "menu:merchant", "menu:settlement", "menu:settlement-reserve"
         ));
@@ -240,7 +259,7 @@ public class AuthSeedData implements CommandLineRunner {
         ROLE_PERMS.put("10004", List.of(
                 "dashboard:view", "payment:view", "payment:operate", "refund:view", "merchant:view",
                 "anomaly:view", "anomaly:handle", "risk:view", "risk:rule",
-                "risk:case", "dispute:view", "dispute:operate",
+                "risk:case", "dispute:view", "dispute:operate", "dispute:handle",
                 "menu:trade", "menu:merchant", "menu:risk", "menu:dispute"
         ));
         // 10005 商户运营：进件审核、费率与冻结、客服；不看资金与对账
@@ -255,6 +274,7 @@ public class AuthSeedData implements CommandLineRunner {
                 "dashboard:view", "payment:view", "merchant:view", "settlement:view", "settlement:approve",
                 "settlement:return", "account:view", "account:freeze",
                 "recon:view", "recon:resolve", "ledger:view", "report:view", "report:export",
+                "accounting:view", "accounting:approve", "fee:view",
                 "menu:review-payout", "menu:review-reserve"
         ));
         // 10007 风控审批：审批中心只放两个真正可审的动作——费率变更、拒付裁决
@@ -276,6 +296,7 @@ public class AuthSeedData implements CommandLineRunner {
                 "dashboard:view", "flow:view", "payment:view", "refund:view",
                 "anomaly:view", "chaipay:view", "merchant:view", "settlement:view",
                 "account:view", "fx:view", "recon:view", "ledger:view",
+                "fee:view", "accounting:view", "apm:view",
                 "declaration:view",
                 "risk:view", "dispute:view", "notify:view", "channel:view",
                 "ticket:view", "report:view", "report:export", "log:view", "audit:view",
@@ -287,6 +308,7 @@ public class AuthSeedData implements CommandLineRunner {
         ROLE_PERMS.put("10010", List.of(
                 "dashboard:view", "notify:view", "notify:retry", "channel:view",
                 "channel:edit", "channel:credential", "system:user:view", "system:user:edit",
+                "apm:view", "apm:operate",
                 "system:role:view", "system:role:edit", "system:param", "system:job",
                 "system:log:view", "log:view", "audit:view"
         ));

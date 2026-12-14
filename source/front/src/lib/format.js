@@ -110,6 +110,9 @@ export const STATUS = {
   LOST: { text: '商户败诉', type: 'danger' },
   ACCEPTED: { text: '已认赔', type: 'info' },
   PAID: { text: '已打款', type: 'success' },
+  // 清算批次中间态：确认净额 → 银行入账 → 平台记账
+  CONFIRMED: { text: '净额已确认', type: 'warning' },
+  BANK_CREDITED: { text: '银行已入账', type: 'warning' },
   CALCULATED: { text: '待提交', type: 'warning' },
   SUBMITTED: { text: '已提交银行', type: 'warning' },
   RETURNED: { text: '银行退票', type: 'danger' },

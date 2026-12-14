@@ -241,7 +241,6 @@ onBeforeUnmount(() => {
         <el-input
           v-model="keyword"
           clearable
-          title="支持平台单号（CHP/PAY）与商户订单号"
           placeholder="交易单号 / 商户订单号"
           @keyup.enter="doSearch"
         >

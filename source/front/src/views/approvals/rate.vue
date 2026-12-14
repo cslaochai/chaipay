@@ -73,8 +73,7 @@ onMounted(load)
     <div class="page-head">
       <div>
         <h2>费率审批</h2>
-        <p class="sub">业务岗提交的调价申请在这里审；通过后新费率立即生效，驳回则维持原费率。</p>
-      </div>
+              </div>
     </div>
 
     <el-card class="table-card" shadow="never">

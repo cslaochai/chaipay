@@ -52,6 +52,7 @@ export const api = {
   settlementBatch: settlement.batch,
   runSettlement: settlement.run,
   settlementItems: settlement.items,
+  settlementAdvance: settlement.advance,
   settlementPayables: settlement.payables,
   settlementStatements: settlement.statements,
   settlementPayouts: settlement.payouts,

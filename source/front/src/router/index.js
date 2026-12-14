@@ -30,6 +30,12 @@ const routes = [
   { path: '/settlement', component: () => import('@/views/settlement/index.vue'), meta: { title: '清算与结算', perm: 'settlement:view' } },
   { path: '/settlement/reserve', component: () => import('@/views/settlement/reserve.vue'), meta: { title: '结算保证金', perm: 'settlement:view' } },
   { path: '/recon', component: () => import('@/views/recon/index.vue'), meta: { title: '对账', perm: 'recon:view' } },
+  { path: '/recon/rules', component: () => import('@/views/recon/rules.vue'), meta: { title: '对账规则', perm: 'recon:view' } },
+  { path: '/recon/cases', component: () => import('@/views/recon/cases.vue'), meta: { title: '差错工单', perm: 'recon:view' } },
+  { path: '/fee', component: () => import('@/views/fee/index.vue'), meta: { title: '计费中心', perm: 'fee:view' } },
+  { path: '/accounting', component: () => import('@/views/accounting/index.vue'), meta: { title: '会计中心', perm: 'accounting:view' } },
+  { path: '/apm', component: () => import('@/views/apm/index.vue'), meta: { title: '本地支付方式', perm: 'apm:view' } },
+  { path: '/disputes/flow', component: () => import('@/views/disputes/flow.vue'), meta: { title: '拒付流程', perm: 'dispute:view' } },
   { path: '/disputes', component: () => import('@/views/disputes/index.vue'), meta: { title: '拒付', perm: 'dispute:view' } },
   { path: '/ledger', component: () => import('@/views/ledger/index.vue'), meta: { title: '账本', perm: 'ledger:view' } },
 

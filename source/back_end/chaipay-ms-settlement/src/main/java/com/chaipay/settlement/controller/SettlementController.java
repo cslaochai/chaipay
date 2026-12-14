@@ -59,6 +59,18 @@ public class SettlementController {
     }
 
     /**
+     * 手动推进一个批次：停在 CONFIRMED / BANK_CREDITED 的批次可以点这里重试。
+     *
+     * @param batchNo 批次号
+     * @return 推进后的批次
+     */
+    @PostMapping("/{batchNo}/advance")
+    @PreAuthorize("hasAuthority('settlement:run')")
+    public ApiResult<SettlementBatch> advance(@PathVariable String batchNo) {
+        return ApiResult.ok(service.advance(batchNo));
+    }
+
+    /**
      * 清算批次列表，按结算日倒序，服务端分页。
      *
      * @param pageNum  页码，从 1 开始

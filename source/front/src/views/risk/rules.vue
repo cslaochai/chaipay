@@ -151,8 +151,7 @@ onMounted(load)
     <div class="page-head">
       <div>
         <h2>风控规则</h2>
-        <p class="sub">运营配阈值，收单前按优先级逐条求值，第一条命中即按动作放行、复核、拒绝或强制 3DS。</p>
-      </div>
+              </div>
     </div>
 
     <el-card class="query-card mb-3" shadow="never">
@@ -178,7 +177,7 @@ onMounted(load)
     <el-card class="table-card" shadow="never">
       <div class="card-head">
         <h3>规则列表</h3>
-        <span class="hint">共 {{ total }} 条，同一规则号只显示当前版本</span>
+        <span class="hint">共 {{ total }} 条</span>
       </div>
       <el-table v-loading="loading" :data="rows" size="small" stripe>
         <el-table-column label="规则号" width="190">
@@ -228,7 +227,7 @@ onMounted(load)
 
     <p class="hint">
       表达式用 && 连接条件，支持字段：amount（主单位金额）、country、cardBin、currency、riskLevel；
-      金额支持 &gt; &lt; &gt;= &lt;= == !=，文本支持 in / == / !=。修改规则会生成新版本，旧版本停用但保留可追溯。
+      金额支持 &gt; &lt; &gt;= &lt;= == !=，文本支持 in / == / !=。
     </p>
 
     <el-dialog v-model="dialogOpen" :title="form.ruleNo ? '编辑风控规则' : '新建风控规则'" width="620px">

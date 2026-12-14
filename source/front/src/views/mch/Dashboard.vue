@@ -73,7 +73,7 @@ onBeforeUnmount(() => {
         <p class="sub">
           <span class="mono">{{ data?.merchantNo || '-' }}</span>
           · 结算币种 {{ currency || '-' }}
-          · 数据更新于 {{ updatedAt || '—' }}（自动）
+          · 数据更新于 {{ updatedAt || '—' }}
         </p>
       </div>
     </div>
@@ -91,8 +91,7 @@ onBeforeUnmount(() => {
     <div class="panel">
       <div class="panel-title">
         <h3>资金分布</h3>
-        <span class="hint">待结算是账上还欠你的，可用余额是结算账户里能动的</span>
-      </div>
+        </div>
       <div class="fund-grid">
         <div class="fund">
           <span>可用余额</span>
@@ -120,8 +119,7 @@ onBeforeUnmount(() => {
     <div class="chart-panel panel">
       <div class="panel-title">
         <h3>近 14 天销售额</h3>
-        <span class="hint">按请款日汇总，鼠标悬停看当天金额与笔数</span>
-      </div>
+              </div>
       <div class="trend">
         <div v-for="b in bars" :key="b.date" class="trend-col" :title="b.text">
           <div class="trend-track">

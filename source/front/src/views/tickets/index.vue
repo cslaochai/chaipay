@@ -157,8 +157,7 @@ onMounted(load)
     <div class="page-head">
       <div>
         <h2>客服工单</h2>
-        <p class="sub">商户报结算差错、交易异常、合规问询都从这里进；受理、回复、结单、归档全程留痕。</p>
-      </div>
+              </div>
       <div class="toolbar">
         <el-button :loading="loading" @click="load">刷新</el-button>
         <el-button v-perm="'ticket:handle'" type="primary" @click="openCreate">新建工单</el-button>
@@ -188,7 +187,7 @@ onMounted(load)
     <el-card class="table-card" shadow="never">
       <div class="card-head">
         <h3>工单列表</h3>
-        <span class="hint">共 {{ total }} 条，P1 需当日响应</span>
+        <span class="hint">共 {{ total }} 条</span>
       </div>
       <el-table v-loading="loading" :data="rows" size="small" stripe>
         <el-table-column label="工单号" width="180">
@@ -235,11 +234,7 @@ onMounted(load)
       </div>
     </el-card>
 
-    <p class="hint">
-      工单状态：待受理 → 处理中 → 已解决 → 已归档。首次回复会自动受理并记下处理人；
-      结单时必须留下结论，归档后不再接受回复，但整条对话仍可回查。
-    </p>
-
+    
     <el-dialog v-model="createOpen" title="新建工单" width="620px">
       <el-form label-width="92px">
         <el-form-item label="标题">

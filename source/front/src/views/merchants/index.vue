@@ -347,8 +347,7 @@ onMounted(async () => {
     <div class="page-head">
       <div>
         <h2>商户管理</h2>
-        <p class="sub">已开户商户的档案、费率与状态；新商户资料先走「进件管理」提交申请，审核通过才在这里开户。</p>
-      </div>
+              </div>
       <div class="toolbar">
         <el-badge :value="pendingCount" :hidden="!pendingCount" :max="99">
           <el-button v-perm="'merchant:rate:approve'" @click="openReview">费率审核</el-button>
@@ -661,7 +660,7 @@ onMounted(async () => {
         <el-form-item label="商户类别码"><el-input v-model="createForm.mcc" style="width: 140px" /></el-form-item>
         <el-form-item label="费率（bps）">
           <el-input-number v-model="createForm.feeRateBps" :min="0" :max="10000" :step="10" style="width: 160px" />
-          <span class="muted" style="margin-left: 10px">250 bps = 2.50%</span>
+          <span class="muted" style="margin-left: 10px">bps</span>
         </el-form-item>
         <el-form-item label="固定手续费">
           <el-input-number v-model="createForm.fixedFeeAmount" :min="0" :precision="2" :step="0.1" style="width: 160px" />
@@ -674,9 +673,6 @@ onMounted(async () => {
             <el-radio-button value="HIGH">高风险</el-radio-button>
           </el-radio-group>
         </el-form-item>
-        <el-form-item label="商户号">
-          <span class="muted">系统按「MER + 注册国 + 4 位顺序号」自动生成，如 MERUS0001</span>
-        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="createDialog.open = false">取消</el-button>
@@ -685,8 +681,6 @@ onMounted(async () => {
     </el-dialog>
 
     <el-dialog v-model="feeDialog.open" title="申请调整费率" width="520px">
-      <el-alert type="info" :closable="false" show-icon style="margin-bottom: 14px"
-        title="提交后不立即生效，需风控审核通过；审核通过前仅保留一条待审申请。" />
       <el-form label-width="110px">
         <el-form-item label="商户">
           <span>{{ feeForm.name }}</span>
