@@ -3,6 +3,8 @@ package com.chaipay.channel.adapter;
 import com.chaipay.channel.entity.Channel;
 import com.chaipay.common.exception.BizException;
 import org.springframework.http.HttpStatus;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -13,6 +15,8 @@ import java.util.List;
  */
 @Component
 public class AdapterRegistry {
+
+    private static final Logger log = LoggerFactory.getLogger(AdapterRegistry.class);
 
     private final List<ChannelAdapter> adapters;
 
@@ -27,11 +31,13 @@ public class AdapterRegistry {
      * @return 能处理该通道的适配器
      */
     public ChannelAdapter resolve(Channel channel) {
-        return adapters.stream()
+        ChannelAdapter chosen = adapters.stream()
                 .filter(a -> a.supports(channel))
                 .findFirst()
                 .orElseThrow(() -> new BizException(HttpStatus.BAD_REQUEST,
                         "没有匹配的渠道适配器：" + channel.getCode()));
+        log.debug("通道 {} 命中适配器 {}", channel.getCode(), chosen.meta().name());
+        return chosen;
     }
 
     /** 列出全部适配器的元信息，后台用来展示「当前接了哪些渠道实现」。 */

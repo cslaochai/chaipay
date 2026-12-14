@@ -72,6 +72,10 @@ chaipay:
   app-id: "2021000000000001"
   gateway-url: http://localhost:8099/openapi/chaipay
   notify-url: http://localhost:8099/api/chaipay/notify
+  # 开放网关限流：按 app_id 每分钟计数，0 关闭
+  openapi:
+    rate-limit:
+      per-minute: ${CHAIPAY_OPENAPI_RPM:600}
   cashier-url: http://localhost:8099/openapi/chaipay/cashier
   notify-max-retry: 3
   app-private-key: "MIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQCwDSh6AAKzh8GtPEjl7kXnSiCktGzUxxnvml6nM5GBtt+6x62zf4zXpOSz/h+D7aouy+Vvj6owPAk+zL/lax+aGvYvZVQefuJelbSxj2XmEFb1GMURtMBPdD0UUsLadkwWEfXRj0N0r85bjVYObEs+0947OxZjKSsg+ioqskTorUyuhgJRV/nlvJvZ4g+1A81xxWOqt3usRUo57skh2WnAAXhs13VWEkrY0gqPXNFor3ukPHePPtGaFrgm+2z6J8hiFzFIX4AgN2zdvBokX7Ayka67PfZdyT9SWrjMcqKw/N2Jfb81dWLe+0gBNfLFSZ8w2ITLi1MFvCR/TRSB3U9hAgMBAAECggEAC8r12SZDCA+h857EK1LIr/ORODc1yxMDM7+dc4nKx2uelP5nLkzu/Er5Xu044zd6XOQfnFd9SPncjK5edFm2pjYEI6yf8+L/+uIAVpyKcNzLVmOwX71B3JCmvsPEdanS8u+FDeKQ3DIimpNfHlw2tiCvFDyjBUVutCjNxkpmv0cwF61UWNL0yE24YGYBPFL5ymI3SmP+DHNv+YovLKCSU9QnE69sEt6c5p2Yb0kiPwfM2AKhmwskKw//BUaCZPl2wnsDwYsGdspVzN2APr7xtYj6nQ4HOeP+Jaa/XXDBpqYafIIc9Wa54GN2xtaIe1A0OJwxPAJAe8/5u6z/s50FGQKBgQDX74ePoFpt5IYZYj0RW9md8fTYBKDJx2vrjH6m+pGdbeEF+M1v3z0iVLgF0ENZYzmOGs4zktPwVnXRXYkxjkHxnSVE9utgm4HPD0CzHKm4h/q1mMq0YFGOoWcCsfYFTK6lLHXwBRkMdnc6GT1ZIT+rivFXlqvZQSxZwUmHzXdcXwKBgQDQtzapYZteVFcCZvHBrqQsJ4a9EGEUEcf3oypZCcnIkLp19irsuM3wz/97iizbQ0Vq7HqmjmSgwbHOzcn0xksWkYZgrlxyc8Btr3/i4Bq1RtUC0BKsPlvQUX9fjdNSquFW4ms1RHBwlbCJ3WXrwZ9hWSMh/5qE9d5tHBct92rsPwKBgQCeAVytgQWKkgR6AIN090PGqiyiAMjyvSS/6D8oygLRMnzM1ODmcnCWdW1ue5U8jDmqPP0TieXhYDK373ybMWAZfwatbwyO1Vtn+t458chTCdUvGk2BLVWgS4RH2ZaPDCxjGqR17BUHJIxbi+pzFLw1NucgU1UOFP1x89htMbCcewKBgCGkpsb+2NCHv86/UVDrGcOUS3/GWB+oDhe40Waw0TnnOmcxWxH1aBzdKk17pGdjnJjzrYGTilzvW/395gPywr/MjWCgOn6oceg8Vdz4StXVqRhe+eOR2bLmsCVy8xFsQg6DSMy5T3aWanKOoZMzDsHeYG9miD3OdCAaWxIpw655AoGBAMXa/HRPg17RGd1uP8FCeyZF+AMPU/mTvUIRV/qcyjzm/kCLU8H/JiYxp7A5zr196JWokFuzRE5dWj+EUyhRPQQBqcgOUnmt+x9gWV8K8DDNPgNVNzqEZQyKJetZvHc+cCEBkb0blyueAgRajVbv+FBtjlKf23/oquxPuGxVYMv4"
@@ -88,4 +92,10 @@ csbank:
   payout-bank: "CS Bank"
   connect-timeout: 2000
   read-timeout: 5000
+  # 机机接口签名：私钥明文放这里只为演示，生产应走 KMS / 加密配置
+  partner-id: CHAIPAY
+  sign-private-key: "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgLBsjoJuQAhvIo0+phvEISzZ2tTALi1ehAxLfNvYh7mKhRANCAATXs31fz1rQ7vFC3tQrtCeA+YGrOfgI1cSCEJ1hVameEgOQ0qjnSYR7CJRfTuqGGxcUrkez5SMOEaO1CqJVlLD/"
+  # 银行签名公钥：钉在这里验银行响应，换钥时同步更新
+  bank-key-id: CSBANK
+  bank-public-key: "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEtqrhNKKAKyHiVH7Sr3fivXdzQEd1hMXCg8xxwDEZarTdp9fwUD82NZOonK0WMbeIN21zTMudsvjEwJ5sTQpcug=="
 

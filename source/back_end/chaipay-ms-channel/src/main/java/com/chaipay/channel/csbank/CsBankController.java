@@ -4,6 +4,7 @@ import com.chaipay.channel.csbank.CsBankDtos.BankAccount;
 import com.chaipay.channel.csbank.CsBankDtos.BankAuth;
 import com.chaipay.channel.csbank.CsBankDtos.BankPayout;
 import com.chaipay.channel.csbank.CsBankDtos.CardAuthCommand;
+import com.chaipay.channel.csbank.CsBankDtos.ThreeDsSession;
 import com.chaipay.common.base.ApiResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -59,5 +60,19 @@ public class CsBankController {
     @PostMapping("/challenge")
     public ApiResult<BankAuth> challenge(@RequestParam String authNo, @RequestParam boolean approve) {
         return ApiResult.ok(csBank.challenge(authNo, approve));
+    }
+
+    /** 3DS2 发起认证：frictionless 直接回 ECI/CAVV，大额转挑战。 */
+    @PostMapping("/3ds/authenticate")
+    public ApiResult<ThreeDsSession> threeDsStart(@RequestParam String authNo,
+                                                             @RequestParam(required = false) String deviceChannel) {
+        return ApiResult.ok(csBank.threeDsStart(authNo, deviceChannel));
+    }
+
+    /** 3DS2 提交挑战码。 */
+    @PostMapping("/3ds/challenge")
+    public ApiResult<ThreeDsSession> threeDsChallenge(@RequestParam String transId,
+                                                                 @RequestParam String otp) {
+        return ApiResult.ok(csBank.threeDsChallenge(transId, otp));
     }
 }

@@ -3,6 +3,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import sandboxApi from '@/api/sandbox'
+import paymentApi from '@/api/payment'
 import { countryText, currencyFull } from '@/lib/format'
 
 const router = useRouter()
@@ -22,8 +23,20 @@ const form = reactive({
   paymentMethod: 'CARD',
   strategy: 'BALANCED',
   autoCapture: false,
-  autoRetry: true
+  autoRetry: true,
+  channelCode: '',
+  cardNo: '',
+  expiry: '1230',
+  ecom: true
 })
+
+/** 直连发卡行的通道：填卡号才走真实授权，能触发 3DS 挑战 */
+const CARD_CHANNELS = [
+  { code: 'CSBANK_CN', label: 'CS Bank 境内卡收单（CNY）' },
+  { code: 'CSBANK_OS', label: 'CS Bank 境外卡收单（USD 等）' }
+]
+
+const challenge = reactive({ open: false, otp: '123456', busy: false, result: '' })
 
 /** 响应里的关键字段单独提出来，其余按原样铺开，方便对着协议核对 */
 const KEY_FIELDS = ['out_trade_no', 'trade_no', 'trade_status', 'amount', 'currency',
@@ -57,8 +70,17 @@ async function submit() {
       paymentMethod: form.paymentMethod,
       strategy: form.strategy,
       autoCapture: form.autoCapture,
-      autoRetry: form.autoRetry
+      autoRetry: form.autoRetry,
+      channelCode: form.channelCode || null,
+      cardNo: form.channelCode ? form.cardNo : null,
+      expiry: form.channelCode ? form.expiry : null,
+      ecom: form.ecom
     })
+    // 走真实发卡行且需要 3DS 时，直接弹出挑战框，不用再翻详情找 transId
+    if (resp.value?.trade_status === 'AUTHORIZING' && form.channelCode) {
+      challenge.result = ''
+      challenge.open = true
+    }
   } catch (e) {
     error.value = e?.message || '调用失败'
   } finally {
@@ -74,6 +96,39 @@ function openTrace() {
 
 function resetOrderNo() {
   form.outTradeNo = ''
+}
+
+/** 演示卡：境内卡 1500 元，正好越过 1000 元门槛触发 3DS 挑战 */
+function fillDemoCard() {
+  form.channelCode = 'CSBANK_CN'
+  form.cardNo = '4242424242424242'
+  form.expiry = '1230'
+  form.cardBin = '424242'
+  form.currency = 'CNY'
+  form.settleCurrency = 'CNY'
+  form.country = 'CN'
+  form.amount = '1500.00'
+  form.autoCapture = true
+  form.ecom = true
+  form.outTradeNo = ''
+}
+
+/** 提交 3DS 挑战口令：平台拿原授权号回填给发卡行，成功即自动请款记账 */
+async function submitChallenge() {
+  const intentNo = valueOf('trade_no')
+  if (!intentNo) return
+  challenge.busy = true
+  try {
+    const detail = await paymentApi.complete3ds(intentNo, challenge.otp)
+    const status = detail?.intent?.status
+    challenge.result = status
+    resp.value.trade_status = status
+    ElMessage[status === 'CAPTURED' ? 'success' : 'warning'](`3DS 回填完成，交易状态 ${status}`)
+  } catch (e) {
+    challenge.result = 'FAILED'
+  } finally {
+    challenge.busy = false
+  }
 }
 
 onMounted(async () => {
@@ -151,6 +206,25 @@ onMounted(async () => {
               <el-option v-for="b in (options?.cardBins || [])" :key="b" :label="b" :value="b" />
             </el-select>
                       </el-form-item>
+          <el-form-item label="收单通道">
+            <div class="toolbar" style="width: 100%">
+              <el-select v-model="form.channelCode" clearable placeholder="不指定则按策略路由" style="flex: 1">
+                <el-option v-for="c in CARD_CHANNELS" :key="c.code" :label="c.label" :value="c.code" />
+              </el-select>
+              <el-button @click="fillDemoCard">演示卡</el-button>
+            </div>
+          </el-form-item>
+          <template v-if="form.channelCode">
+            <el-form-item label="卡号">
+              <el-input v-model="form.cardNo" maxlength="19" placeholder="4242424242424242 境内 / 5353535353535353 境外" />
+            </el-form-item>
+            <el-form-item label="有效期">
+              <div class="toolbar" style="width: 100%">
+                <el-input v-model="form.expiry" style="width: 120px" placeholder="MMYY" />
+                <el-checkbox v-model="form.ecom">电商（无卡）交易</el-checkbox>
+              </div>
+            </el-form-item>
+          </template>
           <el-form-item label="路由策略">
             <el-select v-model="form.strategy" style="width: 100%">
               <el-option v-for="s in (options?.strategies || [])" :key="s" :label="s" :value="s" />
@@ -197,6 +271,20 @@ onMounted(async () => {
         </div>
       </div>
     </div>
+
+    <el-dialog v-model="challenge.open" title="3DS 持卡人验证" width="460px">
+      <div class="challenge">
+        <div class="muted">发卡行判定这笔需要二次验证，短信口令演示固定为 123456。</div>
+        <el-input v-model="challenge.otp" maxlength="6" placeholder="6 位挑战口令" style="margin: 12px 0" />
+        <div v-if="challenge.result" class="muted">
+          回填结果：<b>{{ challenge.result }}</b>
+        </div>
+      </div>
+      <template #footer>
+        <el-button @click="challenge.open = false">稍后再说</el-button>
+        <el-button type="primary" :loading="challenge.busy" @click="submitChallenge">提交口令</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 

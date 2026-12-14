@@ -17,11 +17,12 @@ public class MockCardAcquirerAdapter implements ChannelAdapter {
     private static final List<String> DECLINE_CODES = List.of(
             "51", "05", "14", "54", "61", "91");
 
-    /** 卡收单通道，且排除已单独实现的 Stripe。 */
+    /** 卡收单通道，排除已单独实现的 Stripe 与 CS Bank 直连通道。 */
     @Override
     public boolean supports(Channel channel) {
         return channel.getType() == Enums.ChannelType.CARD_ACQUIRER
-                && !channel.getCode().startsWith("STRIPE");
+                && !channel.getCode().startsWith("STRIPE")
+                && !channel.getCode().startsWith("CSBANK");
     }
 
     /**

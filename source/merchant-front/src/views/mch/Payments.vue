@@ -1,16 +1,15 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { ElMessage } from 'element-plus'
 import mchApi from '@/api/mch'
-import { hasPerm } from '@/lib/auth'
-import { amount, channelName, decimals, money, statusText, statusType, time } from '@/lib/format'
+import { amount, channelName, money, statusText, statusType, time } from '@/lib/format'
 
 /**
- * 商户交易与退款。
+ * 商户交易流水（只读）。
  *
  * 只查自己的单：查询条件里没有商户号，后端按令牌过滤。
- * 退款动作对应 mch:refund:create，只读岗位看不到按钮，后端也会再挡一次。
+ * 退款不在商户中心发起——退给持卡人的动作由商户自己的系统（如医院 HIS 财务）或平台运营岗发起，
+ * 这里只展示已退款金额和退款记录，连按钮都不给。
  */
 const route = useRoute()
 const loading = ref(false)
@@ -77,51 +76,7 @@ async function openDetail(row) {
   }
 }
 
-/* ---------- 退款 ---------- */
-const refundVisible = ref(false)
-const refunding = ref(false)
-const refundTarget = ref(null)
-const refundForm = reactive({ amount: 0, reason: '' })
-
-const refundableMinor = computed(() => {
-  const i = refundTarget.value
-  return i ? i.amountMinor - i.refundedAmountMinor : 0
-})
-
-const refundableMajor = computed(() => refundableMinor.value / Math.pow(10, decimals(refundTarget.value?.currency)))
-
-function openRefund(row) {
-  refundTarget.value = row
-  refundForm.amount = refundableMajor.value
-  refundForm.reason = ''
-  refundVisible.value = true
-}
-
-async function submitRefund() {
-  if (!refundForm.amount || refundForm.amount <= 0) {
-    ElMessage.warning('退款金额必须大于 0')
-    return
-  }
-  refunding.value = true
-  try {
-    await mchApi.refund(refundTarget.value.intentNo, {
-      amountMinor: Math.round(refundForm.amount * Math.pow(10, decimals(refundTarget.value.currency))),
-      reason: refundForm.reason
-    })
-    refundVisible.value = false
-    ElMessage.success('退款已受理')
-    await load()
-    if (detailVisible.value) await openDetail(refundTarget.value)
-  } finally {
-    refunding.value = false
-  }
-}
-
-function canRefund(row) {
-  return hasPerm('mch:refund:create')
-    && ['CAPTURED', 'PARTIALLY_REFUNDED'].includes(row.status)
-    && row.amountMinor > row.refundedAmountMinor
-}
+/* ---------- 退款记录在详情抽屉里看，页面不提供发起入口 ---------- */
 
 onMounted(load)
 </script>
@@ -130,7 +85,7 @@ onMounted(load)
   <div class="page mch-page">
     <div class="page-head">
       <div>
-        <h2>交易与退款</h2>
+        <h2>交易流水</h2>
               </div>
     </div>
 
@@ -202,7 +157,6 @@ onMounted(load)
         <el-table-column label="操作" width="100" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click="openDetail(row)">详情</el-button>
-            <el-button v-if="canRefund(row)" link type="warning" size="small" @click="openRefund(row)">退款</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -289,33 +243,6 @@ onMounted(load)
         </template>
       </div>
     </el-drawer>
-
-    <!-- 退款 -->
-    <el-dialog v-model="refundVisible" title="发起退款" width="460px">
-      <el-form label-position="top">
-        <el-form-item label="可退金额">
-          <div class="refundable">{{ money(refundableMinor, refundTarget?.currency) }}</div>
-        </el-form-item>
-        <el-form-item label="退款金额">
-          <el-input-number
-            v-model="refundForm.amount"
-            :min="0.01"
-            :max="refundableMajor"
-            :precision="decimals(refundTarget?.currency)"
-            :step="1"
-            controls-position="right"
-            style="width: 100%"
-          />
-        </el-form-item>
-        <el-form-item label="退款原因">
-          <el-input v-model="refundForm.reason" maxlength="200" placeholder="例如：客户取消订单" show-word-limit />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="refundVisible = false">取消</el-button>
-        <el-button :loading="refunding" type="primary" @click="submitRefund">确认退款</el-button>
-      </template>
-    </el-dialog>
   </div>
 </template>
 
@@ -336,11 +263,5 @@ onMounted(load)
   text-align: center;
   color: var(--his-muted);
   font-size: 12.5px;
-}
-
-.refundable {
-  font-size: 15px;
-  font-weight: 600;
-  color: #134b77;
 }
 </style>

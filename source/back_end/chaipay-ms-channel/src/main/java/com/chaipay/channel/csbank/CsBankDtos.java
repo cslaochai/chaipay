@@ -121,4 +121,22 @@ public final class CsBankDtos {
     public record BankReconFile(String fileNo, String orgNo, String bizDate, String fileName, int lineCount,
                                 long creditMinor, long debitMinor, String checksum, String status) {
     }
+
+    /**
+     * 3DS2 会话。
+     *
+     * @param transId           3DSServerTransID
+     * @param authNo            授权号
+     * @param messageVersion    协议版本
+     * @param deviceChannel     设备通道
+     * @param challengeRequired 是否需要挑战
+     * @param challengeResult   挑战结果
+     * @param eci               电商指示
+     * @param cavv              持卡人认证值
+     * @param status            会话状态
+     */
+    public record ThreeDsSession(String transId, String authNo, String messageVersion, String deviceChannel,
+                                 Integer challengeRequired, String challengeResult, String eci, String cavv,
+                                 String status) {
+    }
 }

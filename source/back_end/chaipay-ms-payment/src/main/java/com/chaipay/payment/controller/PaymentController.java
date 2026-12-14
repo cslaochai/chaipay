@@ -10,6 +10,7 @@ import com.chaipay.payment.vo.PaymentDetailVO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -127,6 +128,25 @@ public class PaymentController {
     public ApiResult<PaymentDetailVO> confirm3ds(@PathVariable String intentNo,
                                                  @Valid @RequestBody PaymentConfirmDTO request) {
         return ApiResult.ok(paymentService.confirm3ds(intentNo, request.approve()));
+    }
+
+    /**
+     * 3DS 口令回填：收银台把持卡人 OTP 交上来，用原授权号完成挑战并拿最终授权结果。
+     *
+     * @param intentNo 支付意图号
+     * @param request  挑战口令
+     * @return 最新详情
+     */
+    @PostMapping("/{intentNo}/3ds/complete")
+    @PreAuthorize("hasAuthority('payment:operate')")
+    public ApiResult<PaymentDetailVO> complete3ds(@PathVariable String intentNo,
+                                                  @Valid @RequestBody ThreeDsOtpDTO request) {
+        return ApiResult.ok(paymentService.complete3ds(intentNo, request.otp()));
+    }
+
+    /** 3DS 挑战口令请求体。 */
+    public record ThreeDsOtpDTO(
+            @NotBlank(message = "请输入挑战口令") String otp) {
     }
 
     /**

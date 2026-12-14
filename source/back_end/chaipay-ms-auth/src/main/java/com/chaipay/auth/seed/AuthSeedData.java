@@ -119,7 +119,6 @@ public class AuthSeedData implements CommandLineRunner {
             new Perm("system:log:view", "登录日志", "MENU", "log", 186),
                      new Perm("mch:dashboard:view", "商户总览", "MENU", "mch", 10),
             new Perm("mch:trade:view", "交易查询", "MENU", "mch", 20),
-                     new Perm("mch:refund:create", "发起退款", "BUTTON", "mch", 21),
             new Perm("mch:recon:view", "对账与账单", "MENU", "mch", 30),
                      new Perm("mch:bill:export", "账单下载", "BUTTON", "mch", 31),
             new Perm("mch:account:view", "结算账户", "MENU", "mch", 40),
@@ -313,12 +312,12 @@ public class AuthSeedData implements CommandLineRunner {
                 "system:log:view", "log:view", "audit:view"
         ));
         ROLE_PERMS.put("20001", List.of(
-                "mch:dashboard:view", "mch:trade:view", "mch:refund:create", "mch:recon:view",
+                "mch:dashboard:view", "mch:trade:view", "mch:recon:view",
                 "mch:bill:export", "mch:account:view", "mch:user:manage",
                 "mch:dispute:view", "mch:dispute:evidence"
         ));
         ROLE_PERMS.put("20002", List.of(
-                "mch:dashboard:view", "mch:trade:view", "mch:refund:create", "mch:recon:view",
+                "mch:dashboard:view", "mch:trade:view", "mch:recon:view",
                 "mch:bill:export", "mch:account:view",
                 "mch:dispute:view", "mch:dispute:evidence"
         ));
@@ -383,21 +382,14 @@ public class AuthSeedData implements CommandLineRunner {
             new UserSeed("shaobin", "邵斌", "内审合规部", "admin123", "10009", "PLATFORM", null),
                          new UserSeed("qizeyu", "祁泽宇", "技术运维部", "admin123", "10010", "PLATFORM", null),
             new UserSeed("huangqifan", "黄启帆", "技术运维部", "admin123", "10010", "PLATFORM", null),
-                         new UserSeed("chenjiayou", "陈嘉佑", "极光环球百货（美国）", "admin123", "20001", "MERCHANT", "MERUS0001"),
-            new UserSeed("linwanting", "林婉婷", "极光环球百货（美国）", "admin123", "20002", "MERCHANT", "MERUS0001"),
-                         new UserSeed("guomin", "郭敏", "极光环球百货（美国）", "admin123", "20003", "MERCHANT", "MERUS0001"),
+                         // 商户端一户一账号：登录的人同时是管理员和财务，不按岗位拆成三个人
+            new UserSeed("chenjiayou", "陈嘉佑", "极光环球百货（美国）", "admin123", "20001", "MERCHANT", "MERUS0001"),
             new UserSeed("huangzhiyuan", "黄志远", "海峡数码（新加坡）", "admin123", "20001", "MERCHANT", "MERSG0001"),
-                         new UserSeed("zhouyuqing", "周雨晴", "海峡数码（新加坡）", "admin123", "20002", "MERCHANT", "MERSG0001"),
-            new UserSeed("wuwei", "吴伟", "海峡数码（新加坡）", "admin123", "20003", "MERCHANT", "MERSG0001"),
-                         new UserSeed("xuhaoran", "徐浩然", "长江出口贸易（中国）", "admin123", "20001", "MERCHANT", "MERCN0001"),
-            new UserSeed("jiangnan", "姜楠", "长江出口贸易（中国）", "admin123", "20002", "MERCHANT", "MERCN0001"),
-                         new UserSeed("shenzhiqiang", "沈志强", "长江出口贸易（中国）", "admin123", "20003", "MERCHANT", "MERCN0001"),
+            new UserSeed("xuhaoran", "徐浩然", "长江出口贸易（中国）", "admin123", "20001", "MERCHANT", "MERCN0001"),
             new UserSeed("ouyanglin", "欧阳琳", "伦敦买手集合店（英国）", "admin123", "20001", "MERCHANT", "MERGB0001"),
-                         new UserSeed("tanxue", "谭雪", "伦敦买手集合店（英国）", "admin123", "20002", "MERCHANT", "MERGB0001"),
-            new UserSeed("dengzihao", "邓子豪", "伦敦买手集合店（英国）", "admin123", "20003", "MERCHANT", "MERGB0001"),
-                         new UserSeed("luojiayi", "罗嘉怡", "维港跨境药房（中国香港）", "admin123", "20001", "MERCHANT", "MERHK0001"),
-            new UserSeed("suqing", "苏晴", "维港跨境药房（中国香港）", "admin123", "20002", "MERCHANT", "MERHK0001"),
-                         new UserSeed("hejunxi", "何俊熙", "维港跨境药房（中国香港）", "admin123", "20003", "MERCHANT", "MERHK0001"),
+            new UserSeed("luojiayi", "罗嘉怡", "维港跨境药房（中国香港）", "admin123", "20001", "MERCHANT", "MERHK0001"),
+            // HIS 接入的医院商户：同样一人多职，财务一个人就是全部——不给信息科另开账号
+            new UserSeed("sufengping", "苏凤萍", "长沙市麓康医院（中国）· 财务科", "admin123", "20001", "MERCHANT", "MERCN1881"),
             new UserSeed("fangzhe", "方哲", "云启支付服务商", "admin123", "30001", "AGENT", "AG0001"),
                          new UserSeed("qinyalin", "秦雅琳", "星链科技", "admin123", "30001", "AGENT", "AG0002"),
             new UserSeed("dengyuhang", "邓宇航", "星链科技", "admin123", "30002", "AGENT", "AG0002")
@@ -421,6 +413,9 @@ public class AuthSeedData implements CommandLineRunner {
             "mercn0001", "mercn0001_fin", "mercn0001_ro",
             "mergb0001", "mergb0001_fin", "mergb0001_ro",
             "merhk0001", "merhk0001_fin", "merhk0001_ro",
+            // 商户端收敛成一户一账号后撤掉的财务/对账岗位账号
+            "linwanting", "guomin", "wangfang", "zhouyuqing", "wuwei",
+            "shenzhiqiang", "dengzihao", "hejunxi",
             "yunqi", "xinglian", "vlink",
             // 曾用过的两字姓名（部分又被新清单启用，清单里有的不删）
             "lixiang", "suxing", "hechuan", "tangtang", "gaoyuan",
@@ -445,7 +440,7 @@ public class AuthSeedData implements CommandLineRunner {
     /**
      * 一键登录白名单，须与登录页 demoAccounts 清单完全一致：10 个平台岗位各有若干账号，
      * 换一个岗位登录就能看到不一样的侧栏，这是演示权限边界最直接的方式。
-     * 末尾四个是 MERCHANT 主体账号，登进去是商户控制台，看不到任何运营台菜单。
+     * 末尾是 MERCHANT 主体账号，登进去是商户控制台，看不到任何运营台菜单。
      */
     public static final java.util.Set<String> DEMO_USERNAMES = java.util.Set.of(
             "admin",
@@ -458,8 +453,8 @@ public class AuthSeedData implements CommandLineRunner {
             "xuqinghe", "fanjing", "zuoxiaoning",
             "jixiaodong", "shaobin",
             "qizeyu", "huangqifan",
-            // 商户控制台体验账号：一键登录后只看到商户侧菜单
-            "chenjiayou", "huangzhiyuan", "linwanting", "guomin"
+            // 商户控制台体验账号：一户一个，一键登录后只看到商户侧菜单
+            "chenjiayou", "huangzhiyuan", "xuhaoran", "ouyanglin", "luojiayi", "sufengping"
     );
 
     private final SysPermissionRepository permissions;

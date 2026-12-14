@@ -11,7 +11,6 @@ export default {
   overview: () => request.get('/mch/overview'),
   payments: params => request.get('/mch/payments', { params }),
   payment: intentNo => request.get(`/mch/payments/${encodeURIComponent(intentNo)}`),
-  refund: (intentNo, payload) => request.post(`/mch/payments/${encodeURIComponent(intentNo)}/refund`, payload),
   refunds: params => request.get('/mch/refunds', { params }),
   statements: () => request.get('/mch/statements'),
   payouts: () => request.get('/mch/payouts'),

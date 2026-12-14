@@ -1,7 +1,7 @@
 -- 铺底基础数据：运营台账号、角色、权限点、菜单（含商户端与代理端角色）
 -- 库：chaipay    说明：与 chaipay-ms-platform 的 AuthSeedData 同源，账号口令统一 admin123（BCrypt，cost=10）。
--- 三层账号：PLATFORM 平台内部 10 个岗位 / MERCHANT 商户端 3 个岗位 / AGENT 代理与服务商 2 个岗位。
--- 登录名口径：三层一律取本人姓名全拼（如 陈嘉佑 → chenjiayou），不再用商户号派生；一个商户的 3 个账号是 3 个不同的人。
+-- 三层账号：PLATFORM 平台内部 10 个岗位 / MERCHANT 商户端一人多职（一户一个账号） / AGENT 代理与服务商 2 个岗位。
+-- 登录名口径：三层一律取本人姓名全拼（如 陈嘉佑 → chenjiayou），不再用商户号派生；商户端一个账号就是一家商户的全部人手。
 -- 落地面：平台岗位的权限点基本都有页面；ticket（工单）、audit（审计）、report（报表）以及商户端/代理端权限点
 --   目前只有模型与账号，页面还没做，登录运营台会看到空侧栏 —— 先当数据字典看，页面按 33-运营支撑 继续补。
 -- 主键固定写死小号，与雪花号不冲突；空库启动时 AuthSeedData 也会铺一份等价数据，这份脚本用于手工初始化或老库对齐。
@@ -12,7 +12,7 @@
 USE `chaipay`;
 
 -- ----------------------------
--- 运营台账号 47 个：平台 29 + 商户 15 + 代理 3
+-- 运营台账号 38 个：平台 29 + 商户 6 + 代理 3
 -- 商户账号 subject_no 指向 merchant.merchant_no，代理账号指向 agent.agent_no
 -- ----------------------------
 INSERT INTO `sys_user` (`id`, `username`, `real_name`, `password_hash`, `mobile`, `dept`, `subject_type`, `subject_no`, `status`, `last_login_at`, `last_login_ip`, `login_count`, `password_updated_at`, `updated_at`, `created_at`) VALUES
@@ -45,24 +45,17 @@ INSERT INTO `sys_user` (`id`, `username`, `real_name`, `password_hash`, `mobile`
 (27, 'shaobin', '邵斌', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000027', '内审合规部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
 (28, 'qizeyu', '祁泽宇', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000028', '技术运维部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
 (29, 'huangqifan', '黄启帆', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000029', '技术运维部', 'PLATFORM', NULL, 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+-- 商户端一户一账号：登录的人同时是管理员和财务，不按岗位拆成三个人
 (30, 'chenjiayou', '陈嘉佑', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000030', '极光环球百货（美国）', 'MERCHANT', 'MERUS0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(31, 'linwanting', '林婉婷', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000031', '极光环球百货（美国）', 'MERCHANT', 'MERUS0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(32, 'guomin', '郭敏', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000032', '极光环球百货（美国）', 'MERCHANT', 'MERUS0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
 (33, 'huangzhiyuan', '黄志远', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000033', '海峡数码（新加坡）', 'MERCHANT', 'MERSG0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(34, 'zhouyuqing', '周雨晴', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000034', '海峡数码（新加坡）', 'MERCHANT', 'MERSG0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(35, 'wuwei', '吴伟', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000035', '海峡数码（新加坡）', 'MERCHANT', 'MERSG0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
 (36, 'xuhaoran', '徐浩然', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000036', '长江出口贸易（中国）', 'MERCHANT', 'MERCN0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(37, 'jiangnan', '姜楠', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000037', '长江出口贸易（中国）', 'MERCHANT', 'MERCN0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(38, 'shenzhiqiang', '沈志强', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000038', '长江出口贸易（中国）', 'MERCHANT', 'MERCN0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
 (39, 'ouyanglin', '欧阳琳', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000039', '伦敦买手集合店（英国）', 'MERCHANT', 'MERGB0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(40, 'tanxue', '谭雪', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000040', '伦敦买手集合店（英国）', 'MERCHANT', 'MERGB0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(41, 'dengzihao', '邓子豪', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000041', '伦敦买手集合店（英国）', 'MERCHANT', 'MERGB0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
 (42, 'luojiayi', '罗嘉怡', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000042', '维港跨境药房（中国香港）', 'MERCHANT', 'MERHK0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(43, 'suqing', '苏晴', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000043', '维港跨境药房（中国香港）', 'MERCHANT', 'MERHK0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(44, 'hejunxi', '何俊熙', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000044', '维港跨境药房（中国香港）', 'MERCHANT', 'MERHK0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
 (45, 'fangzhe', '方哲', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000045', '云启支付服务商', 'AGENT', 'AG0001', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
 (46, 'qinyalin', '秦雅琳', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000046', '星链科技', 'AGENT', 'AG0002', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
-(47, 'dengyuhang', '邓宇航', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000047', '星链科技', 'AGENT', 'AG0002', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38');
+(47, 'dengyuhang', '邓宇航', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000047', '星链科技', 'AGENT', 'AG0002', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38'),
+-- HIS 接入的医院商户：商户端一人多职，财务一个人就是全部，不按岗位拆分
+(48, 'sufengping', '苏凤萍', '$2a$10$fQA.uzsoL.KcNMIR/0yyjep/SKfVSrjV7Uqsm1z4GtMqfU.S3YgwG', '13810000048', '长沙市麓康医院（中国）· 财务科', 'MERCHANT', 'MERCN1881', 'ACTIVE', NULL, NULL, 0, '2026-12-04 11:28:38', NULL, '2026-12-04 11:28:38');
 
 -- ----------------------------
 -- 角色 15 个：平台 10 / 商户 3 / 代理 2，role_type 用来区分登录后走哪个端
@@ -85,7 +78,7 @@ INSERT INTO `sys_role` (`id`, `role_code`, `role_name`, `role_type`, `status`, `
 (15, '30002', '服务商 ISV', 'AGENT', 'ENABLED', '只读名下商户与分佣，代审进件，不看结算金额', '2026-12-04 11:28:38');
 
 -- ----------------------------
--- 用户角色 47 条：一人一角
+-- 用户角色 38 条：一人一角
 -- ----------------------------
 INSERT INTO `sys_user_role` (`id`, `user_id`, `role_code`, `created_at`) VALUES
 (1, 1, '10001', '2026-12-04 11:28:38'),
@@ -118,26 +111,17 @@ INSERT INTO `sys_user_role` (`id`, `user_id`, `role_code`, `created_at`) VALUES
 (28, 28, '10010', '2026-12-04 11:28:38'),
 (29, 29, '10010', '2026-12-04 11:28:38'),
 (30, 30, '20001', '2026-12-04 11:28:38'),
-(31, 31, '20002', '2026-12-04 11:28:38'),
-(32, 32, '20003', '2026-12-04 11:28:38'),
 (33, 33, '20001', '2026-12-04 11:28:38'),
-(34, 34, '20002', '2026-12-04 11:28:38'),
-(35, 35, '20003', '2026-12-04 11:28:38'),
 (36, 36, '20001', '2026-12-04 11:28:38'),
-(37, 37, '20002', '2026-12-04 11:28:38'),
-(38, 38, '20003', '2026-12-04 11:28:38'),
 (39, 39, '20001', '2026-12-04 11:28:38'),
-(40, 40, '20002', '2026-12-04 11:28:38'),
-(41, 41, '20003', '2026-12-04 11:28:38'),
 (42, 42, '20001', '2026-12-04 11:28:38'),
-(43, 43, '20002', '2026-12-04 11:28:38'),
-(44, 44, '20003', '2026-12-04 11:28:38'),
 (45, 45, '30001', '2026-12-04 11:28:38'),
 (46, 46, '30001', '2026-12-04 11:28:38'),
-(47, 47, '30002', '2026-12-04 11:28:38');
+(47, 47, '30002', '2026-12-04 11:28:38'),
+(48, 48, '20001', '2026-12-04 11:28:38');
 
 -- ----------------------------
--- 权限点 70 个：平台 58 / 商户端 7 / 代理端 5（MENU 决定菜单，BUTTON 决定按钮与接口）
+-- 权限点 69 个：平台 58 / 商户端 6 / 代理端 5（MENU 决定菜单，BUTTON 决定按钮与接口）
 -- ----------------------------
 INSERT INTO `sys_permission` (`id`, `perm_code`, `perm_name`, `perm_type`, `parent_code`, `sort_no`, `created_at`) VALUES
 (1, 'dashboard:view', '运行总览', 'MENU', 'dashboard', 10, '2026-12-04 11:28:38'),
@@ -198,7 +182,6 @@ INSERT INTO `sys_permission` (`id`, `perm_code`, `perm_name`, `perm_type`, `pare
 (57, 'system:log:view', '登录日志', 'MENU', 'system', 220, '2026-12-04 11:28:38'),
 (58, 'mch:dashboard:view', '商户总览', 'MENU', 'mch', 10, '2026-12-04 11:28:38'),
 (59, 'mch:trade:view', '交易查询', 'MENU', 'mch', 20, '2026-12-04 11:28:38'),
-(60, 'mch:refund:create', '发起退款', 'BUTTON', 'mch', 21, '2026-12-04 11:28:38'),
 (61, 'mch:recon:view', '对账与账单', 'MENU', 'mch', 30, '2026-12-04 11:28:38'),
 (62, 'mch:bill:export', '账单下载', 'BUTTON', 'mch', 31, '2026-12-04 11:28:38'),
 (63, 'mch:account:view', '结算账户', 'MENU', 'mch', 40, '2026-12-04 11:28:38'),
@@ -213,7 +196,7 @@ INSERT INTO `sys_permission` (`id`, `perm_code`, `perm_name`, `perm_type`, `pare
 (72, 'mch:dispute:evidence', '提交拒付举证', 'BUTTON', 'mch', 61, '2026-12-11 22:00:00');
 
 -- ----------------------------
--- 角色权限 233 条（10001 平台管理员为只读：22 个菜单级权限 + 报表导出）
+-- 角色权限 231 条（10001 平台管理员为只读：22 个菜单级权限 + 报表导出）
 -- ----------------------------
 INSERT INTO `sys_role_permission` (`id`, `role_code`, `perm_code`, `created_at`) VALUES
 (1, '10001', 'dashboard:view', '2026-12-04 11:28:38'),
@@ -371,14 +354,12 @@ INSERT INTO `sys_role_permission` (`id`, `role_code`, `perm_code`, `created_at`)
 (200, '10010', 'report:view', '2026-12-04 11:28:38'),
 (201, '20001', 'mch:dashboard:view', '2026-12-04 11:28:38'),
 (202, '20001', 'mch:trade:view', '2026-12-04 11:28:38'),
-(203, '20001', 'mch:refund:create', '2026-12-04 11:28:38'),
 (204, '20001', 'mch:recon:view', '2026-12-04 11:28:38'),
 (205, '20001', 'mch:bill:export', '2026-12-04 11:28:38'),
 (206, '20001', 'mch:account:view', '2026-12-04 11:28:38'),
 (207, '20001', 'mch:user:manage', '2026-12-04 11:28:38'),
 (208, '20002', 'mch:dashboard:view', '2026-12-04 11:28:38'),
 (209, '20002', 'mch:trade:view', '2026-12-04 11:28:38'),
-(210, '20002', 'mch:refund:create', '2026-12-04 11:28:38'),
 (211, '20002', 'mch:recon:view', '2026-12-04 11:28:38'),
 (212, '20002', 'mch:bill:export', '2026-12-04 11:28:38'),
 (213, '20002', 'mch:account:view', '2026-12-04 11:28:38'),

@@ -22,6 +22,14 @@ public record CreatePaymentDTO(
         String paymentMethod,
         /** 卡 BIN，卡交易可传，用于风控与路由 */
         String cardBin,
+        /** 指定通道编码，收银台锁定通道时传；不传则按策略自动路由 */
+        String channelCode,
+        /** 卡号，仅卡交易且需要真实发卡行授权时传；只在本单内存中使用，不落库 */
+        @Pattern(regexp = "^$|^\\d{13,19}$", message = "卡号需为 13~19 位数字") String cardNo,
+        /** 有效期 MMYY */
+        @Pattern(regexp = "^$|^\\d{4}$", message = "有效期格式为 MMYY") String expiry,
+        /** 是否电商（无卡）交易，决定发卡行是否强制 3DS */
+        boolean ecom,
         @Pattern(regexp = "^$|BALANCED|COST_FIRST|SUCCESS_RATE_FIRST|PRIORITY_FIRST",
         message = "路由策略只能是 BALANCED / COST_FIRST / SUCCESS_RATE_FIRST / PRIORITY_FIRST")
         String strategy,

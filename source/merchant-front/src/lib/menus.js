@@ -14,7 +14,7 @@ export const MCH_MENUS = [
     icon: 'Shop',
     children: [
       { name: '账户总览', path: '/mch/dashboard', icon: 'Odometer' },
-      { name: '交易与退款', path: '/mch/payments', icon: 'Tickets' },
+      { name: '交易流水', path: '/mch/payments', icon: 'Tickets' },
       { name: '对账与账单', path: '/mch/bills', icon: 'DocumentChecked' },
       { name: '账户与结算', path: '/mch/accounts', icon: 'Wallet' },
       { name: '拒付与争议', path: '/mch/disputes', icon: 'WarningFilled' }

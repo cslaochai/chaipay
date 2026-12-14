@@ -72,6 +72,10 @@ public class CrossBorderGatewayController {
                     blankToNull(params.get("country")),
                     upper(params.get("payment_method"), "CARD"),
                     blankToNull(params.get("card_bin")),
+                    blankToNull(params.get("channel_code")),
+                    blankToNull(params.get("card_no")),
+                    blankToNull(params.get("card_expiry")),
+                    bool(params.get("ecom"), true),
                     blankToNull(params.get("strategy")),
                     bool(params.get("auto_capture"), true),
                     bool(params.get("auto_retry"), true));

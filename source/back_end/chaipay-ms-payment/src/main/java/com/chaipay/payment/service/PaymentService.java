@@ -191,17 +191,23 @@ public class PaymentService {
         int maxAttempts = req.autoRetry() ? MAX_AUTO_RETRY : 1;
         String lastFail = null;
 
+        // 收银台锁定通道（如 CSBANK_CN）时不走路由：既不能换通道，也不能翻倍扣款
+        RouteDecisionDTO forced = forcedDecision(req.channelCode());
+        if (forced != null) {
+            maxAttempts = 1;
+        }
+
         for (int i = 0; i < maxAttempts; i++) {
             RouteDecisionDTO decision;
             try {
-                decision = routerService.route(currency, country, strategy, excluded);
+                decision = forced != null ? forced : routerService.route(currency, country, strategy, excluded);
             } catch (BizException e) {
                 lastFail = e.getMessage();
                 break;
             }
 
             PaymentAttempt attempt = executeAttempt(intent, merchant, decision, currency, country,
-                    paymentMethod, req.cardBin());
+                    paymentMethod, req.cardBin(), req.cardNo(), req.expiry(), req.ecom());
             Enums.AttemptStatus status = attempt.getStatus();
             // 成功、待验、结果未知都必须停下来：未知状态再发一次就是赌重复扣款
             if (status == Enums.AttemptStatus.SUCCEEDED
@@ -227,7 +233,8 @@ public class PaymentService {
      * 执行一次渠道尝试：路由决策 -> 适配器调用 -> 状态流转 -> 成功即记账请款。
      */
     private PaymentAttempt executeAttempt(PaymentIntent intent, Merchant merchant, RouteDecisionDTO decision,
-                                          String currency, String country, String paymentMethod, String cardBin) {
+                                          String currency, String country, String paymentMethod, String cardBin,
+                                          String cardNo, String expiry, boolean ecom) {
         Channel channel = channelService.require(decision.channelCode());
         PaymentAttempt attempt = newAttempt(intent, decision, channel);
         attempt.setStatus(Enums.AttemptStatus.ERROR);
@@ -238,7 +245,8 @@ public class PaymentService {
         try {
             response = adapterRegistry.resolve(channel).authorize(channel, new ChannelRequest(
                     attempt.getAttemptNo(), intent.getIntentNo(), merchant.getMerchantNo(),
-                    intent.getAmountMinor(), currency, country, paymentMethod, cardBin, merchant.getName()));
+                    intent.getAmountMinor(), currency, country, paymentMethod, cardBin, merchant.getName(),
+                    cardNo, expiry, ecom));
         } catch (BizException e) {
             response = ChannelResponse.declined("ADAPTER_ERROR", e.getMessage());
         }
@@ -653,6 +661,87 @@ public class PaymentService {
     }
 
     /**
+     * 3DS 口令回填：收银台收到持卡人 OTP 后走这里，用原授权号完成挑战，不再发第二笔授权。
+     *
+     * <p>与 {@link #confirm3ds} 的分工：confirm3ds 是「持卡人点了确认」的粗粒度回填（老通道重发授权），
+     * 本方法才是真实发卡行的正确姿势——一笔交易一个授权号，只回填结果。
+     *
+     * @param intentNo 支付意图号
+     * @param otp      持卡人输入的挑战口令
+     * @return 支付详情
+     */
+    @Transactional
+    public PaymentDetailVO complete3ds(String intentNo, String otp) {
+        PaymentIntent intent = requireIntent(intentNo);
+        PaymentAttempt pending = latestAttempt(intentNo, Enums.AttemptStatus.PENDING_3DS);
+        if (pending == null) {
+            throw new BizException(HttpStatus.CONFLICT, "没有待验证的 3DS 尝试");
+        }
+        Merchant merchant = merchantService.require(intent.getMerchantNo());
+        Channel channel = channelService.require(pending.getChannelCode());
+
+        ChannelResponse response;
+        try {
+            response = adapterRegistry.resolve(channel).complete3ds(channel, replay(intent, pending),
+                    pending.getChannelRef(), otp);
+        } catch (BizException e) {
+            response = ChannelResponse.declined("3DS_ERROR", e.getMessage());
+        }
+
+        if (response.approved()) {
+            pending.setStatus(Enums.AttemptStatus.SUCCEEDED);
+            pending.setChannelRef(response.channelRef());
+            pending.setMessage("3DS 通过，" + response.rawMessage());
+            pending.setFinishedAt(LocalDateTime.now());
+            settleSuccess(intent, pending, channel, merchant);
+            attempts.save(pending);
+        } else if (response.timeout()) {
+            pending.setStatus(Enums.AttemptStatus.TIMEOUT_UNKNOWN);
+            pending.setMessage(response.rawMessage());
+            attempts.save(pending);
+            intent.setStatus(Enums.PaymentStatus.AUTHORIZING);
+            intent.setUpdatedAt(LocalDateTime.now());
+            intents.save(intent);
+        } else {
+            pending.setStatus(Enums.AttemptStatus.DECLINED);
+            pending.setDeclineCode(response.declineCode());
+            pending.setMessage(response.rawMessage());
+            pending.setFinishedAt(LocalDateTime.now());
+            attempts.save(pending);
+            intent.setStatus(Enums.PaymentStatus.FAILED);
+            intent.setFailReason("3DS 未通过：" + response.declineCode());
+            intent.setUpdatedAt(LocalDateTime.now());
+            intents.save(intent);
+        }
+        return detail(intentNo);
+    }
+
+    /** 回填 3DS 时重放的原请求：这一步只需要意图侧字段，卡号不在内存里也不需要。 */
+    private ChannelRequest replay(PaymentIntent intent, PaymentAttempt attempt) {
+        return new ChannelRequest(attempt.getAttemptNo(), intent.getIntentNo(), intent.getMerchantNo(),
+                intent.getAmountMinor(), intent.getCurrency(), intent.getCountry(),
+                intent.getPaymentMethod(), intent.getCardBin(), intent.getMerchantName(), null, null, true);
+    }
+
+    /**
+     * 收银台指定通道时的路由决策：不走评分，直接锁定。
+     *
+     * @param channelCode 通道编码，空返回 null 表示走通用路由
+     * @return 固定决策
+     */
+    private RouteDecisionDTO forcedDecision(String channelCode) {
+        if (channelCode == null || channelCode.isBlank()) {
+            return null;
+        }
+        Channel channel = channelService.require(channelCode);
+        if (channel.getStatus() != Enums.ChannelStatus.ACTIVE) {
+            throw new BizException(HttpStatus.CONFLICT, "通道当前不可用：" + channelCode);
+        }
+        return new RouteDecisionDTO("FORCED", channel.getCode(), channel.getName(), 100,
+                "收银台指定通道：" + channel.getCode(), List.of());
+    }
+
+    /**
      * 超时查证：向渠道查询最终状态。查到成功就补记账，查到失败才置失败。
      */
     @Transactional
@@ -710,7 +799,7 @@ public class PaymentService {
         RouteDecisionDTO decision = routerService.route(intent.getCurrency(), intent.getCountry(),
                 parseStrategy(strategyName), excluded);
         PaymentAttempt attempt = executeAttempt(intent, merchant, decision, intent.getCurrency(),
-                intent.getCountry(), intent.getPaymentMethod(), intent.getCardBin());
+                intent.getCountry(), intent.getPaymentMethod(), intent.getCardBin(), null, null, true);
 
         if (attempt.getStatus() == Enums.AttemptStatus.DECLINED) {
             intent.setStatus(Enums.PaymentStatus.FAILED);

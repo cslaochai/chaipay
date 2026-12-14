@@ -75,7 +75,9 @@ const demoAccounts = [
   { realName: '黄志远', merchant: '海峡数码（新加坡）', username: 'huangzhiyuan', password: 'admin123' },
   { realName: '徐浩然', merchant: '长江出口贸易（中国）', username: 'xuhaoran', password: 'admin123' },
   { realName: '欧阳琳', merchant: '伦敦买手集合店（英国）', username: 'ouyanglin', password: 'admin123' },
-  { realName: '罗嘉怡', merchant: '维港跨境药房（中国香港）', username: 'luojiayi', password: 'admin123' }
+  { realName: '罗嘉怡', merchant: '维港跨境药房（中国香港）', username: 'luojiayi', password: 'admin123' },
+  // HIS 接入的医院商户：一人多职，财务一个人管全部，不走岗位细分
+  { realName: '苏凤萍', merchant: '长沙市麓康医院（中国）', username: 'sufengping', password: 'admin123' }
 ]
 
 /**

@@ -12,7 +12,7 @@ const routes = [
   { path: '/login', component: () => import('@/views/login/index.vue'), meta: { title: '登录', public: true } },
   { path: '/', redirect: '/mch/dashboard' },
   { path: '/mch/dashboard', component: () => import('@/views/mch/Dashboard.vue'), meta: { title: '账户总览' } },
-  { path: '/mch/payments', component: () => import('@/views/mch/Payments.vue'), meta: { title: '交易与退款' } },
+  { path: '/mch/payments', component: () => import('@/views/mch/Payments.vue'), meta: { title: '交易流水' } },
   { path: '/mch/bills', component: () => import('@/views/mch/Bills.vue'), meta: { title: '对账与账单' } },
   { path: '/mch/accounts', component: () => import('@/views/mch/Accounts.vue'), meta: { title: '账户与结算' } },
   { path: '/mch/disputes', component: () => import('@/views/mch/Disputes.vue'), meta: { title: '拒付与争议' } },

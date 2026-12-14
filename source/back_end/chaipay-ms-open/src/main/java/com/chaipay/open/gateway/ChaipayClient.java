@@ -96,6 +96,44 @@ public class ChaipayClient {
     }
 
     /**
+     * 带卡要素的跨境下单：收银台把卡号、有效期与锁定通道一起交上来，
+     * 平台据此直连发卡行做授权，3DS 挑战结果由收银台回填。
+     *
+     * @param cardNo      卡号，只在本单内使用，不落库
+     * @param expiry      有效期 MMYY
+     * @param channelCode 指定通道，如 CSBANK_CN；空则按策略路由
+     * @param ecom        是否电商（无卡）交易，决定发卡行是否强制 3DS
+     */
+    public Map<String, String> crossBorderPrecreate(String outTradeNo, String totalAmount, String currency,
+                                                    String settleCurrency, String country, String cardBin,
+                                                    String paymentMethod, String merchantNo,
+                                                    String notifyUrl, boolean autoCapture,
+                                                    String cardNo, String expiry, String channelCode, boolean ecom) {
+        Map<String, String> params = base("chaipay.trade.crossborder.precreate");
+        params.put("out_trade_no", outTradeNo);
+        params.put("total_amount", totalAmount);
+        params.put("currency", currency);
+        params.put("settle_currency", settleCurrency);
+        params.put("country", country);
+        params.put("card_bin", cardBin);
+        params.put("payment_method", paymentMethod);
+        params.put("merchant_no", merchantNo);
+        params.put("notify_url", notifyUrl == null ? props.getNotifyUrl() : notifyUrl);
+        params.put("auto_capture", autoCapture ? "true" : "false");
+        if (cardNo != null && !cardNo.isBlank()) {
+            params.put("card_no", cardNo.trim());
+            params.put("ecom", ecom ? "true" : "false");
+        }
+        if (expiry != null && !expiry.isBlank()) {
+            params.put("card_expiry", expiry.trim());
+        }
+        if (channelCode != null && !channelCode.isBlank()) {
+            params.put("channel_code", channelCode.trim());
+        }
+        return post("/trade/crossborder/precreate", params);
+    }
+
+    /**
      * 调用网关退款，退款单号用于幂等。
      */
     public Map<String, String> refund(String outTradeNo, String refundAmount, String outRequestNo) {

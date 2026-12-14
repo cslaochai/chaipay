@@ -116,6 +116,31 @@ public class CsBankClient {
     }
 
     /**
+     * 3DS2 发起认证（AReq）。
+     *
+     * @param authNo        授权号
+     * @param deviceChannel 01 App / 02 Browser / 03 3RI
+     * @return 会话
+     */
+    public CsBankDtos.ThreeDsSession threeDsStart(String authNo, String deviceChannel) {
+        String ch = deviceChannel == null || deviceChannel.isBlank() ? "02" : deviceChannel;
+        return convert(call(rest.post().uri("/api/bank/3ds/authenticate?authNo={no}&deviceChannel={ch}", authNo, ch),
+                "银行 3DS2 认证"), CsBankDtos.ThreeDsSession.class);
+    }
+
+    /**
+     * 3DS2 提交挑战码（CReq）。
+     *
+     * @param transId 3DSServerTransID
+     * @param otp     短信验证码
+     * @return 会话
+     */
+    public CsBankDtos.ThreeDsSession threeDsChallenge(String transId, String otp) {
+        return convert(call(rest.post().uri("/api/bank/3ds/challenge?transId={no}&otp={otp}", transId, otp),
+                "银行 3DS2 挑战"), CsBankDtos.ThreeDsSession.class);
+    }
+
+    /**
      * 银行法人列表，对账按法人出文件。
      *
      * @return 法人

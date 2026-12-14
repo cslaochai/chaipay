@@ -2,12 +2,10 @@ package com.chaipay.portal;
 
 import com.chaipay.common.base.ApiResult;
 import com.chaipay.dispute.entity.Dispute;
-import com.chaipay.payment.dto.PaymentRefundDTO;
 import com.chaipay.payment.entity.PaymentIntent;
 import com.chaipay.payment.entity.Refund;
 import com.chaipay.payment.vo.PaymentDetailVO;
 import com.chaipay.settlement.service.SettlementService;
-import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.http.HttpHeaders;
@@ -93,19 +91,6 @@ public class MchPortalController {
     @PreAuthorize("hasAuthority('mch:trade:view')")
     public ApiResult<PaymentDetailVO> paymentDetail(@PathVariable String intentNo) {
         return ApiResult.ok(portal.paymentDetail(MchContext.merchantNo(), intentNo));
-    }
-
-    /**
-     * 发起退款。
-     *
-     * <p>金额上限由支付服务按「已请款 - 已退」再校验一次，这里只保证退的是自己的单。
-     */
-    @PostMapping("/payments/{intentNo}/refund")
-    @PreAuthorize("hasAuthority('mch:refund:create')")
-    public ApiResult<PaymentDetailVO> refund(@PathVariable String intentNo,
-                                             @Valid @RequestBody PaymentRefundDTO request) {
-        return ApiResult.ok(portal.refund(MchContext.merchantNo(), intentNo,
-                request.amountMinor(), request.reason()));
     }
 
     /**

@@ -251,16 +251,6 @@ public class MchPortalService {
     }
 
     /**
-     * 商户发起退款：金额与可退额度由支付服务再校验一次，这里只把越权挡在门外。
-     */
-    public PaymentDetailVO refund(String merchantNo, String intentNo, long amountMinor, String reason) {
-        PaymentIntent p = intents.findByIntentNo(intentNo)
-                .orElseThrow(() -> new BizException(HttpStatus.NOT_FOUND, "交易不存在：" + intentNo));
-        MchContext.requireOwn(p.getMerchantNo());
-        return paymentService.refund(intentNo, amountMinor, reason);
-    }
-
-    /**
      * 退款单列表。
      */
     public List<Refund> refunds(String merchantNo, int limit) {

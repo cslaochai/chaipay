@@ -100,7 +100,11 @@ public class GatewaySandboxController {
                 req.paymentMethod() == null || req.paymentMethod().isBlank() ? "CARD" : req.paymentMethod(),
                 req.merchantNo(),
                 null,
-                req.autoCapture() == null || req.autoCapture());
+                req.autoCapture() == null || req.autoCapture(),
+                req.cardNo(),
+                req.expiry(),
+                req.channelCode(),
+                req.ecom() == null || req.ecom());
 
         Map<String, String> data = new LinkedHashMap<>(resp);
         // 走到这里说明 ChaipayClient.post 已用平台公钥验过响应签名，否则会抛「响应验签失败」

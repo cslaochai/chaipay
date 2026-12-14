@@ -24,7 +24,7 @@ import java.util.Set;
 
 /**
  * 铺底数据：商户与通道。
- * 商户清单在 resources/seed/merchants.csv（20000 家，覆盖 38 个国家/地区），
+ * 商户清单在 resources/seed/merchants.csv（51500 家，覆盖 38 个国家/地区），
  * CSV 与 docs/02-铺底基础数据/02-商户铺底.sql 同源，改数据只改 CSV 一处。
  */
 @Component
@@ -34,7 +34,7 @@ public class SeedData implements CommandLineRunner {
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final String MERCHANT_CSV = "seed/merchants.csv";
 
-    /** 单批插入条数：1.2 万行分 24 批，启动铺底控制在秒级 */
+    /** 单批插入条数：5.15 万行分 103 批，空库启动铺底仍在秒级 */
     private static final int BATCH_SIZE = 500;
 
     private static final String INSERT_MERCHANT = """
@@ -97,7 +97,7 @@ public class SeedData implements CommandLineRunner {
 
     /**
      * 按商户号补齐：空库铺满，老库只补缺的，已在库里的不动（改过的名称、费率不会被覆盖）。
-     * 用 INSERT IGNORE 批量写，2000 家扩到 1.2 万家时不必逐条查重。
+     * 用 INSERT IGNORE 批量写，2 万家扩到 5 万家时不必逐条查重。
      */
     private void seedMerchants() {
         long existing = jdbc.queryForObject("SELECT COUNT(*) FROM merchant", Long.class);

@@ -28,9 +28,17 @@ public class CsBankConfig {
                 ClientHttpRequestFactorySettings.DEFAULTS
                         .withConnectTimeout(java.time.Duration.ofMillis(properties.connectTimeout()))
                         .withReadTimeout(java.time.Duration.ofMillis(properties.readTimeout())));
-        return RestClient.builder()
+        RestClient.Builder builder = RestClient.builder()
                 .baseUrl(properties.baseUrl())
-                .requestFactory(factory)
-                .build();
+                .requestFactory(factory);
+        // 配了私钥才签名：本机不配也能联调，配了之后银行侧一律验签
+        if (properties.signed()) {
+            builder.requestInterceptor(new CsBankSigner(properties));
+        }
+        // 配了银行公钥才验响应；不配则兼容老版本银行
+        if (properties.verifiesResponse()) {
+            builder.requestInterceptor(new CsBankResponseVerifier(properties));
+        }
+        return builder.build();
     }
 }

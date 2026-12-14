@@ -1,6 +1,8 @@
 package com.chaipay.channel.adapter;
 
 import com.chaipay.channel.entity.Channel;
+import com.chaipay.common.exception.BizException;
+import org.springframework.http.HttpStatus;
 
 /**
  * 渠道适配层：路由只认「通道编码 + 币种 + 国家」，具体报文、签名、错误码翻译全在这里。
@@ -16,4 +18,27 @@ public interface ChannelAdapter {
 
     /** 适配器元信息，用于后台展示与排障。 */
     ChannelAdapterMeta meta();
+
+    /**
+     * 是否支持「持卡人提交挑战口令」完成 3DS。
+     *
+     * <p>不支持的老适配器仍走 confirm-3ds（重发一次授权）；支持的必须走 3ds/complete，
+     * 因为重发授权在真实发卡行那里就是第二笔交易。
+     */
+    default boolean supports3dsCompletion() {
+        return false;
+    }
+
+    /**
+     * 提交 3DS 挑战口令并拿最终授权结果。
+     *
+     * @param channel     通道配置
+     * @param request     原授权请求（重放用）
+     * @param threeDsRef  授权时返回的 3DS 引用串，格式由各适配器自定
+     * @param otp         持卡人输入的挑战口令
+     * @return 标准化结果
+     */
+    default ChannelResponse complete3ds(Channel channel, ChannelRequest request, String threeDsRef, String otp) {
+        throw new BizException(HttpStatus.BAD_REQUEST, "通道 " + channel.getCode() + " 不支持 3DS 口令回填");
+    }
 }

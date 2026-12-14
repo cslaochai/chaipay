@@ -122,6 +122,16 @@ public class CsBankService {
         return client.challenge(authNo, approve);
     }
 
+    /** 3DS2 发起认证，收单方代商户向发卡行要挑战。 */
+    public CsBankDtos.ThreeDsSession threeDsStart(String authNo, String deviceChannel) {
+        return client.threeDsStart(authNo, deviceChannel);
+    }
+
+    /** 3DS2 提交挑战码。 */
+    public CsBankDtos.ThreeDsSession threeDsChallenge(String transId, String otp) {
+        return client.threeDsChallenge(transId, otp);
+    }
+
     /**
      * 银行法人列表，对账出文件按法人分。
      *

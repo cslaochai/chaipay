@@ -1,12 +1,12 @@
 import { markRaw } from 'vue'
 import {
-  Aim, ChatDotSquare, ChatLineSquare, Coin, Connection, DataLine, Document, DocumentAdd,
+  Aim, Calendar, ChatDotSquare, ChatLineSquare, Coin, Connection, DataLine, Document, DocumentAdd,
   DocumentChecked, Finished, Link, Lock, MapLocation, Message, Money, Notebook, Odometer, Operation,
   Promotion, RefreshLeft, Setting, Shop, Tickets, User, UserFilled, Wallet, WarningFilled
 } from '@element-plus/icons-vue'
 
 const ICONS = {
-  Aim, ChatDotSquare, ChatLineSquare, Coin, Connection, DataLine, Document, DocumentAdd,
+  Aim, Calendar, ChatDotSquare, ChatLineSquare, Coin, Connection, DataLine, Document, DocumentAdd,
   DocumentChecked, Finished, Link, Lock, MapLocation, Message, Money, Notebook, Odometer, Operation,
   Promotion, RefreshLeft, Setting, Shop, Tickets, User, UserFilled, Wallet, WarningFilled
 }
