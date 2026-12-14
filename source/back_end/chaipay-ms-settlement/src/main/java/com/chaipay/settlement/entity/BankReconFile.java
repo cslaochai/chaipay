@@ -30,7 +30,7 @@ public class BankReconFile {
     /** 银行文件号。 */
     private String fileNo;
 
-    /** 银行法人号，境内 CSB-CN / 境外 CSB-SG。 */
+    /** 银行法人号，境内 CHB-CN / 境外 CHB-SG。 */
     private String orgNo;
 
     /** 业务日期。 */

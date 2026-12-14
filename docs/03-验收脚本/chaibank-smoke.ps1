@@ -110,7 +110,7 @@ try {
   $tamper = $e.request.Substring(0,70) + ($(if($e.request[70] -eq '3'){'4'}else{'3'})) + $e.request.Substring(71)
   $v2 = (Invoke-RestMethod -Method Post -Uri "$base/api/bank/network/mac/verify" -ContentType 'application/json' -Body (@{data=$tamper; mac=$e.requestMac} | ConvertTo-Json)).data
   Show (-not $v2.valid) '篡改报文 MAC 验不过' ''
-  $sf = (Invoke-RestMethod -Method Post -Uri "$base/api/bank/settle/files?orgNo=CSB-CN&currency=CNY").data
+  $sf = (Invoke-RestMethod -Method Post -Uri "$base/api/bank/settle/files?orgNo=CHB-CN&currency=CNY").data
   Show ([bool]$sf.fileNo -and $sf.recordCount -gt 0) '清算文件生成' ($sf.fileNo + " 笔数=" + $sf.recordCount + " 净额=" + $sf.netMinor)
   $ct = (Invoke-RestMethod -Method Get -Uri "$base/api/bank/settle/files/$($sf.fileNo)/content").data
   Show ($ct.content -like 'HDR|*' -and $ct.content -like '*TRL|*') '清算文件三段式' ("长度 " + $ct.content.Length)
