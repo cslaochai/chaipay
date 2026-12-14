@@ -1,0 +1,368 @@
+package com.chaipay.settlement.service;
+
+import com.chaipay.channel.csbank.CsBankDtos;
+import com.chaipay.channel.csbank.CsBankService;
+import com.chaipay.common.exception.BizException;
+import com.chaipay.settlement.entity.BankReconDiff;
+import com.chaipay.settlement.entity.BankReconFile;
+import com.chaipay.settlement.entity.BankReconLine;
+import com.chaipay.settlement.entity.SettlementBatch;
+import com.chaipay.settlement.entity.SettlementPayout;
+import com.chaipay.settlement.repository.BankReconDiffRepository;
+import com.chaipay.settlement.repository.BankReconFileRepository;
+import com.chaipay.settlement.repository.BankReconLineRepository;
+import com.chaipay.settlement.repository.SettlementBatchRepository;
+import com.chaipay.settlement.repository.SettlementPayoutRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * 银行对账：拉日终文件 → 核头尾 → 解析落库 → 按业务单号勾对 → 出差异。
+ *
+ * <p>勾对的锚是「业务单号」而不是金额：金额相同但单号不同的两笔不能互相抵扣，
+ * 否则差异会被金额碰巧相等掩盖，等到长款短款暴露时已经查不清了。
+ */
+@Service
+public class BankReconService {
+
+    private static final Logger log = LoggerFactory.getLogger(BankReconService.class);
+    private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+
+    private final CsBankService csBank;
+    private final BankReconFileRepository files;
+    private final BankReconLineRepository lines;
+    private final BankReconDiffRepository diffs;
+    private final SettlementBatchRepository batches;
+    private final SettlementPayoutRepository payouts;
+
+    public BankReconService(CsBankService csBank, BankReconFileRepository files, BankReconLineRepository lines,
+                            BankReconDiffRepository diffs, SettlementBatchRepository batches,
+                            SettlementPayoutRepository payouts) {
+        this.csBank = csBank;
+        this.files = files;
+        this.lines = lines;
+        this.diffs = diffs;
+        this.batches = batches;
+        this.payouts = payouts;
+    }
+
+    /**
+     * 拉取某日全部法人的对账文件并完成勾对。
+     *
+     * @param date 业务日期，空取当天
+     * @return 各法人文件登记
+     */
+    @Transactional
+    public List<BankReconFile> fetch(LocalDate date) {
+        if (!csBank.enabled()) {
+            throw new BizException("未启用银行对接，无法拉取对账文件");
+        }
+        LocalDate day = date == null ? LocalDate.now() : date;
+        List<BankReconFile> result = new ArrayList<>();
+        for (CsBankDtos.BankOrg org : csBank.orgs()) {
+            CsBankDtos.BankReconFile bankFile = csBank.generateReconFile(org.orgNo(), day);
+            result.add(importFile(bankFile, day));
+        }
+        return result;
+    }
+
+    /** 文件列表。 */
+    public List<BankReconFile> listFiles(int limit) {
+        return files.listRecent(Math.min(Math.max(limit, 1), 100));
+    }
+
+    /** 某份文件的明细。 */
+    public List<BankReconLine> listLines(String fileNo) {
+        return lines.listByFile(fileNo);
+    }
+
+    /** 某份文件的差异；不传文件号则给全部未处理差异。 */
+    public List<BankReconDiff> listDiffs(String fileNo) {
+        return fileNo == null || fileNo.isBlank() ? diffs.listOpen() : diffs.listByFile(fileNo);
+    }
+
+    /**
+     * 处置一条差异：只改状态与备注，不动金额。
+     *
+     * @param id     差异 ID
+     * @param remark 核实结论
+     */
+    public void resolve(Long id, String remark) {
+        BankReconDiff diff = diffs.selectById(id);
+        if (diff == null) {
+            throw new BizException("差异不存在：" + id);
+        }
+        diff.setStatus("RESOLVED");
+        diff.setRemark(remark == null || remark.isBlank() ? diff.getRemark() : remark);
+        diffs.updateById(diff);
+    }
+
+    /* ---------------- 解析与勾对 ---------------- */
+
+    private BankReconFile importFile(CsBankDtos.BankReconFile bankFile, LocalDate day) {
+        String content = csBank.reconFileContent(bankFile.fileNo());
+        Parsed parsed = parse(content);
+        BankReconFile file = files.findByFileNo(bankFile.fileNo()).orElseGet(BankReconFile::new);
+        file.setFileNo(bankFile.fileNo());
+        file.setOrgNo(bankFile.orgNo());
+        file.setBizDate(day);
+        file.setFileName(bankFile.fileName());
+        file.setLineCount(parsed.count);
+        file.setCreditMinor(parsed.credit);
+        file.setDebitMinor(parsed.debit);
+        file.setChecksum(parsed.checksum);
+        file.setChecksumOk(parsed.ok);
+        file.setFetchTime(LocalDateTime.now());
+
+        lines.deleteByFile(file.getFileNo());
+        diffs.deleteByFile(file.getFileNo());
+
+        if (!parsed.ok) {
+            file.setStatus("REJECTED");
+            file.setMatchedCount(0);
+            file.setDiffCount(0);
+            persist(file);
+            log.warn("bank recon file rejected fileNo={} reason={}", file.getFileNo(), parsed.reason);
+            return file;
+        }
+
+        file.setStatus("PARSED");
+        persist(file);
+
+        Set<String> orgAccounts = accountsOf(file.getOrgNo());
+        Set<String> matchedRefs = new HashSet<>();
+        int matched = 0;
+        int diffCount = 0;
+        for (BankReconLine line : parsed.lines) {
+            line.setFileNo(file.getFileNo());
+            match(line, file.getFileNo(), matchedRefs);
+            if ("MATCHED".equals(line.getMatchStatus()) || "IGNORED".equals(line.getMatchStatus())) {
+                matched++;
+            } else {
+                diffCount++;
+            }
+            lines.insert(line);
+        }
+        diffCount += platformOnly(file.getFileNo(), day, matchedRefs, orgAccounts);
+
+        file.setMatchedCount(matched);
+        file.setDiffCount(diffCount);
+        files.updateById(file);
+        log.info("bank recon done fileNo={} org={} lines={} matched={} diff={}",
+                 file.getFileNo(), file.getOrgNo(), file.getLineCount(), matched, diffCount);
+        return file;
+    }
+
+    private void persist(BankReconFile file) {
+        if (file.getId() == null) {
+            files.insert(file);
+        } else {
+            files.updateById(file);
+        }
+    }
+
+    /** 单笔勾对：批次优先（收款），其次出款单（付款）。 */
+    private void match(BankReconLine line, String fileNo, Set<String> matchedRefs) {
+        if ("OPENING".equals(line.getBizType())) {
+            line.setMatchStatus("IGNORED");
+            return;
+        }
+        String ref = line.getRefNo();
+        if (ref == null || ref.isBlank()) {
+            line.setMatchStatus("BANK_ONLY");
+            diff(fileNo, line, "BANK_ONLY", 0, "银行流水未带业务单号，无法自动勾对");
+            return;
+        }
+        var batch = batches.findByBatchNo(ref);
+        if (batch.isPresent()) {
+            SettlementBatch b = batch.get();
+            settle(line, fileNo, matchedRefs, ref, b.getNetMinor(), b.getStatus().name());
+            return;
+        }
+        var payout = payouts.findByPayoutNo(ref);
+        if (payout.isPresent()) {
+            SettlementPayout p = payout.get();
+            settle(line, fileNo, matchedRefs, ref, p.getNetMinor(), p.getStatus().name());
+            return;
+        }
+        line.setMatchStatus("BANK_ONLY");
+        diff(fileNo, line, "BANK_ONLY", 0, "银行有、平台无该业务单号");
+    }
+
+    private void settle(BankReconLine line, String fileNo, Set<String> matchedRefs, String ref,
+                        long internalMinor, String internalStatus) {
+        line.setInternalRef(ref);
+        matchedRefs.add(ref);
+        long bankMinor = line.getAmountMinor() == null ? 0 : line.getAmountMinor();
+        if (bankMinor == internalMinor) {
+            line.setMatchStatus("MATCHED");
+            return;
+        }
+        line.setMatchStatus("AMOUNT_DIFF");
+        diff(fileNo, line, "AMOUNT_DIFF", internalMinor,
+             "金额不符（平台单状态 " + internalStatus + "）");
+    }
+
+    /** 平台有、银行没有：按业务单号反查，且只看属于该法人账户的单据。 */
+    private int platformOnly(String fileNo, LocalDate day, Set<String> matchedRefs, Set<String> orgAccounts) {
+        int count = 0;
+        for (SettlementBatch b : batches.findBySettleDateOrderByIdDesc(day)) {
+            if (b.getBankCreditedAt() == null || matchedRefs.contains(b.getBatchNo())
+                    || !orgAccounts.contains(b.getBankAccountNo())) {
+                continue;
+            }
+            diffs.insert(buildDiff(fileNo, null, b.getBatchNo(), "PLATFORM_ONLY", 0, b.getNetMinor(),
+                    "平台已确认入账，银行文件无此笔"));
+            count++;
+        }
+        for (SettlementPayout p : payouts.findAllByOrderByIdDesc()) {
+            if (p.getCompletedAt() == null || !p.getCompletedAt().toLocalDate().equals(day)
+                    || matchedRefs.contains(p.getPayoutNo())
+                    || !orgAccounts.contains(p.getSettleAccountNo())) {
+                continue;
+            }
+            diffs.insert(buildDiff(fileNo, null, p.getPayoutNo(), "PLATFORM_ONLY", 0, p.getNetMinor(),
+                    "平台已出款成功，银行文件无此笔"));
+            count++;
+        }
+        return count;
+    }
+
+    /** 某法人名下的银行账号，用来把平台单据归到对应法人的文件里。 */
+    private Set<String> accountsOf(String orgNo) {
+        Set<String> set = new HashSet<>();
+        for (CsBankDtos.BankAccount a : csBank.accounts()) {
+            if (orgNo.equals(a.orgNo())) {
+                set.add(a.accountNo());
+            }
+        }
+        return set;
+    }
+
+    private void diff(String fileNo, BankReconLine line, String type, long internalMinor, String remark) {
+        long bankMinor = line.getAmountMinor() == null ? 0 : line.getAmountMinor();
+        diffs.insert(buildDiff(fileNo, line.getSeq(), line.getRefNo(), type, bankMinor, internalMinor, remark));
+    }
+
+    private BankReconDiff buildDiff(String fileNo, Integer seq, String refNo, String type,
+                                    long bankMinor, long internalMinor, String remark) {
+        BankReconDiff d = new BankReconDiff();
+        d.setFileNo(fileNo);
+        d.setSeq(seq);
+        d.setRefNo(refNo);
+        d.setDiffType(type);
+        d.setBankAmountMinor(bankMinor);
+        d.setInternalAmountMinor(internalMinor);
+        d.setDiffMinor(bankMinor - internalMinor);
+        d.setRemark(remark);
+        d.setStatus("OPEN");
+        return d;
+    }
+
+    /**
+     * 解析三段文件并校验：头尾笔数合计必须一致，校验值必须复算一致。
+     */
+    private Parsed parse(String content) {
+        Parsed parsed = new Parsed();
+        String[] rows = content.split("\n");
+        for (String row : rows) {
+            String[] f = row.trim().split("\\|", -1);
+            if (f.length == 0 || f[0].isEmpty()) {
+                continue;
+            }
+            switch (f[0]) {
+                case "HDR" -> {
+                    parsed.fileNo = f[1];
+                    parsed.count = Integer.parseInt(f[6]);
+                    parsed.credit = Long.parseLong(f[7]);
+                    parsed.debit = Long.parseLong(f[8]);
+                }
+                case "DTL" -> parsed.lines.add(parseLine(f));
+                case "TRL" -> {
+                    parsed.trailerCount = Integer.parseInt(f[1]);
+                    parsed.trailerCredit = Long.parseLong(f[2]);
+                    parsed.trailerDebit = Long.parseLong(f[3]);
+                    parsed.checksum = f[4];
+                }
+                default -> {
+                    return rejected("文件含未知行类型：" + f[0]);
+                }
+            }
+        }
+        if (parsed.lines.size() != parsed.count) {
+            return rejected("头笔数 " + parsed.count + " 与明细 " + parsed.lines.size() + " 不符");
+        }
+        if (parsed.trailerCount != parsed.count || parsed.trailerCredit != parsed.credit
+                || parsed.trailerDebit != parsed.debit) {
+            return rejected("文件尾与文件头不一致");
+        }
+        long credit = parsed.lines.stream().filter(l -> "C".equals(l.getDirection()))
+                .mapToLong(BankReconLine::getAmountMinor).sum();
+        long debit = parsed.lines.stream().filter(l -> "D".equals(l.getDirection()))
+                .mapToLong(BankReconLine::getAmountMinor).sum();
+        if (credit != parsed.credit || debit != parsed.debit) {
+            return rejected("明细合计与头信息不一致");
+        }
+        String expect = checksum(parsed.count, parsed.credit, parsed.debit);
+        if (!expect.equalsIgnoreCase(parsed.checksum)) {
+            return rejected("校验值不符，期望 " + expect + " 实际 " + parsed.checksum);
+        }
+        parsed.ok = true;
+        return parsed;
+    }
+
+    private Parsed rejected(String reason) {
+        Parsed p = new Parsed();
+        p.ok = false;
+        p.reason = reason;
+        return p;
+    }
+
+    private BankReconLine parseLine(String[] f) {
+        BankReconLine l = new BankReconLine();
+        l.setSeq(Integer.parseInt(f[1]));
+        l.setTxnNo(f[2]);
+        l.setOccurredAt(f[3].isBlank() ? null : LocalDateTime.parse(f[3], TS));
+        l.setAccountNo(f[4]);
+        l.setDirection(f[5]);
+        l.setAmountMinor(Long.parseLong(f[6]));
+        l.setCurrency(f[7]);
+        l.setBizType(f[8]);
+        l.setRefNo(f[9]);
+        l.setCounterpartyAccount(f[10]);
+        l.setBalanceAfterMinor(f.length > 11 && !f[11].isBlank() ? Long.parseLong(f[11]) : 0L);
+        l.setMatchStatus("UNMATCHED");
+        return l;
+    }
+
+    /** 与银行侧同算法：笔数、贷记、借记混算，取低 32 位十六进制。 */
+    private String checksum(int count, long credit, long debit) {
+        long mixed = (credit * 31L + debit * 17L + count) & 0xFFFFFFFFL;
+        return String.format("%08X", mixed);
+    }
+
+    /** 解析中间结果。 */
+    private static final class Parsed {
+        private String fileNo;
+        private int count;
+        private long credit;
+        private long debit;
+        private int trailerCount;
+        private long trailerCredit;
+        private long trailerDebit;
+        private String checksum;
+        private boolean ok;
+        private String reason;
+        private final List<BankReconLine> lines = new ArrayList<>();
+    }
+}

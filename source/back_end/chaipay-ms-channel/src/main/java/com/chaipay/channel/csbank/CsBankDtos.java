@@ -18,9 +18,10 @@ public final class CsBankDtos {
      * @param balanceMinor   账面余额（分）
      * @param availableMinor 可用余额（分）
      * @param status         状态
+     * @param orgNo          所属法人
      */
     public record BankAccount(String accountNo, String accountName, String accountType, String currency,
-                              long balanceMinor, long availableMinor, String status) {
+                              long balanceMinor, long availableMinor, String status, String orgNo) {
     }
 
     /**
@@ -91,5 +92,33 @@ public final class CsBankDtos {
      */
     public record CardAuthCommand(String requestId, String cardNo, long amountMinor, String currency,
                                   String merchantName, String mcc, String channel) {
+    }
+
+    /**
+     * 银行法人。
+     *
+     * @param orgNo   法人号
+     * @param orgName 法人名称
+     * @param region  DOMESTIC / OVERSEAS
+     * @param bic     BIC
+     */
+    public record BankOrg(String orgNo, String orgName, String region, String bic) {
+    }
+
+    /**
+     * 银行对账文件登记。
+     *
+     * @param fileNo      文件号
+     * @param orgNo       法人号
+     * @param bizDate     业务日期
+     * @param fileName    文件名
+     * @param lineCount   明细笔数
+     * @param creditMinor 贷记合计（分）
+     * @param debitMinor  借记合计（分）
+     * @param checksum    校验值
+     * @param status      状态
+     */
+    public record BankReconFile(String fileNo, String orgNo, String bizDate, String fileName, int lineCount,
+                                long creditMinor, long debitMinor, String checksum, String status) {
     }
 }

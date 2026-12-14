@@ -17,6 +17,17 @@ const running = ref(false)
 const tab = ref('exception')
 const intentFilter = ref('')
 
+const bankFiles = ref([])
+const bankLoading = ref(false)
+const bankDate = ref(new Date().toLocaleDateString('sv-SE'))
+const activeBankFile = ref(null)
+const bankLines = ref([])
+const bankDiffs = ref([])
+
+const codes = ref([])
+const codeScope = ref('')
+const tester = reactive({ source: 'CSBANK', sourceCode: '51', result: null })
+
 const { page: excPage, size: excSize, total: excTotal, rows: excRows } = usePager(exceptions)
 const { page: recPage, size: recSize, total: recTotal, rows: recRows } = usePager(records)
 
@@ -104,7 +115,69 @@ async function resolve(row) {
 onMounted(() => {
   if (route.query.intentNo) intentFilter.value = String(route.query.intentNo)
   load()
+  loadBankFiles()
+  loadCodes()
 })
+
+/** 差错码字典。 */
+async function loadCodes() {
+  codes.value = await api.reasonCodes(codeScope.value || undefined)
+}
+
+/** 试翻译一条来源码。 */
+async function translateCode() {
+  if (!tester.source || !tester.sourceCode) return
+  tester.result = await api.translateReason(tester.source, tester.sourceCode)
+}
+
+/** 银行对账：已拉取的文件列表。 */
+async function loadBankFiles() {
+  bankFiles.value = await api.bankReconFiles()
+}
+
+/** 拉取银行日终文件并自动勾对。 */
+async function fetchBank() {
+  bankLoading.value = true
+  try {
+    const files = await api.bankReconFetch(bankDate.value)
+    await loadBankFiles()
+    if (files && files.length) {
+      await openBankFile(files[0])
+    }
+    ElMessage.success(`已拉取 ${files ? files.length : 0} 家法人的对账文件`)
+  } finally {
+    bankLoading.value = false
+  }
+}
+
+/** 打开某份银行文件：明细 + 差异。 */
+async function openBankFile(row) {
+  activeBankFile.value = row
+  bankLines.value = await api.bankReconLines(row.fileNo)
+  bankDiffs.value = await api.bankReconDiffs(row.fileNo)
+}
+
+/** 处置一条银行差异。 */
+async function resolveBankDiff(row) {
+  const { value } = await ElMessageBox.prompt('填写核实结论', '处置银行差异', {
+    confirmButtonText: '标记已处理',
+    cancelButtonText: '取消',
+    inputPlaceholder: '例如：银行侧手续费另扣，已确认金额口径'
+  })
+  await api.resolveBankReconDiff(row.id, value || '人工核实')
+  bankDiffs.value = await api.bankReconDiffs(activeBankFile.value.fileNo)
+  await loadBankFiles()
+}
+
+const MATCH_TEXT = {
+  MATCHED: '已勾对',
+  AMOUNT_DIFF: '金额不符',
+  BANK_ONLY: '银行多出',
+  IGNORED: '不参与',
+  UNMATCHED: '未匹配'
+}
+const MATCH_TYPE = { MATCHED: 'success', AMOUNT_DIFF: 'danger', BANK_ONLY: 'warning', IGNORED: 'info', UNMATCHED: 'info' }
+const DIFF_TEXT = { BANK_ONLY: '银行有平台无', PLATFORM_ONLY: '平台有银行无', AMOUNT_DIFF: '金额不符' }
 </script>
 
 <template>
@@ -240,6 +313,133 @@ onMounted(() => {
             />
           </div>
         </el-tab-pane>
+
+        <el-tab-pane :label="`银行日终文件（${bankFiles.length}）`" name="bank">
+          <div class="bank-bar">
+            <el-date-picker v-model="bankDate" type="date" value-format="YYYY-MM-DD" size="small" style="width: 150px" />
+            <el-button v-perm="'settlement:run'" size="small" type="primary" :loading="bankLoading" @click="fetchBank">
+              拉取并对账
+            </el-button>
+            <span class="muted">从 CS Bank 拉 HDR/DTL/TRL 文件，先核头尾与校验值，再按业务单号逐笔勾对</span>
+          </div>
+
+          <el-table v-loading="bankLoading" :data="bankFiles" size="small" stripe>
+            <el-table-column class-name="font-mono" prop="fileNo" label="文件号" min-width="210" />
+            <el-table-column prop="orgNo" label="法人" width="90" />
+            <el-table-column prop="bizDate" label="业务日" width="110" />
+            <el-table-column prop="lineCount" label="明细笔数" width="90" align="right" />
+            <el-table-column label="已勾对" width="90" align="right">
+              <template #default="{ row }"><span class="num">{{ row.matchedCount }}</span></template>
+            </el-table-column>
+            <el-table-column label="差异" width="90" align="right">
+              <template #default="{ row }">
+                <span class="num" :class="row.diffCount ? 'diff' : ''">{{ row.diffCount }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="校验" width="90">
+              <template #default="{ row }">
+                <el-tag size="small" :type="row.checksumOk ? 'success' : 'danger'">{{ row.checksumOk ? '通过' : '失败' }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column prop="status" label="状态" width="100" />
+            <el-table-column label="拉取时间" width="160">
+              <template #default="{ row }"><span class="muted">{{ time(row.fetchTime) }}</span></template>
+            </el-table-column>
+            <el-table-column fixed="right" label="操作" width="90">
+              <template #default="{ row }">
+                <el-button link type="primary" size="small" @click="openBankFile(row)">明细</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+
+          <template v-if="activeBankFile">
+            <div class="bank-section">
+              <span>文件明细</span>
+              <span class="muted">{{ activeBankFile.fileName }} · 收 {{ amount(activeBankFile.creditMinor, 'CNY') }} / 支 {{ amount(activeBankFile.debitMinor, 'CNY') }}</span>
+            </div>
+            <el-table :data="bankLines" size="small" stripe max-height="360">
+              <el-table-column prop="seq" label="#" width="60" />
+              <el-table-column class-name="font-mono" prop="txnNo" label="银行流水号" min-width="200" />
+              <el-table-column label="发生时间" width="160">
+                <template #default="{ row }"><span class="muted">{{ time(row.occurredAt) }}</span></template>
+              </el-table-column>
+              <el-table-column label="方向" width="70">
+                <template #default="{ row }">{{ row.direction === 'C' ? '收' : '支' }}</template>
+              </el-table-column>
+              <el-table-column label="金额" width="130" align="right">
+                <template #default="{ row }"><span class="num">{{ amount(row.amountMinor, row.currency) }}</span></template>
+              </el-table-column>
+              <el-table-column prop="bizType" label="业务类型" width="140" />
+              <el-table-column class-name="font-mono" prop="refNo" label="业务单号" min-width="200" />
+              <el-table-column label="勾对" width="100">
+                <template #default="{ row }">
+                  <el-tag size="small" :type="MATCH_TYPE[row.matchStatus] || 'info'">{{ MATCH_TEXT[row.matchStatus] || row.matchStatus }}</el-tag>
+                </template>
+              </el-table-column>
+            </el-table>
+
+            <div class="bank-section">
+              <span>差异（{{ bankDiffs.length }}）</span>
+            </div>
+            <el-table :data="bankDiffs" size="small" stripe>
+              <el-table-column class-name="font-mono" prop="refNo" label="业务单号" min-width="200" />
+              <el-table-column label="类型" width="130">
+                <template #default="{ row }">
+                  <el-tag size="small" :type="row.diffType === 'AMOUNT_DIFF' ? 'danger' : 'warning'">{{ DIFF_TEXT[row.diffType] || row.diffType }}</el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column label="银行金额" width="130" align="right">
+                <template #default="{ row }"><span class="num">{{ amount(row.bankAmountMinor, 'CNY') }}</span></template>
+              </el-table-column>
+              <el-table-column label="平台金额" width="130" align="right">
+                <template #default="{ row }"><span class="num">{{ amount(row.internalAmountMinor, 'CNY') }}</span></template>
+              </el-table-column>
+              <el-table-column label="差额" width="120" align="right">
+                <template #default="{ row }"><span class="num diff">{{ amount(row.diffMinor, 'CNY') }}</span></template>
+              </el-table-column>
+              <el-table-column prop="remark" label="说明" min-width="200" show-overflow-tooltip />
+              <el-table-column label="状态" width="90">
+                <template #default="{ row }">
+                  <el-tag size="small" :type="row.status === 'OPEN' ? 'warning' : 'success'">{{ row.status === 'OPEN' ? '待处理' : '已处理' }}</el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column fixed="right" label="操作" width="90">
+                <template #default="{ row }">
+                  <el-button v-if="row.status === 'OPEN'" v-perm="'settlement:run'" link type="primary" size="small" @click="resolveBankDiff(row)">处置</el-button>
+                </template>
+              </el-table-column>
+            </el-table>
+          </template>
+        </el-tab-pane>
+
+        <el-tab-pane :label="`差错码字典（${codes.length}）`" name="codes">
+          <div class="bank-bar">
+            <el-select v-model="codeScope" clearable placeholder="全部码域" style="width: 140px" @change="loadCodes">
+              <el-option label="授权 AUTH" value="AUTH" />
+              <el-option label="出款 PAYOUT" value="PAYOUT" />
+              <el-option label="拒付 CHARGEBACK" value="CHARGEBACK" />
+              <el-option label="渠道 CHANNEL" value="CHANNEL" />
+            </el-select>
+            <span class="muted">试翻译</span>
+            <el-input v-model="tester.source" style="width: 130px" placeholder="来源" />
+            <el-input v-model="tester.sourceCode" style="width: 110px" placeholder="原始码" @keyup.enter="translateCode" />
+            <el-button size="small" type="primary" @click="translateCode">翻译</el-button>
+            <span v-if="tester.result" class="muted">
+              → <strong>{{ tester.result.platformCode }}</strong> {{ tester.result.title }}（{{ tester.result.advice }}）
+            </span>
+          </div>
+
+          <el-table :data="codes" size="small" stripe>
+            <el-table-column class-name="font-mono" prop="platformCode" label="平台码" min-width="170">
+              <template #default="{ row }"><span class="font-mono">{{ row.code }}</span></template>
+            </el-table-column>
+            <el-table-column prop="scope" label="码域" width="110" />
+            <el-table-column prop="source" label="来源" width="120" />
+            <el-table-column class-name="font-mono" prop="sourceCode" label="原始码" width="100" />
+            <el-table-column prop="title" label="中文含义" min-width="150" />
+            <el-table-column prop="advice" label="处置建议" min-width="240" show-overflow-tooltip />
+          </el-table>
+        </el-tab-pane>
       </el-tabs>
     </el-card>
 
@@ -301,6 +501,22 @@ onMounted(() => {
 
 .diff {
   color: var(--bad);
+}
+
+.bank-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.bank-section {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 18px 0 8px;
+  font-size: 13px;
+  font-weight: 600;
 }
 </style>
 

@@ -76,6 +76,13 @@ export const api = {
   runRecon: recon.run,
   reconExceptions: recon.exceptions,
   resolveRecon: recon.resolve,
+  bankReconFetch: recon.bankFetch,
+  bankReconFiles: recon.bankFiles,
+  bankReconLines: recon.bankLines,
+  bankReconDiffs: recon.bankDiffs,
+  resolveBankReconDiff: recon.resolveBankDiff,
+  reasonCodes: recon.reasonCodes,
+  translateReason: recon.translateReason,
 
   disputes: dispute.list,
   openDispute: dispute.open,

@@ -115,6 +115,51 @@ public class CsBankClient {
                 "银行 3DS 挑战"), BankAuth.class);
     }
 
+    /**
+     * 银行法人列表，对账按法人出文件。
+     *
+     * @return 法人
+     */
+    public List<com.chaipay.channel.csbank.CsBankDtos.BankOrg> orgs() {
+        JsonNode data = call(rest.get().uri("/api/bank/orgs"), "查询银行法人");
+        List<com.chaipay.channel.csbank.CsBankDtos.BankOrg> list = new ArrayList<>();
+        for (JsonNode node : data) {
+            list.add(convert(node, com.chaipay.channel.csbank.CsBankDtos.BankOrg.class));
+        }
+        return list;
+    }
+
+    /**
+     * 生成（重跑覆盖）某法人某日对账文件。
+     *
+     * @param orgNo 法人号
+     * @param date  业务日期 yyyy-MM-dd
+     * @return 文件登记信息
+     */
+    public com.chaipay.channel.csbank.CsBankDtos.BankReconFile generateReconFile(String orgNo, String date) {
+        return convert(call(rest.post().uri("/api/bank/recon-files/generate?orgNo={org}&date={date}", orgNo, date),
+                "生成银行对账文件"), com.chaipay.channel.csbank.CsBankDtos.BankReconFile.class);
+    }
+
+    /**
+     * 下载对账文件正文，返回原始文本不走信封。
+     *
+     * @param fileNo 文件号
+     * @return 文件正文
+     */
+    public String reconFileContent(String fileNo) {
+        try {
+            String body = rest.get().uri("/api/bank/recon-files/{no}/download", fileNo)
+                    .retrieve().body(String.class);
+            if (body == null || body.isBlank()) {
+                throw new BizException(HttpStatus.SERVICE_UNAVAILABLE, "下载银行对账文件失败：返回为空");
+            }
+            return body;
+        } catch (RestClientException e) {
+            throw new BizException(HttpStatus.SERVICE_UNAVAILABLE, "下载银行对账文件失败（银行不可达）：" + e.getMessage());
+        }
+    }
+
     /* ---------------- 内部 ---------------- */
 
     /**

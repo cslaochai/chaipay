@@ -123,6 +123,36 @@ public class CsBankService {
     }
 
     /**
+     * 银行法人列表，对账出文件按法人分。
+     *
+     * @return 法人
+     */
+    public List<CsBankDtos.BankOrg> orgs() {
+        return client.orgs();
+    }
+
+    /**
+     * 生成银行日终对账文件（重跑覆盖）。
+     *
+     * @param orgNo 法人号
+     * @param date  业务日期
+     * @return 文件登记信息
+     */
+    public CsBankDtos.BankReconFile generateReconFile(String orgNo, java.time.LocalDate date) {
+        return client.generateReconFile(orgNo, date.toString());
+    }
+
+    /**
+     * 下载对账文件正文。
+     *
+     * @param fileNo 文件号
+     * @return HDR/DTL/TRL 三段文本
+     */
+    public String reconFileContent(String fileNo) {
+        return client.reconFileContent(fileNo);
+    }
+
+    /**
      * 出款提交结果。
      *
      * @param submitted 是否已交给银行
