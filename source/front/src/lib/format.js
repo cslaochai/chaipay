@@ -148,7 +148,20 @@ export const STATUS = {
   WAIT_BUYER_PAY: { text: '等待买家付款', type: 'warning' },
   TRADE_SUCCESS: { text: '交易成功', type: 'success' },
   TRADE_CLOSED: { text: '交易关闭', type: 'info' },
-  TRADE_FINISHED: { text: '交易完结', type: 'info' }
+  TRADE_FINISHED: { text: '交易完结', type: 'info' },
+  // 产品侧预下单等待买家付款、以及撤销/失效一类终态
+  PENDING_PAY: { text: '待买家付款', type: 'warning' },
+  CANCELED: { text: '已撤销', type: 'info' },
+  CANCELLED: { text: '已作废', type: 'info' },
+  PENDING_APPROVAL: { text: '待审批', type: 'warning' },
+  LOCKED: { text: '已锁定', type: 'info' },
+  DISABLED: { text: '已停用', type: 'info' },
+  EXPIRED: { text: '已失效', type: 'info' },
+  USED: { text: '已使用', type: 'info' },
+  WARNING: { text: '预警', type: 'warning' },
+  CORRECTED: { text: '已更正', type: 'warning' },
+  REVERSED: { text: '已冲正', type: 'warning' },
+  NORMAL: { text: '正常', type: 'success' }
 }
 
 export function statusText(s) {
@@ -219,18 +232,59 @@ export function mccText(code) {
   return MCC_NAME[code] || String(code)
 }
 
-/** 通道中文名：库里存的是英文机构名，界面按通道编码翻，未知编码回退原名 */
+/** 通道中文名：库里存的是英文机构名，界面按通道编码翻，未知编码按机构名反查，最后才回退原值 */
 export const CHANNEL_NAME = {
   CH_US_CARD: '美国卡收单',
   CH_EU_CARD: '欧洲卡收单',
   CH_SEA_WALLET: '东南亚本地钱包',
   CH_SEPA_RAIL: 'SEPA 欧元区银行通道',
   CH_STRIPE: 'Stripe 卡收单',
-  CH_CHAIPAY: '财付宝钱包'
+  CH_CHAIPAY: '财付宝钱包',
+  CH_JP_CARD: '日本卡收单',
+  CH_KR_CARD: '韩国卡收单',
+  CH_APAC_CARD: '亚太卡收单',
+  CH_CN_UNIONPAY: '银联境内收单',
+  CH_LATAM_CARD: '拉美卡收单',
+  CH_AMER_CARD: '北美卡收单',
+  CH_UK_FASTER: '英国快速支付通道',
+  CH_EU_LOCAL: '欧洲本地银行通道',
+  CH_MEA_CARD: '中东非洲卡收单',
+  CHAIBANK_CN: '财银行境内卡收单',
+  CHAIBANK_OS: '财银行境外卡收单'
+}
+
+/**
+ * 机构英文名 -> 中文：通道表里的 name 存的是英文，编码又可能没收录，
+ * 这里按名字再兜一层，避免页面上冒出半截英文。
+ */
+export const CHANNEL_ALIAS = {
+  'US Card Acquiring': '美国卡收单',
+  'EU Card Acquiring': '欧洲卡收单',
+  'SEA Local Wallet': '东南亚本地钱包',
+  'SEPA Bank Rail': 'SEPA 欧元区银行通道',
+  'Stripe (adapter reserved)': 'Stripe 卡收单',
+  'chaipay Wallet': '财付宝钱包',
+  'JP Card Acquiring': '日本卡收单',
+  'KR Card Acquiring': '韩国卡收单',
+  'APAC Card Acquiring': '亚太卡收单',
+  'UnionPay Domestic Acquiring': '银联境内收单',
+  'LATAM Card Acquiring': '拉美卡收单',
+  'CA Card Acquiring': '北美卡收单',
+  'UK Faster Payments Rail': '英国快速支付通道',
+  'EU Local Bank Rail': '欧洲本地银行通道',
+  'MEA Card Acquiring': '中东非洲卡收单'
 }
 
 export function channelName(code, fallback) {
-  return CHANNEL_NAME[code] || fallback || code || '-'
+  if (code && CHANNEL_NAME[code]) return CHANNEL_NAME[code]
+  if (fallback && CHANNEL_ALIAS[fallback]) return CHANNEL_ALIAS[fallback]
+  return fallback || code || '-'
+}
+
+/** 只有机构名、没有编码时的翻译（链路 extra、账本科目名里都是这种情况） */
+export function channelNameText(name) {
+  if (!name) return '-'
+  return CHANNEL_ALIAS[name] || name
 }
 
 /** 通道类型：CARD_ACQUIRER / LOCAL_WALLET / BANK_RAIL */
@@ -567,6 +621,102 @@ export function notifyEventText(v) {
 }
 
 /**
+ * 链路各段自己的状态口径：同一串码在不同段落含义不同，
+ * ACCEPTED 在申报段是「银行已受理」，在拒付段才是「已认赔」；
+ * PENDING 在申报段是「待报送」，在通知段是「未送达」。
+ * 所以按段落取中文，不能只查全局字典。
+ */
+export const TRACE_STAGE_STATUS = {
+  RISK: {
+    PASS: { text: '放行', type: 'success' },
+    STEP_UP: { text: '升验', type: 'warning' },
+    REJECT: { text: '拒绝', type: 'danger' }
+  },
+  FX: {
+    ACTIVE: { text: '报价有效', type: 'warning' },
+    USED: { text: '已成交', type: 'success' },
+    EXPIRED: { text: '已失效', type: 'info' }
+  },
+  FX_DEAL: {
+    PENDING: { text: '待交割', type: 'warning' },
+    SUCCESS: { text: '已交割', type: 'success' },
+    FAILED: { text: '交割失败', type: 'danger' },
+    REVERSED: { text: '已冲正', type: 'warning' }
+  },
+  CHANNEL: {
+    PENDING_PAY: { text: '待买家付款', type: 'warning' },
+    PENDING_3DS: { text: '待 3DS 验证', type: 'warning' },
+    SUCCEEDED: { text: '授权成功', type: 'success' },
+    DECLINED: { text: '被拒', type: 'danger' },
+    TIMEOUT_UNKNOWN: { text: '超时未知', type: 'danger' },
+    ERROR: { text: '异常', type: 'danger' }
+  },
+  DECLARATION: {
+    PENDING: { text: '待报送', type: 'warning' },
+    SUBMITTED: { text: '已报送', type: 'warning' },
+    ACCEPTED: { text: '银行已受理', type: 'success' },
+    REJECTED: { text: '被退回', type: 'danger' },
+    CORRECTED: { text: '已更正', type: 'warning' }
+  },
+  SETTLEMENT: {
+    CREATED: { text: '已生成', type: 'warning' },
+    CONFIRMED: { text: '净额已确认', type: 'warning' },
+    BANK_CREDITED: { text: '银行已入账', type: 'warning' },
+    PAID: { text: '已记账', type: 'success' },
+    FAILED: { text: '记账失败', type: 'danger' }
+  },
+  PAYOUT: {
+    CALCULATED: { text: '待提交', type: 'warning' },
+    PENDING_APPROVAL: { text: '待审批', type: 'warning' },
+    APPROVED: { text: '已审批', type: 'warning' },
+    SUBMITTED: { text: '已提交银行', type: 'warning' },
+    SUCCESS: { text: '已到账', type: 'success' },
+    PAID: { text: '已到账', type: 'success' },
+    FAILED: { text: '出款失败', type: 'danger' },
+    RETURNED: { text: '银行退票', type: 'danger' },
+    REJECTED: { text: '已驳回', type: 'danger' }
+  },
+  NOTIFY: {
+    PENDING: { text: '未送达', type: 'warning' },
+    SENT: { text: '已送达', type: 'success' },
+    FAILED: { text: '送达失败', type: 'danger' }
+  }
+}
+
+export function traceStatusText(stage, status) {
+  return TRACE_STAGE_STATUS[stage]?.[status]?.text || statusText(status)
+}
+
+export function traceStatusType(stage, status) {
+  const hit = TRACE_STAGE_STATUS[stage]?.[status]
+  if (hit) return hit.type
+  const s = String(status || '')
+  if (/(FAIL|REJECT|DECLIN|RETURN|ERROR|VOID)/.test(s)) return 'danger'
+  if (/(PENDING|CREATED|AUTHORIZ|WAIT|UNKNOWN|PROCESS|ACTIVE|USED)/.test(s)) return 'warning'
+  return 'success'
+}
+
+/**
+ * 耗时：时间轴上说明「这一段等了多久」。
+ * 秒级以内给毫秒，一分钟以内给秒，再长给分时，跨天给天。
+ */
+export function durationText(ms) {
+  if (ms === null || ms === undefined || ms === '') return '-'
+  const n = Number(ms)
+  if (!Number.isFinite(n) || n < 0) return '-'
+  if (n < 1000) return `${n} 毫秒`
+  if (n < 60000) return `${(n / 1000).toFixed(2).replace(/\.?0+$/, '')} 秒`
+  const total = Math.round(n / 1000)
+  const d = Math.floor(total / 86400)
+  const h = Math.floor((total % 86400) / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const s = total % 60
+  if (d > 0) return `${d} 天 ${h} 小时`
+  if (h > 0) return `${h} 小时 ${m} 分`
+  return `${m} 分 ${s} 秒`
+}
+
+/**
  * 链路节点 extra 字段名 -> 中文标签。
  * 后端把散落在各段的明细以 key-value 透到前端，这里统一翻成中文；
  * 未收录的新字段兜底回显原 key，不编造译名。
@@ -600,6 +750,7 @@ export function traceExtraValue(k, v) {
     case 'country': return countryText(v)
     case 'paymentMethod': return paymentMethodText(v)
     case 'channelCode': return channelName(v)
+    case 'channelName': return channelNameText(v)
     case 'decision': return statusText(v)
     case 'dealType': return fxDealTypeText(v)
     case 'base':
@@ -615,13 +766,21 @@ export function traceExtraValue(k, v) {
 }
 
 /**
- * 后端链路详情句是拼好的整句，里面还嵌着国家码、支付方式码；
- * 这里按固定前缀把代码翻成中文，未收录的回显原码。
+ * 后端链路详情句是拼好的整句，里面还嵌着国家码、支付方式码、币种对、成交类型、
+ * 申报方式，以及通道机构的英文名。这里按固定写法逐类翻成中文；
+ * 汇率对与代码只翻中文名、保留原码在括号里，对账时仍能对上。
  */
 export function traceDetailText(text) {
   if (!text) return '-'
   let s = String(text)
   s = s.replace(/发生地\s*([A-Z]{2})\b/g, (_, c) => `发生地 ${countryText(c)}`)
   s = s.replace(/支付方式\s*([A-Z_]+)/g, (_, c) => `支付方式 ${paymentMethodText(c)}`)
+  s = s.replace(/([A-Z]{3})→([A-Z]{3})/g, (_, a, b) => `${currencyText(a)}→${currencyText(b)}`)
+  s = s.replace(/申报方式\s*([A-Z_]+)/g, (_, c) => `申报方式 ${declareTypeText(c)}`)
+  s = s.replace(/风险等级\s*(LOW|NORMAL|HIGH)/g, (_, c) => `风险等级 ${riskText(c)}`)
+  s = s.replace(/（(SETTLE|SALE|BUY|SELL)）/g, (_, c) => `（${fxDealTypeText(c)}）`)
+  // 通道机构名是英文，逐条换成中文；后面括号里的通道编码对运营没用，直接去掉
+  Object.entries(CHANNEL_ALIAS).forEach(([en, cn]) => { s = s.split(en).join(cn) })
+  s = s.replace(/（(?:CH|CHAIBANK|CSBANK)_[A-Z_]+）/g, '')
   return s
 }

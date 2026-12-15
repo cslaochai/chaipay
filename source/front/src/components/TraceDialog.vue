@@ -4,7 +4,8 @@ import { ElMessage } from 'element-plus'
 import traceApi from '@/api/trace'
 import {
   amount, countryText, currencyText, paymentMethodText, statusText, time,
-  traceExtraLabel, traceExtraValue, traceDetailText
+  traceExtraLabel, traceExtraValue, traceDetailText,
+  traceStatusText, traceStatusType, durationText
 } from '@/lib/format'
 
 /**
