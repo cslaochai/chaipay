@@ -29,6 +29,7 @@ CREATE TABLE `payment_intent` (
   `fx_rate` decimal(18,6) DEFAULT NULL COMMENT '锁汇汇率',
   `risk_decision` varchar(10) DEFAULT NULL COMMENT '风控结论：PASS/REJECT/STEP_UP',
   `risk_reason` varchar(200) DEFAULT NULL COMMENT '风控原因',
+  `risk_at` datetime(6) DEFAULT NULL COMMENT '风控决策时间，链路时间轴用',
   `fail_reason` varchar(200) DEFAULT NULL COMMENT '失败原因',
   `captured_at` datetime(6) DEFAULT NULL COMMENT '请款时间',
   `created_at` datetime(6) NOT NULL COMMENT '创建时间',

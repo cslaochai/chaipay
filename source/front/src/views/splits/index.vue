@@ -149,7 +149,6 @@ onMounted(load)
     <div class="page-head">
       <div>
         <h2>分账</h2>
-        <span class="hint">支付成功后按商户规则把金额拆给平台、供应商、代理，余额留给商户</span>
       </div>
       <div class="toolbar">
         <el-button :loading="loading" @click="load">刷新</el-button>
@@ -160,7 +159,7 @@ onMounted(load)
     <el-card class="table-card mb-3" shadow="never">
       <div class="card-head">
         <h3>分账规则</h3>
-        <span class="hint">同商户新规则会顶掉旧规则</span>
+        <span class="hint">共 {{ rules.length }} 条</span>
       </div>
       <el-table v-loading="loading" :data="rules" size="small" stripe>
         <el-table-column class-name="font-mono" prop="ruleNo" label="规则号" min-width="180" />
@@ -200,7 +199,6 @@ onMounted(load)
       <div class="query-row">
         <el-input v-model="intentNo" clearable placeholder="支付单号，如 CHP20261214..." style="width: 340px" @keyup.enter="execute" />
         <el-button type="primary" :loading="running" @click="execute">执行</el-button>
-        <span class="hint">同一笔重复执行只会返回首次结果</span>
       </div>
     </el-card>
 
@@ -239,7 +237,6 @@ onMounted(load)
         <h3>接收方结算</h3>
         <div class="query-row">
           <el-button type="primary" size="small" :loading="running" @click="doSettle">生成结算单</el-button>
-          <span class="hint">把待结算明细按接收方汇总到今天</span>
         </div>
       </div>
       <el-table :data="settlements" size="small" stripe>

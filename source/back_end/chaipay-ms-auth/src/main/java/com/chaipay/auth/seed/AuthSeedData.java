@@ -221,23 +221,24 @@ public class AuthSeedData implements CommandLineRunner {
     private static final Map<String, List<String>> ROLE_PERMS = new LinkedHashMap<>();
 
     /**
-     * 已合并进其它页面的旧菜单：登录日志与操作审计并成「日志 · 登录与审计」一页两签，
-     * 启动时把这两条旧菜单置为不可见，免得侧栏同时出现新旧两个入口。
-     * 交易链路并进「交易」列表的就地弹框（链路不再是独立页面），
-     * 财付宝交易与「交易」是同一份流水，一并下线，对账单入口收进交易页工具栏。
+     * 已合并或已下线、不再出现在侧栏的旧菜单：只把 visible 置 0，行与权限点都保留。
+     * 「日志」并成登录与审计一页两签；交易链路并进「交易」列表的就地弹框；
+     * 财付宝交易与「交易」是同一份流水，一并下线；对账单入口收进交易页工具栏。
+     * 跨境联调台是接入联调用的调试页，运营岗日常不碰，侧栏不再提供，直连 /sandbox 仍可用。
      */
-    private static final Set<String> RETIRED_MENUS = Set.of("login-logs", "audit-logs", "trace", "chaipay");
+    private static final Set<String> RETIRED_MENUS = Set.of("login-logs", "audit-logs", "trace", "chaipay", "sandbox");
 
     static {
         // 10001 平台管理员：系统管理岗，全量查看 + 用户/角色维护，业务写动作全部收回给各业务岗位
         ROLE_PERMS.put("10001", ADMIN_PERMS);
-        // 10002 运营专员：交易、商户、客服、通知；不含资金、对账、风控规则与系统配置
+        // 10002 运营专员：交易、商户、通知；不含资金、对账、风控规则与系统配置。
+        // 客服工单是客服岗的事（10008 受理归档、10005 商户运营跟商户侧），运营专员不进这个模块
         ROLE_PERMS.put("10002", List.of(
                 "dashboard:view", "flow:view", "payment:view", "payment:operate", "payment:retry",
                 "refund:view", "refund:create", "anomaly:view", "anomaly:handle",
                 "chaipay:view", "chaipay:operate", "merchant:view", "merchant:create",
                 "merchant:edit", "merchant:freeze", "notify:view", "notify:retry",
-                "ticket:view", "ticket:handle", "report:view", "report:export",
+                "report:view", "report:export",
                 "menu:trade", "menu:merchant"
         ));
         // 10003 财务专员：清算、出款、账户、锁汇、对账、账本；不碰进件、风控与通道

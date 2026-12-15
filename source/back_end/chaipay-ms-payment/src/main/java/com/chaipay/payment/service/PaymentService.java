@@ -7,6 +7,7 @@ import com.chaipay.channel.entity.Channel;
 import com.chaipay.channel.service.ChannelService;
 import com.chaipay.common.enums.Enums;
 import com.chaipay.common.exception.BizException;
+import com.chaipay.common.sim.SimLatency;
 import com.chaipay.common.util.FinanceMath;
 import com.chaipay.common.util.Hashing;
 import com.chaipay.common.util.IdGen;
@@ -69,12 +70,14 @@ public class PaymentService {
     private final OutboxService outbox;
     /** 跨境收款要逐笔申报：请款成功的那一刻就落申报单，避免事后补报 */
     private final com.chaipay.fx.service.DeclarationService declarations;
+    /** 仿真链路耗时：让风控、锁汇、授权、入账各自花掉该花的时间 */
+    private final SimLatency sim;
 
     public PaymentService(MerchantService merchantService, FxService fxService, ChannelService channelService,
                           RouterService routerService, AdapterRegistry adapterRegistry, LedgerService ledgerService,
                           RiskService riskService, IdempotencyService idem, PaymentIntentRepository intents,
                           PaymentAttemptRepository attempts, RefundRepository refunds, OutboxService outbox,
-                          com.chaipay.fx.service.DeclarationService declarations) {
+                          com.chaipay.fx.service.DeclarationService declarations, SimLatency sim) {
         this.merchantService = merchantService;
         this.fxService = fxService;
         this.channelService = channelService;
@@ -88,6 +91,7 @@ public class PaymentService {
         this.refunds = refunds;
         this.outbox = outbox;
         this.declarations = declarations;
+        this.sim = sim;
     }
 
     /**
@@ -138,10 +142,13 @@ public class PaymentService {
         intent.setStatus(Enums.PaymentStatus.CREATED);
         intents.save(intent);
 
+        // 受理落库之后才进风控：真实链路这两步是两次远程调用，中间有几百毫秒
+        sim.risk();
         RiskService.Result risk = riskService.evaluate(merchant, intent.getIntentNo(),
                 req.amountMinor(), currency, country, req.cardBin());
         intent.setRiskDecision(risk.decision());
         intent.setRiskReason(risk.reason());
+        intent.setRiskAt(LocalDateTime.now());
 
         if (risk.decision() == Enums.RiskDecision.REJECT) {
             intent.setStatus(Enums.PaymentStatus.FAILED);
@@ -155,6 +162,7 @@ public class PaymentService {
 
         // 跨境：交易币种与结算币种不同，必须先把客户价锁住
         if (!currency.equals(settleCurrency)) {
+            sim.fx();
             FxQuote quote;
             if (req.fxQuoteNo() != null && !req.fxQuoteNo().isBlank()) {
                 quote = fxService.requireActive(req.fxQuoteNo());
@@ -243,6 +251,8 @@ public class PaymentService {
         long start = System.currentTimeMillis();
         ChannelResponse response;
         try {
+            // 上行往返：发卡行/钱包/银行真实受理要 1~3 秒，这段耗时同时落进 latencyMs
+            sim.auth();
             response = adapterRegistry.resolve(channel).authorize(channel, new ChannelRequest(
                     attempt.getAttemptNo(), intent.getIntentNo(), merchant.getMerchantNo(),
                     intent.getAmountMinor(), currency, country, paymentMethod, cardBin, merchant.getName(),
@@ -334,6 +344,8 @@ public class PaymentService {
     }
 
     private void captureInternal(PaymentIntent intent, Channel channel) {
+        // 请款记账：真实系统要写分录、打账本、落申报，一步都不省
+        sim.capture();
         long settle = intent.getSettleAmountMinor();
         long fee = intent.getFeeMinor();
         long net = settle - fee;
@@ -405,10 +417,12 @@ public class PaymentService {
         intent.setPaymentMethod(paymentMethod);
         intent.setStatus(Enums.PaymentStatus.CREATED);
 
+        sim.risk();
         RiskService.Result risk = riskService.evaluate(merchant, intent.getIntentNo(),
                 amountMinor, txCurrency, txCountry, null);
         intent.setRiskDecision(risk.decision());
         intent.setRiskReason(risk.reason());
+        intent.setRiskAt(LocalDateTime.now());
         if (risk.decision() == Enums.RiskDecision.REJECT) {
             intent.setStatus(Enums.PaymentStatus.FAILED);
             intent.setFailReason("风控拒绝：" + risk.reason());
@@ -420,6 +434,7 @@ public class PaymentService {
         }
 
         if (!txCurrency.equals(intent.getSettleCurrency())) {
+            sim.fx();
             FxQuote quote = fxService.quote(merchant.getMerchantNo(), txCurrency, intent.getSettleCurrency());
             intent.setFxQuoteNo(quote.getQuoteNo());
             intent.setFxRate(quote.getClientRate());
@@ -482,7 +497,11 @@ public class PaymentService {
         pending.setStatus(Enums.AttemptStatus.SUCCEEDED);
         pending.setChannelRef(channelRef);
         pending.setMessage("产品侧确认收款");
-        pending.setFinishedAt(LocalDateTime.now());
+        LocalDateTime paidAt = LocalDateTime.now();
+        // 产品单的「授权耗时」就是买家从扫单到付完的时间，不是 0
+        pending.setLatencyMs(pending.getCreatedAt() == null ? 0
+                : (int) Math.max(0, java.time.Duration.between(pending.getCreatedAt(), paidAt).toMillis()));
+        pending.setFinishedAt(paidAt);
         settleSuccess(intent, pending, channel, merchant);
         attempts.save(pending);
         return detail(intentNo);

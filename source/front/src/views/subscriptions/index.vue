@@ -142,7 +142,6 @@ onMounted(load)
     <div class="page-head">
       <div>
         <h2>订阅代扣</h2>
-        <span class="hint">套餐 → 签约 → 按期扣款；失败次日重试，连续三次失败自动暂停</span>
       </div>
       <div class="toolbar">
         <el-button :loading="loading" @click="load">刷新</el-button>

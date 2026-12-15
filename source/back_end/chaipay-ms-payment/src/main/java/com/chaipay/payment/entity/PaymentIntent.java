@@ -74,6 +74,10 @@ public class PaymentIntent {
 
     private String riskReason;
 
+    /** 风控决策完成时间：链路时间轴按它给风控段定位，不拿建单时间凑 */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime riskAt;
+
     /** 实际成交通道编码。 */
     private String channelCode;
 

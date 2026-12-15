@@ -59,6 +59,18 @@ logging:
 # chaipay 开放平台（模拟网关与商户应用在同一进程，两侧密钥分开）
 chaipay:
   enabled: true
+  # 仿真链路耗时：让受理、风控、锁汇、授权、入账各自花掉真实该花的时间，
+  # 链路时间轴上才看得出先后与停顿。压测或批量灌数时置 false，链路立刻回到毫秒级
+  sim:
+    enabled: ${CHAIPAY_SIM_LATENCY:true}
+    risk-min-ms: 180
+    risk-max-ms: 520
+    fx-min-ms: 90
+    fx-max-ms: 280
+    auth-min-ms: 1200
+    auth-max-ms: 2800
+    capture-min-ms: 150
+    capture-max-ms: 420
   # 运营台登录：生产用环境变量覆盖密钥，至少 32 字节
   auth:
     jwt-secret: ${CHAIPAY_JWT_SECRET:chaipay-console-jwt-secret-change-me-before-prod-2026}

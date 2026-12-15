@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import paymentApi from '@/api/payment'
 import refundApi from '@/api/refund'
 import api from '@/api'
+import { hasPerm } from '@/lib/auth'
 import {
   amount, statusText, statusType, time, channelName, currencyText,
   accountName, accountHint, bizTypeText, reasonText, orderText, refText
@@ -40,6 +41,17 @@ const settledBatchNo = computed(() => {
 
 const intent = computed(() => detail.value?.intent || null)
 
+/**
+ * 账务分录走的是账本口径（ledger:view），交易运营、商户运营这类岗位没有这个权限。
+ * 分录拉不到不影响详情本身：没权限就不请求、不渲染那一块，而不是让整张单打不开。
+ */
+const canSeeLedger = computed(() => hasPerm('ledger:view'))
+/** 脚部的关联单据同理，按各自模块的查询权限出现，避免点开一个 403 */
+const canSeeBatch = computed(() => hasPerm('settlement:view'))
+const canSeeRecon = computed(() => hasPerm('recon:view'))
+const canSeeDispute = computed(() => hasPerm('dispute:view'))
+const canSeeRefund = computed(() => hasPerm('refund:view'))
+
 function timelineType(s) {
   if (s === 'SUCCEEDED') return 'success'
   if (s === 'FAILED' || s === 'DECLINED') return 'danger'
@@ -53,12 +65,10 @@ async function load() {
   detail.value = null
   entries.value = []
   try {
-    const [d, e] = await Promise.all([
-      paymentApi.detail(props.intentNo),
-      api.entries({ refNo: props.intentNo })
-    ])
-    detail.value = d
-    entries.value = e || []
+    detail.value = await paymentApi.detail(props.intentNo)
+    if (canSeeLedger.value) {
+      entries.value = (await api.entries({ refNo: props.intentNo })) || []
+    }
   } finally {
     loading.value = false
   }
@@ -173,7 +183,7 @@ watch(
         </el-timeline>
       </div>
 
-      <div class="panel flat" style="margin-top: 12px">
+      <div v-if="canSeeLedger" class="panel flat" style="margin-top: 12px">
         <div class="panel-title"><h3>账务分录</h3></div>
         <el-table :data="entries" size="small">
           <el-table-column label="科目" min-width="200">
@@ -205,10 +215,10 @@ watch(
     <template #footer>
       <div class="dlg-footer">
         <div class="dlg-footer-main">
-          <el-button size="small" :disabled="!settledBatchNo" @click="openSub('batch')">清算批次</el-button>
-          <el-button size="small" @click="openSub('recon')">对账记录</el-button>
-          <el-button size="small" @click="openSub('dispute')">拒付争议</el-button>
-          <el-button size="small" @click="openSub('refund')">退款记录</el-button>
+          <el-button v-if="canSeeBatch" size="small" :disabled="!settledBatchNo" @click="openSub('batch')">清算批次</el-button>
+          <el-button v-if="canSeeRecon" size="small" @click="openSub('recon')">对账记录</el-button>
+          <el-button v-if="canSeeDispute" size="small" @click="openSub('dispute')">拒付争议</el-button>
+          <el-button v-if="canSeeRefund" size="small" @click="openSub('refund')">退款记录</el-button>
         </div>
         <div class="dlg-footer-side">
           <el-button v-if="intent && intent.status === 'AUTHORIZED'" v-perm="'payment:operate'" type="primary" size="small"

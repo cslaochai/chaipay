@@ -138,10 +138,10 @@ watch(
             <div class="dot"></div>
             <div class="body">
               <div class="row1">
+                <span class="at">{{ node.at || '-' }}</span>
                 <span class="stage">{{ stageLabel(node.stage) }}</span>
                 <span class="title">{{ node.title }}</span>
                 <el-tag :type="tagType(node.status)" effect="plain" size="small">{{ statusText(node.status) }}</el-tag>
-                <span class="at">{{ node.at }}</span>
               </div>
               <div class="detail">{{ traceDetailText(node.detail) }}</div>
               <div v-if="node.amountMinor !== null && node.amountMinor !== undefined" class="money">
@@ -315,11 +315,13 @@ watch(
   color: var(--ink);
 }
 
+/* 时间在前：等宽数字、定宽一列，所有节点的时间上下对齐，扫一眼就能看出先后 */
 .at {
-  margin-left: auto;
+  flex: 0 0 148px;
   font-size: 12px;
   color: var(--muted);
   font-family: 'SF Mono', Consolas, monospace;
+  font-variant-numeric: tabular-nums;
 }
 
 .detail {

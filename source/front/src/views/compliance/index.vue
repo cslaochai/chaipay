@@ -155,7 +155,6 @@ onMounted(load)
     <div class="page-head">
       <div>
         <h2>合规审核</h2>
-        <span class="hint">进件先过 KYC，再跑制裁 / 政要 / 负面新闻三类名单筛查</span>
       </div>
       <div class="toolbar">
         <el-button :loading="loading" @click="load">刷新</el-button>
@@ -164,11 +163,11 @@ onMounted(load)
       </div>
     </div>
 
-    <el-card class="table-card" shadow="never">
+    <el-card class="table-card tabs-card" shadow="never">
       <el-tabs v-model="tab">
         <el-tab-pane label="KYC 审核" name="kyc">
-          <div class="card-head">
-            <h3>商户 KYC</h3>
+          <div class="pane-toolbar">
+            <span class="hint">共 {{ kycs.length }} 条</span>
             <el-select v-model="kycStatus" clearable placeholder="全部状态" style="width: 140px" @change="load">
               <el-option label="待审核" value="PENDING" />
               <el-option label="已通过" value="APPROVED" />
@@ -213,8 +212,8 @@ onMounted(load)
         </el-tab-pane>
 
         <el-tab-pane label="名单筛查" name="screen">
-          <div class="card-head">
-            <h3>筛查记录</h3>
+          <div class="pane-toolbar">
+            <span class="hint">共 {{ screenings.length }} 条</span>
             <el-select v-model="screenStatus" clearable placeholder="全部结果" style="width: 140px" @change="load">
               <el-option label="命中" value="HIT" />
               <el-option label="通过" value="CLEAR" />
@@ -309,7 +308,7 @@ onMounted(load)
         </el-form-item>
         <el-form-item label="主体编号"><el-input v-model="screenDialog.form.subjectRef" /></el-form-item>
         <el-form-item label="主体名称">
-          <el-input v-model="screenDialog.form.subjectName" placeholder="含 SANCTION / PEP / ADVERSE 会命中" />
+          <el-input v-model="screenDialog.form.subjectName" />
         </el-form-item>
       </el-form>
       <template #footer>

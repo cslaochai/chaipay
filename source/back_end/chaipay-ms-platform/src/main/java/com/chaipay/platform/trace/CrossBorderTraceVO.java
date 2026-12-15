@@ -28,8 +28,9 @@ public record CrossBorderTraceVO(PaymentIntent intent, List<Node> nodes) {
      * @param amountMinor 该段涉及金额的最小单位，可空
      * @param currency    金额币种，可空
      * @param extra       该段附加信息（通道号、报价单号、批次号、回执号等）
+     * @param elapsedMs   距上一段的时间差，毫秒；首段为 0。时间轴上用它说明「这段等了多久」
      */
     public record Node(String stage, String title, String status, String at, String detail,
-                       Long amountMinor, String currency, Map<String, String> extra) {
+                       Long amountMinor, String currency, Map<String, String> extra, Long elapsedMs) {
     }
 }

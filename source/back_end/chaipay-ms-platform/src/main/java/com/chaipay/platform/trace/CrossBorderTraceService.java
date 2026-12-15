@@ -26,6 +26,7 @@ import com.chaipay.settlement.repository.SettlementPayoutRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -39,6 +40,10 @@ import java.util.Optional;
  *
  * <p>只读聚合，不改任何状态。某一段没发生（没成交、没申报、还没清算）就不出节点，
  * 前端据此判断「卡在哪一段」，不需要再回头翻七八张表。
+ *
+ * <p>每个节点的时间取该段自己落库的时刻，不用建单时间凑：风控看 risk_at、
+ * 锁汇看报价单、授权看尝试的完成时间、请款看 captured_at、申报看报送时间，
+ * 清算/出款看批次与打款单。这样时间轴上的间隔就是业务真实等待，而不是同一秒。
  */
 @Service
 public class CrossBorderTraceService {
@@ -47,6 +52,18 @@ public class CrossBorderTraceService {
     private static final String SOURCE_TRADE = PayoutItem.TRADE;
 
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+    /** 换汇成交类型的中文口径，与前端字典一致，避免句子中间夹英文枚举 */
+    private static final Map<String, String> DEAL_TYPE = Map.of(
+            "SETTLE", "结汇", "SALE", "售汇", "BUY", "平台买入", "SELL", "平台卖出");
+
+    /** 申报方式 */
+    private static final Map<String, String> DECLARE_TYPE = Map.of(
+            "AGENT", "平台代申报", "SELF", "商户自行申报");
+
+    /** 商户回调事件状态 */
+    private static final Map<String, String> OUTBOX_STATUS = Map.of(
+            "PENDING", "待投递", "SENT", "已送达", "FAILED", "投递失败");
 
     private final PaymentIntentRepository intents;
     private final PaymentAttemptRepository attempts;
@@ -92,29 +109,49 @@ public class CrossBorderTraceService {
                 .orElseThrow(() -> new BizException(HttpStatus.NOT_FOUND, "支付单不存在：" + intentNo));
         List<PaymentAttempt> tryList = attempts.findByIntentNoOrderByIdAsc(intentNo);
 
-        List<CrossBorderTraceVO.Node> nodes = new ArrayList<>();
-        nodes.add(createNode(intent));
-        riskNode(intent).ifPresent(nodes::add);
-        fxNode(intent).ifPresent(nodes::add);
-        dealNode(intent).ifPresent(nodes::add);
+        List<Stage> stages = new ArrayList<>();
+        stages.add(createStage(intent));
+        riskStage(intent).ifPresent(stages::add);
+        fxStage(intent).ifPresent(stages::add);
+        dealStage(intent).ifPresent(stages::add);
         for (PaymentAttempt attempt : tryList) {
-            nodes.add(attemptNode(attempt));
+            stages.add(attemptStage(attempt));
         }
-        captureNode(intent).ifPresent(nodes::add);
-        declarationNode(intentNo).ifPresent(nodes::add);
+        captureStage(intent).ifPresent(stages::add);
+        declarationStage(intentNo).ifPresent(stages::add);
 
         String batchNo = resolveBatchNo(intentNo, tryList);
         if (batchNo != null) {
-            batchNode(batchNo).ifPresent(nodes::add);
+            batchStage(batchNo).ifPresent(stages::add);
         }
-        payoutNode(intentNo).ifPresent(nodes::add);
-        notifyNode(intentNo).ifPresent(nodes::add);
-        return new CrossBorderTraceVO(intent, nodes);
+        payoutStage(intentNo).ifPresent(stages::add);
+        notifyStage(intentNo).ifPresent(stages::add);
+        return new CrossBorderTraceVO(intent, toNodes(stages));
+    }
+
+    /**
+     * 把带真实时刻的段落转成对外的节点，顺手算出「距上一段多久」。
+     */
+    private List<CrossBorderTraceVO.Node> toNodes(List<Stage> stages) {
+        List<CrossBorderTraceVO.Node> nodes = new ArrayList<>(stages.size());
+        LocalDateTime prev = null;
+        for (Stage s : stages) {
+            long elapsed = 0;
+            if (prev != null && s.at() != null && !s.at().isBefore(prev)) {
+                elapsed = Duration.between(prev, s.at()).toMillis();
+            }
+            nodes.add(new CrossBorderTraceVO.Node(s.code(), s.title(), s.status(), fmt(s.at()),
+                    s.detail(), s.amountMinor(), s.currency(), s.extra(), elapsed));
+            if (s.at() != null) {
+                prev = prev == null || s.at().isAfter(prev) ? s.at() : prev;
+            }
+        }
+        return nodes;
     }
 
     // ---------------------------------------------------------------- 各段
 
-    private CrossBorderTraceVO.Node createNode(PaymentIntent intent) {
+    private Stage createStage(PaymentIntent intent) {
         Map<String, String> extra = new LinkedHashMap<>();
         extra.put("intentNo", intent.getIntentNo());
         extra.put("orderNo", intent.getOrderNo());
@@ -126,11 +163,11 @@ public class CrossBorderTraceService {
         String detail = "商户 " + intent.getMerchantName() + "（" + intent.getMerchantNo() + "）受理订单 "
                 + intent.getOrderNo() + "，发生地 " + (intent.getCountry() == null ? "未填" : intent.getCountry())
                 + "，支付方式 " + (intent.getPaymentMethod() == null ? "CARD" : intent.getPaymentMethod());
-        return new CrossBorderTraceVO.Node("CREATE", "下单受理", intent.getStatus().name(),
-                fmt(intent.getCreatedAt()), detail, intent.getAmountMinor(), intent.getCurrency(), extra);
+        return new Stage("CREATE", "下单受理", intent.getStatus().name(), intent.getCreatedAt(), detail,
+                intent.getAmountMinor(), intent.getCurrency(), extra);
     }
 
-    private Optional<CrossBorderTraceVO.Node> riskNode(PaymentIntent intent) {
+    private Optional<Stage> riskStage(PaymentIntent intent) {
         if (intent.getRiskDecision() == null) {
             return Optional.empty();
         }
@@ -138,21 +175,25 @@ public class CrossBorderTraceService {
         extra.put("decision", intent.getRiskDecision().name());
         String detail = intent.getRiskReason() == null || intent.getRiskReason().isBlank()
                 ? "风控未命中规则" : intent.getRiskReason();
-        return Optional.of(new CrossBorderTraceVO.Node("RISK", "风控决策", intent.getRiskDecision().name(),
-                fmt(intent.getCreatedAt()), detail, null, null, extra));
+        // 老单没有 risk_at：退回建单时间，宁可显示成同秒也不编一个假时点
+        LocalDateTime at = intent.getRiskAt() == null ? intent.getCreatedAt() : intent.getRiskAt();
+        return Optional.of(new Stage("RISK", "风控决策", intent.getRiskDecision().name(), at, detail,
+                null, null, extra));
     }
 
-    private Optional<CrossBorderTraceVO.Node> fxNode(PaymentIntent intent) {
+    private Optional<Stage> fxStage(PaymentIntent intent) {
         if (intent.getFxQuoteNo() == null && intent.getFxRate() == null) {
             return Optional.empty();
         }
         Map<String, String> extra = new LinkedHashMap<>();
         String status = "LOCKED";
         String detail;
+        LocalDateTime at = intent.getCreatedAt();
         FxQuote quote = intent.getFxQuoteNo() == null ? null
                 : quotes.findByQuoteNo(intent.getFxQuoteNo()).orElse(null);
         if (quote != null) {
             status = quote.getStatus().name();
+            at = quote.getCreatedAt();
             extra.put("quoteNo", quote.getQuoteNo());
             extra.put("midRate", plain(quote.getMidRate()));
             extra.put("clientRate", plain(quote.getClientRate()));
@@ -170,15 +211,14 @@ public class CrossBorderTraceService {
         if (intent.getFxRate() != null) {
             extra.put("lockedRate", plain(intent.getFxRate()));
         }
-        return Optional.of(new CrossBorderTraceVO.Node("FX", "锁汇", status,
-                fmt(intent.getCreatedAt()), detail, null, null, extra));
+        return Optional.of(new Stage("FX", "锁汇", status, at, detail, null, null, extra));
     }
 
     /**
      * 换汇成交与交割：锁汇只是锁住价格，成交才真正换掉币种，交割才动账。
      * 这一段没出现，说明商户用的是通道自动换汇，没有走平台的换汇台。
      */
-    private Optional<CrossBorderTraceVO.Node> dealNode(PaymentIntent intent) {
+    private Optional<Stage> dealStage(PaymentIntent intent) {
         if (intent.getFxQuoteNo() == null) {
             return Optional.empty();
         }
@@ -201,18 +241,18 @@ public class CrossBorderTraceService {
             extra.put("bankRef", deal.getBankRef());
         }
 
-        String detail = "成交 " + deal.getDealNo() + "（" + deal.getDealType().name() + "），"
+        String detail = "成交 " + deal.getDealNo() + "（" + label(DEAL_TYPE, deal.getDealType().name()) + "），"
                 + deal.getBaseCurrency() + "→" + deal.getQuoteCurrency()
                 + "，汇率 " + plain(deal.getRate())
                 + "，起息日 " + (deal.getValueDate() == null ? "未定" : deal.getValueDate())
                 + (deal.getStatus() == Enums.FxDealStatus.SUCCESS
                     ? "，已交割，记账批次 " + deal.getVoucherNo()
                     : "，待交割");
-        return Optional.of(new CrossBorderTraceVO.Node("FX_DEAL", "换汇交割", deal.getStatus().name(),
-                fmt(deal.getCreatedAt()), detail, deal.getAmountMinor(), deal.getBaseCurrency(), extra));
+        return Optional.of(new Stage("FX_DEAL", "换汇交割", deal.getStatus().name(), deal.getCreatedAt(),
+                detail, deal.getAmountMinor(), deal.getBaseCurrency(), extra));
     }
 
-    private CrossBorderTraceVO.Node attemptNode(PaymentAttempt attempt) {
+    private Stage attemptStage(PaymentAttempt attempt) {
         Map<String, String> extra = new LinkedHashMap<>();
         extra.put("attemptNo", attempt.getAttemptNo());
         extra.put("channelCode", attempt.getChannelCode());
@@ -235,12 +275,13 @@ public class CrossBorderTraceService {
         if (attempt.getRouteReason() != null && !attempt.getRouteReason().isBlank()) {
             detail.append("，路由理由：").append(attempt.getRouteReason());
         }
-        return new CrossBorderTraceVO.Node("CHANNEL", "通道授权", attempt.getStatus().name(),
-                fmt(attempt.getFinishedAt() == null ? attempt.getCreatedAt() : attempt.getFinishedAt()),
-                detail.toString(), attempt.getAmountMinor(), attempt.getCurrency(), extra);
+        // 授权段的时间取渠道返回的时刻；还没返回（待付款/待 3DS）就退回发起时刻
+        LocalDateTime at = attempt.getFinishedAt() == null ? attempt.getCreatedAt() : attempt.getFinishedAt();
+        return new Stage("CHANNEL", "通道授权", attempt.getStatus().name(), at, detail.toString(),
+                attempt.getAmountMinor(), attempt.getCurrency(), extra);
     }
 
-    private Optional<CrossBorderTraceVO.Node> captureNode(PaymentIntent intent) {
+    private Optional<Stage> captureStage(PaymentIntent intent) {
         if (intent.getCapturedAt() == null) {
             return Optional.empty();
         }
@@ -256,15 +297,14 @@ public class CrossBorderTraceService {
                 + "，商户手续费 " + ChaipaySign.toMajor(intent.getFeeMinor(), intent.getSettleCurrency())
                 + "，通道成本 " + ChaipaySign.toMajor(intent.getChannelCostMinor(), intent.getSettleCurrency())
                 + "，平台净收入 " + ChaipaySign.toMajor(intent.getPlatformFeeMinor(), intent.getSettleCurrency());
-        return Optional.of(new CrossBorderTraceVO.Node("CAPTURE", "请款入账", "CAPTURED",
-                fmt(intent.getCapturedAt()), detail, intent.getSettleAmountMinor(),
-                intent.getSettleCurrency(), extra));
+        return Optional.of(new Stage("CAPTURE", "请款入账", "CAPTURED", intent.getCapturedAt(), detail,
+                intent.getSettleAmountMinor(), intent.getSettleCurrency(), extra));
     }
 
     /**
      * 涉外收付申报：跨境收款在请款成功时生成，走到这里说明合规动作已经落库。
      */
-    private Optional<CrossBorderTraceVO.Node> declarationNode(String intentNo) {
+    private Optional<Stage> declarationStage(String intentNo) {
         Declaration d = declarations.findByBizTypeAndRefNo(Enums.DeclarationBizType.COLLECTION, intentNo)
                 .orElse(null);
         if (d == null) {
@@ -280,15 +320,15 @@ public class CrossBorderTraceService {
         }
         String detail = "申报单 " + d.getDeclarationNo() + "，国际收支交易编码 " + d.getTradeCode()
                 + "，折美元 " + ChaipaySign.toMajor(d.getAmountUsdMinor(), "USD")
-                + "，申报方式 " + d.getDeclareType()
+                + "，申报方式 " + label(DECLARE_TYPE, d.getDeclareType())
                 + (d.getStatus() == Enums.DeclarationStatus.ACCEPTED ? "，银行已受理"
                     : d.getStatus() == Enums.DeclarationStatus.SUBMITTED ? "，已报送待受理" : "，待报送");
-        return Optional.of(new CrossBorderTraceVO.Node("DECLARATION", "涉外申报", d.getStatus().name(),
-                fmt(d.getSubmittedAt() == null ? d.getCreatedAt() : d.getSubmittedAt()),
-                detail, d.getAmountMinor(), d.getCurrency(), extra));
+        LocalDateTime at = d.getSubmittedAt() == null ? d.getCreatedAt() : d.getSubmittedAt();
+        return Optional.of(new Stage("DECLARATION", "涉外申报", d.getStatus().name(), at, detail,
+                d.getAmountMinor(), d.getCurrency(), extra));
     }
 
-    private Optional<CrossBorderTraceVO.Node> batchNode(String batchNo) {
+    private Optional<Stage> batchStage(String batchNo) {
         SettlementBatch batch = batches.findByBatchNo(batchNo).orElse(null);
         if (batch == null) {
             return Optional.empty();
@@ -304,11 +344,11 @@ public class CrossBorderTraceService {
         String detail = "进入清算批次 " + batch.getBatchNo() + "（" + batch.getChannelName()
                 + "，" + batch.getSettleDate() + "），本批 " + batch.getItemCount() + " 笔，净额 "
                 + ChaipaySign.toMajor(batch.getNetMinor(), batch.getCurrency()) + " " + batch.getCurrency();
-        return Optional.of(new CrossBorderTraceVO.Node("SETTLEMENT", "清算入批", batch.getStatus().name(),
-                fmt(batch.getCreatedAt()), detail, batch.getNetMinor(), batch.getCurrency(), extra));
+        return Optional.of(new Stage("SETTLEMENT", "清算入批", batch.getStatus().name(), batch.getCreatedAt(),
+                detail, batch.getNetMinor(), batch.getCurrency(), extra));
     }
 
-    private Optional<CrossBorderTraceVO.Node> payoutNode(String intentNo) {
+    private Optional<Stage> payoutStage(String intentNo) {
         List<PayoutItem> covered = payoutItems
                 .findBySourceTypeAndSourceNoOrderByIdAsc(SOURCE_TRADE, intentNo);
         if (covered.isEmpty()) {
@@ -335,15 +375,16 @@ public class CrossBorderTraceService {
                 + " 笔结算单，净额 " + ChaipaySign.toMajor(payout.getNetMinor(), payout.getCurrency())
                 + " " + payout.getCurrency()
                 + (payout.getBankReceiptNo() == null ? "" : "，银行回执 " + payout.getBankReceiptNo());
-        return Optional.of(new CrossBorderTraceVO.Node("PAYOUT", "结算出款", payout.getStatus().name(),
-                fmt(payout.getCompletedAt() == null ? payout.getSubmittedAt() : payout.getCompletedAt()),
-                detail, payout.getNetMinor(), payout.getCurrency(), extra));
+        LocalDateTime at = payout.getCompletedAt() != null ? payout.getCompletedAt()
+                : payout.getSubmittedAt() != null ? payout.getSubmittedAt() : payout.getCreatedAt();
+        return Optional.of(new Stage("PAYOUT", "结算出款", payout.getStatus().name(), at, detail,
+                payout.getNetMinor(), payout.getCurrency(), extra));
     }
 
     /**
      * 商户回调：外盒事件是否已真正送到商户 webhook，看状态与重试次数就知道卡在哪。
      */
-    private Optional<CrossBorderTraceVO.Node> notifyNode(String intentNo) {
+    private Optional<Stage> notifyStage(String intentNo) {
         List<OutboxEvent> events = outbox.findByRefNoOrderByIdDesc(intentNo);
         if (events.isEmpty()) {
             return Optional.empty();
@@ -353,12 +394,12 @@ public class CrossBorderTraceService {
         extra.put("eventId", event.getEventId());
         extra.put("eventType", event.getEventType());
         extra.put("retryCount", String.valueOf(event.getRetryCount()));
-        String detail = "事件 " + event.getEventType() + " 当前 " + event.getStatus().name()
+        String detail = "回调通知当前 " + label(OUTBOX_STATUS, event.getStatus().name())
                 + "，重试 " + event.getRetryCount() + " 次"
                 + (event.getSentAt() == null ? "，尚未送达" : "，送达时间 " + fmt(event.getSentAt()));
-        return Optional.of(new CrossBorderTraceVO.Node("NOTIFY", "商户通知", event.getStatus().name(),
-                fmt(event.getSentAt() == null ? event.getCreatedAt() : event.getSentAt()),
-                detail, null, null, extra));
+        LocalDateTime at = event.getSentAt() == null ? event.getCreatedAt() : event.getSentAt();
+        return Optional.of(new Stage("NOTIFY", "商户通知", event.getStatus().name(), at, detail,
+                null, null, extra));
     }
 
     // ---------------------------------------------------------------- 辅助
@@ -377,11 +418,26 @@ public class CrossBorderTraceService {
         return item == null ? null : item.getBatchNo();
     }
 
+    /** 枚举码转中文，未收录回显原码，不编造译名。 */
+    private static String label(Map<String, String> dict, String code) {
+        if (code == null || code.isBlank()) {
+            return "未填";
+        }
+        return dict.getOrDefault(code, code);
+    }
+
     private static String fmt(LocalDateTime time) {
         return time == null ? null : time.format(TS);
     }
 
     private static String plain(java.math.BigDecimal value) {
         return value == null ? "" : value.stripTrailingZeros().toPlainString();
+    }
+
+    /**
+     * 内部用的一个段落：比对外节点多带一个真实时刻，节点上的间隔由它算出来。
+     */
+    private record Stage(String code, String title, String status, LocalDateTime at, String detail,
+                         Long amountMinor, String currency, Map<String, String> extra) {
     }
 }

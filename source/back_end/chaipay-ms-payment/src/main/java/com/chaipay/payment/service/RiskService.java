@@ -74,7 +74,7 @@ public class RiskService {
 
         if (merchant.getRiskLevel() == com.chaipay.common.enums.Enums.RiskLevel.HIGH) {
             score += 40;
-            reason = "商户风险等级 HIGH，强制升验";
+            reason = "商户风险等级为高风险，强制升验";
             return stepUp(merchant, intentNo, score, reason);
         }
 
