@@ -183,8 +183,6 @@ public class AuthSeedData implements CommandLineRunner {
             new MenuSeed("payments", "交易", "/payments", "G_TRADE", "Tickets", "menu:trade", 10),
             new MenuSeed("refunds", "退款管理", "/refunds", "G_TRADE", "RefreshLeft", "refund:view", 20),
             new MenuSeed("anomalies", "异常交易", "/anomalies", "G_TRADE", "WarningFilled", "anomaly:view", 30),
-            new MenuSeed("chaipay", "财付宝交易", "/chaipay", "G_TRADE", "Wallet", "chaipay:view", 40),
-            new MenuSeed("trace", "交易链路", "/trace", "G_TRADE", "Link", "menu:trade", 50),
             new MenuSeed("merchants", "商户管理", "/merchants", "G_MERCHANT", "Shop", "menu:merchant", 10),
             new MenuSeed("merchant-applies", "进件管理", "/merchants/applies", "G_MERCHANT", "DocumentAdd", "menu:merchant", 5),
             new MenuSeed("agent-merchants", "名下商户", "/agent/merchants", "G_AGENT", "Shop", "agent:merchant:view", 10),

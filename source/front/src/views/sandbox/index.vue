@@ -1,16 +1,17 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import sandboxApi from '@/api/sandbox'
 import paymentApi from '@/api/payment'
+import TraceDialog from '@/components/TraceDialog.vue'
 import { countryText, currencyFull } from '@/lib/format'
 
-const router = useRouter()
 const options = ref(null)
 const loading = ref(false)
 const resp = ref(null)
 const error = ref('')
+/** 链路就地弹出：联调完顺着看一遍节点，不离开联调台 */
+const trace = reactive({ open: false, intentNo: '' })
 
 const form = reactive({
   merchantNo: '',
@@ -91,7 +92,8 @@ async function submit() {
 function openTrace() {
   const intentNo = valueOf('trade_no')
   if (!intentNo) return
-  router.push({ path: '/trace', query: { intentNo } })
+  trace.intentNo = intentNo
+  trace.open = true
 }
 
 function resetOrderNo() {
@@ -285,6 +287,8 @@ onMounted(async () => {
         <el-button type="primary" :loading="challenge.busy" @click="submitChallenge">提交口令</el-button>
       </template>
     </el-dialog>
+
+    <TraceDialog v-model="trace.open" :intent-no="trace.intentNo" />
   </div>
 </template>
 
