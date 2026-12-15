@@ -1,20 +1,17 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import api from '@/api'
+import chaipayApi from '@/api/chaipay'
 import merchantApi from '@/api/merchant'
 import PaymentDetailDialog from '@/components/PaymentDetailDialog.vue'
+import TraceDialog from '@/components/TraceDialog.vue'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
 import { amount, statusText, statusType, time, channelName, currencyText } from '@/lib/format'
 
 const route = useRoute()
-const router = useRouter()
-
-/** 链路页按平台单号聚合，列表里一行摊平展示的五段状态在那边能连起来看 */
-function openTrace(row) {
-  router.push({ path: '/trace', query: { intentNo: row.intentNo } })
-}
 
 const list = ref([])
 const merchants = ref([])
@@ -24,6 +21,8 @@ const filter = reactive({ merchantNo: '', status: '', limit: 200 })
 const { page, size, total, rows } = usePager(list)
 
 const detail = reactive({ open: false, intentNo: '' })
+/** 链路就地看：一笔单从受理到通知的每一段都在弹框里，不切页面 */
+const trace = reactive({ open: false, intentNo: '' })
 
 const statuses = ['CREATED', 'AUTHORIZING', 'AUTHORIZED', 'CAPTURED', 'PARTIALLY_REFUNDED', 'REFUNDED', 'FAILED', 'VOIDED']
 
@@ -66,6 +65,38 @@ function openDetail(row) {
   detail.open = true
 }
 
+function openTrace(row) {
+  trace.intentNo = row.intentNo
+  trace.open = true
+}
+
+/* ---------- 财付宝渠道对账单：按日落库的 CSV，直接在弹框里看 ---------- */
+const bill = reactive({ open: false, loading: false, date: today(), csv: '' })
+
+function today() {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+async function loadBill() {
+  bill.loading = true
+  try {
+    bill.csv = await chaipayApi.bill(bill.date)
+  } catch (e) {
+    bill.csv = ''
+    ElMessage.error('拉取对账单失败：' + e.message)
+  } finally {
+    bill.loading = false
+  }
+}
+
+function openBill() {
+  bill.date = today()
+  bill.csv = ''
+  bill.open = true
+  loadBill()
+}
+
 onMounted(async () => {
   if (route.query.merchantNo) filter.merchantNo = String(route.query.merchantNo)
   if (route.query.status) filter.status = String(route.query.status)
@@ -82,6 +113,7 @@ onMounted(async () => {
         <h2>交易</h2>
       </div>
       <div class="toolbar">
+        <el-button @click="openBill">财付宝对账单</el-button>
         <el-button @click="load">刷新</el-button>
       </div>
     </div>
@@ -174,6 +206,20 @@ onMounted(async () => {
     </el-card>
 
     <PaymentDetailDialog v-model="detail.open" :intent-no="detail.intentNo" @changed="load" />
+    <TraceDialog v-model="trace.open" :intent-no="trace.intentNo" />
+
+    <el-dialog v-model="bill.open" title="财付宝对账单" width="720px" append-to-body>
+      <el-form label-width="72px" size="small">
+        <el-form-item label="对账日">
+          <el-date-picker v-model="bill.date" type="date" value-format="YYYY-MM-DD" size="small" style="width: 170px" @change="loadBill" />
+        </el-form-item>
+      </el-form>
+      <el-input v-model="bill.csv" type="textarea" :rows="16" readonly class="mono" placeholder="当天没有对账单" />
+      <template #footer>
+        <el-button size="small" :loading="bill.loading" @click="loadBill">重新拉取</el-button>
+        <el-button size="small" type="primary" @click="bill.open = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -202,5 +248,10 @@ onMounted(async () => {
   margin-left: 4px;
   font-size: 12px;
   color: var(--muted);
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
 }
 </style>
