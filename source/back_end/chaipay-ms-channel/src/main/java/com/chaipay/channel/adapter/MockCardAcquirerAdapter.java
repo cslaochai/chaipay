@@ -17,6 +17,13 @@ public class MockCardAcquirerAdapter implements ChannelAdapter {
     private static final List<String> DECLINE_CODES = List.of(
             "51", "05", "14", "54", "61", "91");
 
+    /** 上游往返耗时：等的是发卡行，不是平台自己 */
+    private final MockUpstreamLatency latency;
+
+    public MockCardAcquirerAdapter(MockUpstreamLatency latency) {
+        this.latency = latency;
+    }
+
     /** 卡收单通道，排除已单独实现的 Stripe 与 ChaiBank 直连通道。 */
     @Override
     public boolean supports(Channel channel) {
@@ -30,6 +37,7 @@ public class MockCardAcquirerAdapter implements ChannelAdapter {
      */
     @Override
     public ChannelResponse authorize(Channel channel, ChannelRequest request) {
+        latency.authorize();
         double roll = noise(request.attemptNo(), 7);
         if (roll < 0.02) {
             return ChannelResponse.timeout("upstream timeout after 30s, outcome unknown");

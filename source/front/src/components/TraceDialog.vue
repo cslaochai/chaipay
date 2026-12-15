@@ -321,7 +321,7 @@ watch(
 
 /* 时间在前：等宽数字、定宽一列，所有节点的时间上下对齐，扫一眼就能看出先后 */
 .at {
-  flex: 0 0 148px;
+  flex: 0 0 178px;
   font-size: 12px;
   color: var(--muted);
   font-family: 'SF Mono', Consolas, monospace;

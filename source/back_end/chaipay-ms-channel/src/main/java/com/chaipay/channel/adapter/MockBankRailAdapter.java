@@ -11,6 +11,13 @@ import org.springframework.stereotype.Component;
 @Component
 public class MockBankRailAdapter implements ChannelAdapter {
 
+    /** 上游往返耗时：等的是银行受理，不是平台自己 */
+    private final MockUpstreamLatency latency;
+
+    public MockBankRailAdapter(MockUpstreamLatency latency) {
+        this.latency = latency;
+    }
+
     /** 只处理 BANK_RAIL 类型的通道。 */
     @Override
     public boolean supports(Channel channel) {
@@ -23,6 +30,7 @@ public class MockBankRailAdapter implements ChannelAdapter {
      */
     @Override
     public ChannelResponse authorize(Channel channel, ChannelRequest request) {
+        latency.authorize();
         double roll = MockCardAcquirerAdapter.noise(request.attemptNo(), 41);
         if (roll < 0.03) {
             return ChannelResponse.timeout("bank rail ack timeout, pending confirmation");

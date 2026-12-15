@@ -51,7 +51,8 @@ public class CrossBorderTraceService {
     /** 出款明细按「逐笔交易」落账，来源单号就是支付单号，与出款服务写入时保持一致 */
     private static final String SOURCE_TRADE = PayoutItem.TRADE;
 
-    private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    /** 时间轴精确到毫秒：风控、锁汇这些段落本来就只差几十毫秒，截到秒就成了一片「同一时刻」 */
+    private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
 
     /** 换汇成交类型的中文口径，与前端字典一致，避免句子中间夹英文枚举 */
     private static final Map<String, String> DEAL_TYPE = Map.of(
