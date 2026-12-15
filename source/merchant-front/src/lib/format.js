@@ -222,11 +222,43 @@ export const CHANNEL_NAME = {
   CH_SEA_WALLET: '东南亚本地钱包',
   CH_SEPA_RAIL: 'SEPA 欧元区银行通道',
   CH_STRIPE: 'Stripe 卡收单',
-  CH_CHAIPAY: '财付宝钱包'
+  CH_CHAIPAY: '财付宝钱包',
+  CH_JP_CARD: '日本卡收单',
+  CH_KR_CARD: '韩国卡收单',
+  CH_APAC_CARD: '亚太卡收单',
+  CH_CN_UNIONPAY: '银联境内收单',
+  CH_LATAM_CARD: '拉美卡收单',
+  CH_AMER_CARD: '北美卡收单',
+  CH_UK_FASTER: '英国快速支付通道',
+  CH_EU_LOCAL: '欧洲本地银行通道',
+  CH_MEA_CARD: '中东非洲卡收单',
+  CHAIBANK_CN: '财银行境内卡收单',
+  CHAIBANK_OS: '财银行境外卡收单'
+}
+
+/** 机构英文名 -> 中文：编码没收录时按名字再兜一层，页面不露英文机构名 */
+export const CHANNEL_ALIAS = {
+  'US Card Acquiring': '美国卡收单',
+  'EU Card Acquiring': '欧洲卡收单',
+  'SEA Local Wallet': '东南亚本地钱包',
+  'SEPA Bank Rail': 'SEPA 欧元区银行通道',
+  'Stripe (adapter reserved)': 'Stripe 卡收单',
+  'chaipay Wallet': '财付宝钱包',
+  'JP Card Acquiring': '日本卡收单',
+  'KR Card Acquiring': '韩国卡收单',
+  'APAC Card Acquiring': '亚太卡收单',
+  'UnionPay Domestic Acquiring': '银联境内收单',
+  'LATAM Card Acquiring': '拉美卡收单',
+  'CA Card Acquiring': '北美卡收单',
+  'UK Faster Payments Rail': '英国快速支付通道',
+  'EU Local Bank Rail': '欧洲本地银行通道',
+  'MEA Card Acquiring': '中东非洲卡收单'
 }
 
 export function channelName(code, fallback) {
-  return CHANNEL_NAME[code] || fallback || code || '-'
+  if (code && CHANNEL_NAME[code]) return CHANNEL_NAME[code]
+  if (fallback && CHANNEL_ALIAS[fallback]) return CHANNEL_ALIAS[fallback]
+  return fallback || code || '-'
 }
 
 /** 通道类型：CARD_ACQUIRER / LOCAL_WALLET / BANK_RAIL */

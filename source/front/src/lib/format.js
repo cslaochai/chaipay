@@ -759,7 +759,7 @@ export function traceExtraValue(k, v) {
     case 'declareType': return declareTypeText(v)
     case 'eventType': return notifyEventText(v)
     case 'spreadBps': return `${v} 个基点`
-    case 'latencyMs': return `${v} ms`
+    case 'latencyMs': return `${v} 毫秒`
     case 'routeReason': return reasonText(v)
     default: return v
   }
@@ -779,6 +779,8 @@ export function traceDetailText(text) {
   s = s.replace(/申报方式\s*([A-Z_]+)/g, (_, c) => `申报方式 ${declareTypeText(c)}`)
   s = s.replace(/风险等级\s*(LOW|NORMAL|HIGH)/g, (_, c) => `风险等级 ${riskText(c)}`)
   s = s.replace(/（(SETTLE|SALE|BUY|SELL)）/g, (_, c) => `（${fxDealTypeText(c)}）`)
+  // 通道路由理由是后端拼的，里面带策略枚举与 bps，统一换成中文口径
+  s = reasonText(s)
   // 通道机构名是英文，逐条换成中文；后面括号里的通道编码对运营没用，直接去掉
   Object.entries(CHANNEL_ALIAS).forEach(([en, cn]) => { s = s.split(en).join(cn) })
   s = s.replace(/（(?:CH|CHAIBANK|CSBANK)_[A-Z_]+）/g, '')

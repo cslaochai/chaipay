@@ -494,6 +494,8 @@ public class PaymentService {
         Merchant merchant = merchantService.require(intent.getMerchantNo());
         Channel channel = channelService.require(intent.getChannelCode());
 
+        // 产品侧回调只是「通知」，平台还要回查一次支付结果才敢入账，这一趟往返是真耗时
+        sim.auth();
         pending.setStatus(Enums.AttemptStatus.SUCCEEDED);
         pending.setChannelRef(channelRef);
         pending.setMessage("产品侧确认收款");

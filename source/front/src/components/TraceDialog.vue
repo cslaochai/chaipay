@@ -48,17 +48,18 @@ const STAGES = [
 const stageLabel = (stage) => STAGES.find(s => s.key === stage)?.label || stage
 const doneCount = computed(() => STAGES.filter(s => nodes.value.some(n => n.stage === s.key)).length)
 
-/** 状态落色：失败红、进行/待处理橙、其余绿 */
-function tone(status) {
-  const s = String(status || '')
-  if (/(FAIL|REJECT|DECLIN|RETURN|ERROR|VOID)/.test(s)) return 'bad'
-  if (/(PENDING|CREATED|AUTHORIZ|WAIT|UNKNOWN|PROCESS|ACTIVE)/.test(s)) return 'warn'
-  return 'ok'
+/** 全程耗时：最后一段落地时刻 - 受理时刻，直接用各段间隔累加，跨天也不会算错 */
+const totalMs = computed(() => nodes.value.reduce((sum, n) => sum + (Number(n.elapsedMs) || 0), 0))
+
+/** 状态落色：按段落取色，失败红、进行/待处理橙、其余绿 */
+function tagType(node) {
+  return traceStatusType(node.stage, node.status)
 }
 
-function tagType(status) {
-  const t = tone(status)
-  return t === 'bad' ? 'danger' : (t === 'warn' ? 'warning' : 'success')
+/** 左侧圆点与竖线的颜色跟着该段结果走，与标签保持一致 */
+function stepClass(node) {
+  const t = tagType(node)
+  return t === 'danger' ? 'bad' : (t === 'warning' ? 'warn' : 'ok')
 }
 
 async function load() {
@@ -130,19 +131,21 @@ watch(
           <h3>链路时间轴</h3>
           <div class="head-right">
             <span class="muted">共 {{ nodes.length }} 个节点 · 已完成 {{ doneCount }}/{{ STAGES.length }} 段</span>
-            <el-tag :type="tagType(intent.status)" effect="light">{{ statusText(intent.status) }}</el-tag>
+            <span v-if="totalMs" class="muted">全程 {{ durationText(totalMs) }}</span>
+            <el-tag :type="tagType({ stage: 'CREATE', status: intent.status })" effect="light">{{ statusText(intent.status) }}</el-tag>
           </div>
         </div>
 
         <ol class="steps">
-          <li v-for="(node, i) in nodes" :key="i" :class="['step', tone(node.status)]">
+          <li v-for="(node, i) in nodes" :key="i" :class="['step', stepClass(node)]">
             <div class="dot"></div>
             <div class="body">
               <div class="row1">
                 <span class="at">{{ node.at || '-' }}</span>
+                <span v-if="i > 0" class="gap">+{{ durationText(node.elapsedMs) }}</span>
                 <span class="stage">{{ stageLabel(node.stage) }}</span>
                 <span class="title">{{ node.title }}</span>
-                <el-tag :type="tagType(node.status)" effect="plain" size="small">{{ statusText(node.status) }}</el-tag>
+                <el-tag :type="tagType(node)" effect="plain" size="small">{{ traceStatusText(node.stage, node.status) }}</el-tag>
               </div>
               <div class="detail">{{ traceDetailText(node.detail) }}</div>
               <div v-if="node.amountMinor !== null && node.amountMinor !== undefined" class="money">
@@ -321,6 +324,18 @@ watch(
   flex: 0 0 148px;
   font-size: 12px;
   color: var(--muted);
+  font-family: 'SF Mono', Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 距上一段等了多久：橙字小标签，让「这段有停顿」一眼可见 */
+.gap {
+  padding: 0 6px;
+  border-radius: 8px;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  color: #b45309;
+  font-size: 11px;
   font-family: 'SF Mono', Consolas, monospace;
   font-variant-numeric: tabular-nums;
 }

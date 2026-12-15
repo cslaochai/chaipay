@@ -201,11 +201,9 @@ public class CrossBorderTraceService {
             extra.put("expiresAt", fmt(quote.getExpiresAt()));
             detail = quote.getBaseCurrency() + "→" + quote.getQuoteCurrency()
                     + " 中间价 " + plain(quote.getMidRate()) + "，客户价 " + plain(quote.getClientRate())
-                    + "，点差 " + quote.getSpreadBps() + "bp";
+                    + "，点差 " + quote.getSpreadBps() + " 个基点";
         } else {
             detail = "已锁汇，汇率 " + plain(intent.getFxRate());
-        }
-        if (intent.getFxQuoteNo() != null) {
             extra.put("quoteNo", intent.getFxQuoteNo());
         }
         if (intent.getFxRate() != null) {
@@ -232,7 +230,7 @@ public class CrossBorderTraceService {
         extra.put("base", deal.getBaseCurrency());
         extra.put("quote", deal.getQuoteCurrency());
         extra.put("rate", plain(deal.getRate()));
-        extra.put("converted", plain(java.math.BigDecimal.valueOf(deal.getConvertedMinor())));
+        extra.put("converted", ChaipaySign.toMajor(deal.getConvertedMinor(), deal.getQuoteCurrency()));
         extra.put("valueDate", deal.getValueDate() == null ? "" : deal.getValueDate().toString());
         if (deal.getVoucherNo() != null) {
             extra.put("voucherNo", deal.getVoucherNo());
@@ -271,7 +269,7 @@ public class CrossBorderTraceService {
         StringBuilder detail = new StringBuilder("通道 ").append(attempt.getChannelName())
                 .append("（").append(attempt.getChannelCode()).append("）")
                 .append(attempt.getMessage() == null ? "" : "：" + attempt.getMessage())
-                .append("，耗时 ").append(attempt.getLatencyMs()).append("ms");
+                .append("，耗时 ").append(attempt.getLatencyMs()).append(" 毫秒");
         if (attempt.getRouteReason() != null && !attempt.getRouteReason().isBlank()) {
             detail.append("，路由理由：").append(attempt.getRouteReason());
         }
@@ -396,7 +394,7 @@ public class CrossBorderTraceService {
         extra.put("retryCount", String.valueOf(event.getRetryCount()));
         String detail = "回调通知当前 " + label(OUTBOX_STATUS, event.getStatus().name())
                 + "，重试 " + event.getRetryCount() + " 次"
-                + (event.getSentAt() == null ? "，尚未送达" : "，送达时间 " + fmt(event.getSentAt()));
+                + (event.getSentAt() == null ? "" : "，送达时间 " + fmt(event.getSentAt()));
         LocalDateTime at = event.getSentAt() == null ? event.getCreatedAt() : event.getSentAt();
         return Optional.of(new Stage("NOTIFY", "商户通知", event.getStatus().name(), at, detail,
                 null, null, extra));
