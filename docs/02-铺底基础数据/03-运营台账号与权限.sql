@@ -403,7 +403,6 @@ INSERT INTO `sys_menu` (`id`, `menu_code`, `menu_name`, `path`, `parent_code`, `
 (112, 'payments', '交易', '/payments', 'G_TRADE', 'Tickets', 'payment:view', 10, 1, '2026-12-04 11:28:38'),
 (113, 'refunds', '退款管理', '/refunds', 'G_TRADE', 'RefreshLeft', 'refund:view', 20, 1, '2026-12-04 11:28:38'),
 (114, 'anomalies', '异常交易', '/anomalies', 'G_TRADE', 'WarningFilled', 'anomaly:view', 30, 1, '2026-12-04 11:28:38'),
-(115, 'chaipay', '财付宝交易', '/chaipay', 'G_TRADE', 'Wallet', 'chaipay:view', 40, 1, '2026-12-04 11:28:38'),
 (116, 'merchants', '商户管理', '/merchants', 'G_MERCHANT', 'Shop', 'merchant:view', 10, 1, '2026-12-04 11:28:38'),
 (117, 'settlement', '清算与结算', '/settlement', 'G_FUND', 'Money', 'settlement:view', 10, 1, '2026-12-04 11:28:38'),
 (118, 'accounts', '支付账户', '/accounts', 'G_FUND', 'Wallet', 'account:view', 20, 1, '2026-12-04 11:28:38'),

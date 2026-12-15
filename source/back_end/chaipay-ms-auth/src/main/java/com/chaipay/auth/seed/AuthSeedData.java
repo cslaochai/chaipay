@@ -223,8 +223,10 @@ public class AuthSeedData implements CommandLineRunner {
     /**
      * 已合并进其它页面的旧菜单：登录日志与操作审计并成「日志 · 登录与审计」一页两签，
      * 启动时把这两条旧菜单置为不可见，免得侧栏同时出现新旧两个入口。
+     * 交易链路并进「交易」列表的就地弹框（链路不再是独立页面），
+     * 财付宝交易与「交易」是同一份流水，一并下线，对账单入口收进交易页工具栏。
      */
-    private static final Set<String> RETIRED_MENUS = Set.of("login-logs", "audit-logs");
+    private static final Set<String> RETIRED_MENUS = Set.of("login-logs", "audit-logs", "trace", "chaipay");
 
     static {
         // 10001 平台管理员：系统管理岗，全量查看 + 用户/角色维护，业务写动作全部收回给各业务岗位
