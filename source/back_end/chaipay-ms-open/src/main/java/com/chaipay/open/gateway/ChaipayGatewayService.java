@@ -8,6 +8,9 @@ import com.chaipay.open.wallet.trade.entity.ChaipayTrade;
 import com.chaipay.open.wallet.trade.repository.ChaipayNotifyTaskRepository;
 import com.chaipay.open.wallet.trade.repository.ChaipayRefundRepository;
 import com.chaipay.open.wallet.trade.repository.ChaipayTradeRepository;
+import com.chaipay.spi.PaymentProductPort;
+import com.chaipay.spi.PaymentProductPort.CreatePendingCommand;
+import com.chaipay.spi.PaymentProductPort.IntentView;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -40,18 +43,24 @@ public class ChaipayGatewayService {
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final DateTimeFormatter TRADE_NO_TS = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
 
+    /** 网关直连收单落支付核心时使用的专属通道，与产品侧 ChaipayService 保持一致 */
+    private static final String CORE_CHANNEL_CODE = "CH_CHAIPAY";
+
     private final ChaipayProperties props;
     private final ChaipayTradeRepository trades;
     private final ChaipayRefundRepository refunds;
     private final ChaipayNotifyTaskRepository tasks;
+    private final PaymentProductPort payments;
     private final RestClient http = RestClient.create();
 
     public ChaipayGatewayService(ChaipayProperties props, ChaipayTradeRepository trades,
-                                 ChaipayRefundRepository refunds, ChaipayNotifyTaskRepository tasks) {
+                                 ChaipayRefundRepository refunds, ChaipayNotifyTaskRepository tasks,
+                                 PaymentProductPort payments) {
         this.props = props;
         this.trades = trades;
         this.refunds = refunds;
         this.tasks = tasks;
+        this.payments = payments;
     }
 
     // ---------------------------------------------------------------- 交易
@@ -89,6 +98,7 @@ public class ChaipayGatewayService {
         trade.setNotifyUrl(params.getOrDefault("notify_url", props.getNotifyUrl()));
         trade.setStatus(Enums.ChaipayTradeStatus.WAIT_BUYER_PAY);
         trade.setQrCode(props.getCashierUrl() + "?trade_no=" + trade.getTradeNo());
+        bridgePending(trade);
         trades.save(trade);
 
         log.info("chaipay precreate outTradeNo={} tradeNo={} amount={} {}",
@@ -226,6 +236,10 @@ public class ChaipayGatewayService {
             throw new BizException(HttpStatus.CONFLICT, "交易已关闭，不能再付：" + trade.getTradeNo());
         }
 
+        // 先让支付核心记账（建待付单 → 确认到账写分录），成功后再对外宣布已付，
+        // 否则会出现网关已付、平台账上却没有这笔钱的断头账。
+        bridgePaid(trade);
+
         trade.setStatus(Enums.ChaipayTradeStatus.TRADE_SUCCESS);
         trade.setBuyerId(buyerId == null || buyerId.isBlank() ? "2088default" : buyerId);
         trade.setPaidAt(LocalDateTime.now());
@@ -270,6 +284,90 @@ public class ChaipayGatewayService {
                     .append("0.00").append('\n');
         }
         return sb.toString();
+    }
+
+    // ---------------------------------------------------------------- 支付核心桥接
+
+    /**
+     * 网关直连单（如 HIS 收费台）在下单时就落一笔支付核心待付单，
+     * 这样买家付款后才有 attempt 可确认、有分录可记、进得了清算批和银行备付金户。
+     *
+     * <p>产品侧走 /api/chaipay/precreate 时会先建核心单，再回头调网关本方法，
+     * 此时 out_trade_no 本身就是核心单号，查得到单据，直接跳过，不能重复建单。
+     */
+    private void bridgePending(ChaipayTrade trade) {
+        if (!bridgeable(trade) || findIntent(trade.getOutTradeNo()) != null) {
+            return;
+        }
+        IntentView intent = createPendingQuietly(trade);
+        if (intent == null) {
+            return;
+        }
+        if ("FAILED".equals(intent.status())) {
+            throw new BizException(HttpStatus.BAD_REQUEST, "支付核心风控拒绝：" + intent.intentNo());
+        }
+        log.info("chaipay 网关建单向支付核心桥接 outTradeNo={} intentNo={} status={}",
+                trade.getOutTradeNo(), intent.intentNo(), intent.status());
+    }
+
+    /**
+     * 买家付款后把网关交易推进支付核心：建待付单（幂等复用）→ 确认到账。
+     * 确认到账会走与卡支付完全一致的 settleSuccess，写 ledger_entry 并把 attempt 置为待清算，
+     * 后续由 /api/settlements/run 纳入清算批、净额贷记 chai_bank 备付金户。
+     *
+     * <p>同样要避开产品侧的单：out_trade_no 就是核心单号（CP…）时，产品侧回调会自己 confirmPaid，
+     * 这里跳过，避免一笔收款记两次账。
+     */
+    private void bridgePaid(ChaipayTrade trade) {
+        if (!bridgeable(trade) || findIntent(trade.getOutTradeNo()) != null) {
+            return;
+        }
+        IntentView intent = createPendingQuietly(trade);
+        if (intent == null) {
+            return;
+        }
+        String status = intent.status();
+        if ("FAILED".equals(status)) {
+            throw new BizException(HttpStatus.CONFLICT, "支付核心建单被风控拒绝，不能确认收款：" + intent.intentNo());
+        }
+        if ("CAPTURED".equals(status) || "PARTIALLY_REFUNDED".equals(status) || "REFUNDED".equals(status)) {
+            return;
+        }
+        IntentView paid = payments.confirmPaid(intent.intentNo(), trade.getTradeNo(), trade.getAmountMinor());
+        log.info("chaipay 网关付款入支付核心 outTradeNo={} intentNo={} status={} amount={} {}",
+                trade.getOutTradeNo(), paid.intentNo(), paid.status(), trade.getAmountMinor(), trade.getCurrency());
+    }
+
+    /** 商户号有效且不是产品侧已建单（out_trade_no 查不到核心单）才需要桥接 */
+    private boolean bridgeable(ChaipayTrade trade) {
+        String merchantNo = trade.getMerchantNo();
+        return merchantNo != null && !merchantNo.isBlank() && !"UNKNOWN".equals(merchantNo);
+    }
+
+    /** 按核心单号查单：查不到（非产品侧单）返回 null，其它异常照常抛出 */
+    private IntentView findIntent(String intentNo) {
+        try {
+            return payments.view(intentNo);
+        } catch (BizException e) {
+            return null;
+        }
+    }
+
+    /** 幂等建待付单；商户已停用/不存在时保持网关老行为（仅落网关交易），不阻断开放平台联调 */
+    private IntentView createPendingQuietly(ChaipayTrade trade) {
+        try {
+            return payments.createPending(new CreatePendingCommand(
+                    trade.getMerchantNo(), trade.getOutTradeNo(), trade.getAmountMinor(), trade.getCurrency(),
+                    null, CORE_CHANNEL_CODE, "CHAIPAY"));
+        } catch (BizException e) {
+            String msg = e.getMessage() == null ? "" : e.getMessage();
+            if (msg.contains("商户不存在") || msg.contains("商户当前状态不可收款")) {
+                log.warn("chaipay 网关交易未桥接支付核心（{}） merchantNo={} outTradeNo={}",
+                        msg, trade.getMerchantNo(), trade.getOutTradeNo());
+                return null;
+            }
+            throw e;
+        }
     }
 
     // ---------------------------------------------------------------- 通知

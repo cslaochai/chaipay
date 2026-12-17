@@ -1,5 +1,6 @@
 package com.chaipay.payment.service;
 
+import com.chaipay.common.enums.Enums;
 import com.chaipay.common.exception.BizException;
 import com.chaipay.payment.entity.IdempotencyRecord;
 import com.chaipay.payment.repository.IdempotencyRepository;
@@ -50,7 +51,7 @@ public class IdempotencyService {
                 throw new BizException(HttpStatus.CONFLICT,
                         "幂等键已被不同请求内容占用（金额/币种/订单号不一致），拒绝执行");
             }
-            if (!"COMPLETED".equals(existing.getStatus())) {
+            if (existing.getStatus() != Enums.IdempotencyStatus.COMPLETED) {
                 throw new BizException(HttpStatus.CONFLICT, "同一幂等键的请求仍在处理中，请稍后重试");
             }
             return new Claim(false, existing.getResponseRef(), null);
