@@ -9,6 +9,8 @@ import request from './request'
 export default {
   profile: () => request.get('/mch/profile'),
   overview: () => request.get('/mch/overview'),
+  // 到账播报轮询：静默请求，失败不弹框打扰页面
+  receipts: params => request.get('/mch/receipts', { params, silent: true }),
   payments: params => request.get('/mch/payments', { params }),
   payment: intentNo => request.get(`/mch/payments/${encodeURIComponent(intentNo)}`),
   refunds: params => request.get('/mch/refunds', { params }),

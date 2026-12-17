@@ -35,6 +35,7 @@ import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -206,6 +207,21 @@ public class MchPortalService {
                 todayAmount, todayCount, refundAmount, refundCount,
                 monthAmount, monthCount, pending, paidOut, available, frozen,
                 rate, failed, payables, trend, recent);
+    }
+
+    /**
+     * 到账播报：本商户窗口内已收款的交易，只给播报需要的字段。
+     * 返回按请款时间升序（先收到的在前），商户中心轮询后只对没播报过的单提示「收款到账」。
+     *
+     * @param merchantNo 商户号
+     * @param days 回看天数，1 表示今天
+     * @param limit 最多返回条数
+     */
+    public List<ReceiptView> receipts(String merchantNo, int days, int limit) {
+        LocalDateTime since = LocalDate.now().minusDays(Math.max(days, 1) - 1L).atStartOfDay();
+        List<PaymentIntent> rows = new ArrayList<>(intents.findReceiptsSince(merchantNo, since, Math.max(limit, 1)));
+        Collections.reverse(rows);
+        return rows.stream().map(ReceiptView::of).toList();
     }
 
     /**
@@ -771,6 +787,15 @@ public class MchPortalService {
 
     /** 币种金额。 */
     public record CurrencyAmount(String currency, long amountMinor) {
+    }
+
+    /** 到账播报视图：一笔已收款交易的最小口径，够念出「收款到账 XX 币种」。 */
+    public record ReceiptView(String intentNo, String orderNo, long amountMinor, String currency,
+                              String settleCurrency, long settleAmountMinor, LocalDateTime capturedAt) {
+        static ReceiptView of(PaymentIntent p) {
+            return new ReceiptView(p.getIntentNo(), p.getOrderNo(), p.getAmountMinor(), p.getCurrency(),
+                    p.getSettleCurrency(), p.getSettleAmountMinor(), p.getCapturedAt());
+        }
     }
 
     /** 趋势点：日期、金额、笔数。 */

@@ -3,12 +3,13 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
-  ArrowDown, ArrowLeft, ArrowRight, Bell, Calendar, Expand, Fold, HomeFilled, Lock, Search, Setting, SwitchButton, UserFilled
+  ArrowDown, ArrowLeft, ArrowRight, Bell, Calendar, Expand, Fold, HomeFilled, Lock, Mute, Search, Setting, SwitchButton, UserFilled
 } from '@element-plus/icons-vue'
 import request from '@/api/request'
 import authApi from '@/api/auth'
+import mchApi from '@/api/mch'
 import { auth, clearAuth, logout } from '@/lib/auth'
-import { time } from '@/lib/format'
+import { amount, currencyText, orderText, time } from '@/lib/format'
 import { toGroups } from '@/lib/menuIcons'
 
 const route = useRoute()
@@ -110,6 +111,90 @@ async function loadTodo() {
 
 let todoTimer = null
 
+/* ---------- 到账播报：轮询本商户新收款，像收款提示一样报「收款到账 XX」 ---------- */
+const voiceOn = ref(localStorage.getItem('chaipay.mch.voice') !== '0')
+const receiptToasts = ref([])
+let receiptTimer = null
+let toastSeq = 0
+
+function toggleVoice() {
+  voiceOn.value = !voiceOn.value
+  localStorage.setItem('chaipay.mch.voice', voiceOn.value ? '1' : '0')
+  if (!voiceOn.value) stopSpeech()
+}
+
+/** 已播报过的支付单号按商户记在本地，刷新页面不会把今天的收款重念一遍 */
+const receiptKey = () => `chaipay.mch.receipts.${auth.user?.subjectNo || 'mch'}`
+
+function loadAnnounced() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(receiptKey()) || 'null')
+    return Array.isArray(raw) ? new Set(raw) : null
+  } catch {
+    return null
+  }
+}
+
+function saveAnnounced(set) {
+  localStorage.setItem(receiptKey(), JSON.stringify([...set].slice(-200)))
+}
+
+function stopSpeech() {
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel()
+}
+
+/** 播报文案：收款到账 128.50 泰铢 */
+function receiptSpeech(r) {
+  return `收款到账 ${amount(r.amountMinor, r.currency)} ${currencyText(r.currency)}`
+}
+
+function announceReceipt(r) {
+  const id = ++toastSeq
+  receiptToasts.value.push({ id, ...r })
+  setTimeout(() => {
+    receiptToasts.value = receiptToasts.value.filter(t => t.id !== id)
+  }, 6000)
+  if (!voiceOn.value || !('speechSynthesis' in window)) return
+  const utter = new SpeechSynthesisUtterance(receiptSpeech(r))
+  utter.lang = 'zh-CN'
+  utter.rate = 1
+  window.speechSynthesis.speak(utter)
+}
+
+async function pollReceipts() {
+  if (!auth.token || isPublic.value) return
+  try {
+    const rows = await mchApi.receipts({ days: 1, limit: 20 })
+    if (!Array.isArray(rows) || !rows.length) return
+    const seen = loadAnnounced()
+    if (!seen) {
+      // 首次打开：今天已有的收款只记为已播报，不把历史单全念一遍
+      saveAnnounced(new Set(rows.map(r => r.intentNo)))
+      return
+    }
+    const fresh = rows.filter(r => !seen.has(r.intentNo))
+    if (!fresh.length) return
+    fresh.forEach(r => seen.add(r.intentNo))
+    saveAnnounced(seen)
+    // 一次最多补报最近 3 笔，离线久了回来不会连播几十条
+    fresh.slice(-3).forEach(announceReceipt)
+  } catch {
+    // 轮询失败静默跳过，下一轮再试
+  }
+}
+
+watch(
+  () => auth.token,
+  (token) => {
+    if (token) {
+      pollReceipts()
+    } else {
+      stopSpeech()
+      receiptToasts.value = []
+    }
+  }
+)
+
 /* ---------- 全局单号检索 ---------- */
 const keyword = ref('')
 
@@ -204,11 +289,14 @@ onMounted(() => {
   clockTimer = setInterval(tick, 1000)
   loadTodo()
   todoTimer = setInterval(loadTodo, 60000)
+  pollReceipts()
+  receiptTimer = setInterval(pollReceipts, 5000)
 })
 
 onBeforeUnmount(() => {
   clearInterval(clockTimer)
   clearInterval(todoTimer)
+  clearInterval(receiptTimer)
 })
 </script>
 
@@ -254,6 +342,14 @@ onBeforeUnmount(() => {
             <el-icon><Bell /></el-icon>
           </button>
         </el-badge>
+
+        <button
+          :class="['h-icon', { off: !voiceOn }]"
+          :title="voiceOn ? '到账播报：开' : '到账播报：关'"
+          @click="toggleVoice"
+        >
+          <el-icon><Bell v-if="voiceOn" /><Mute v-else /></el-icon>
+        </button>
 
         <span class="h-divider"></span>
 
@@ -404,6 +500,15 @@ onBeforeUnmount(() => {
       <el-button :loading="pwdLoading" type="primary" @click="submitPassword">确认修改</el-button>
     </template>
   </el-dialog>
+
+  <!-- 到账播报：右上角浮层，配合语音提示 -->
+  <div v-if="receiptToasts.length" class="receipt-stack">
+    <div v-for="t in receiptToasts" :key="t.id" class="receipt-toast">
+      <div class="rt-head">收款到账</div>
+      <div class="rt-amount">{{ amount(t.amountMinor, t.currency) }}<i>{{ currencyText(t.currency) }}</i></div>
+      <div class="rt-no">{{ orderText(t.orderNo) }}</div>
+    </div>
+  </div>
 </template>
 
 <style scoped>
@@ -497,6 +602,66 @@ onBeforeUnmount(() => {
 
 .h-icon .el-icon {
   font-size: 18px;
+}
+
+.h-icon.off {
+  color: rgba(255, 255, 255, 0.45);
+}
+
+/* ---------- 到账播报浮层 ---------- */
+.receipt-stack {
+  position: fixed;
+  top: calc(var(--his-header-h) + 12px);
+  right: 16px;
+  z-index: 3000;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.receipt-toast {
+  width: 260px;
+  padding: 12px 14px;
+  background: #fff;
+  border: 1px solid var(--his-card-border);
+  border-left: 3px solid var(--his-ok);
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(11, 79, 138, 0.16);
+  animation: receipt-in 0.18s ease-out;
+}
+
+.rt-head {
+  font-size: 12px;
+  color: var(--his-muted);
+}
+
+.rt-amount {
+  margin-top: 4px;
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--his-ok);
+  font-variant-numeric: tabular-nums;
+}
+
+.rt-amount i {
+  margin-left: 4px;
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--his-muted);
+}
+
+.rt-no {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--his-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@keyframes receipt-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .breadcrumb {

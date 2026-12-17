@@ -88,6 +88,14 @@ public interface PaymentIntentRepository extends BaseRepository<PaymentIntent> {
     List<PaymentIntent> findByMerchantNoCapturedSince(@Param("merchantNo") String merchantNo,
                                                      @Param("since") LocalDateTime since);
 
+    /** 商户到账播报：窗口内已收款的单，按请款时间倒序取最近 N 笔，库内截断。 */
+    @Select("SELECT * FROM payment_intent WHERE merchant_no = #{merchantNo} "
+            + "AND status IN ('CAPTURED', 'PARTIALLY_REFUNDED') "
+            + "AND captured_at >= #{since} ORDER BY captured_at DESC, id DESC LIMIT #{limit}")
+    List<PaymentIntent> findReceiptsSince(@Param("merchantNo") String merchantNo,
+                                          @Param("since") LocalDateTime since,
+                                          @Param("limit") int limit);
+
     /** 按状态筛选，新单在前。 */
     default List<PaymentIntent> findByStatusOrderByIdDesc(Enums.PaymentStatus status) {
         return selectList(Wrappers.<PaymentIntent>lambdaQuery()

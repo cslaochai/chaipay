@@ -85,6 +85,22 @@ public class MchPortalController {
     }
 
     /**
+     * 到账播报：本商户最近已收款的交易，商户中心轮询后语音提示「收款到账」。
+     *
+     * @param days  回看天数，默认 1（今天）
+     * @param limit 最多返回条数，1~50
+     */
+    @GetMapping("/receipts")
+    @PreAuthorize("hasAuthority('mch:dashboard:view')")
+    public ApiResult<List<MchPortalService.ReceiptView>> receipts(
+            @RequestParam(defaultValue = "1") @Min(value = 1, message = "回看天数至少 1 天")
+            @Max(value = 30, message = "回看天数最多 30 天") int days,
+            @RequestParam(defaultValue = "20") @Min(value = 1, message = "查询条数至少为 1")
+            @Max(value = 50, message = "查询条数最多 50") int limit) {
+        return ApiResult.ok(portal.receipts(MchContext.merchantNo(), days, limit));
+    }
+
+    /**
      * 交易详情。
      */
     @GetMapping("/payments/{intentNo}")
