@@ -142,7 +142,12 @@ public class AuthSeedData implements CommandLineRunner {
             new Perm("menu:review-payout", "出款单据入口", "MENU", "menu", 306),
             new Perm("menu:review-reserve", "保证金释放入口", "MENU", "menu", 307),
             new Perm("menu:approve-rate", "费率审批入口", "MENU", "menu", 308),
-            new Perm("menu:approve-dispute", "拒付裁决入口", "MENU", "menu", 309)
+            new Perm("menu:approve-dispute", "拒付裁决入口", "MENU", "menu", 309),
+            new Perm("menu:approve-ticket", "审批待办入口", "MENU", "menu", 310),
+            // 审批工单：approval:view 能看工单，approval:approve 能过审批台门禁；
+            // 具体能不能批某类单，还要看工单上记的 approve_perm（如保证金释放要 risk:approve）。
+            new Perm("approval:view", "审批工单查看", "BUTTON", "approval", 10),
+            new Perm("approval:approve", "审批工单审批", "BUTTON", "approval", 20)
     );
 
     /**
@@ -160,6 +165,7 @@ public class AuthSeedData implements CommandLineRunner {
                 .toList());
         codes.add("system:user:edit");
         codes.add("system:role:edit");
+        codes.add("approval:view");
         return List.copyOf(codes);
     }
 
@@ -205,6 +211,7 @@ public class AuthSeedData implements CommandLineRunner {
             new MenuSeed("risk-rules", "风控规则", "/risk/rules", "G_RISK", "Operation", "menu:risk", 15),
             new MenuSeed("disputes", "拒付与争议", "/disputes", "G_RISK", "ChatDotSquare", "menu:dispute", 20),
             new MenuSeed("dispute-flow", "拒付流程", "/disputes/flow", "G_RISK", "Timer", "menu:dispute", 22),
+            new MenuSeed("approve-tickets", "审批待办", "/approvals/tickets", "G_APPROVE", "Finished", "menu:approve-ticket", 5),
             new MenuSeed("approve-rate", "费率审批", "/approvals/rate", "G_APPROVE", "Coin", "menu:approve-rate", 10),
             new MenuSeed("approve-disputes", "拒付裁决", "/approvals/disputes", "G_APPROVE", "ChatDotSquare", "menu:approve-dispute", 20),
             new MenuSeed("reports", "报表中心", "/reports", "G_REPORT", "DataLine", "report:view", 10),
@@ -274,15 +281,16 @@ public class AuthSeedData implements CommandLineRunner {
                 "dashboard:view", "payment:view", "merchant:view", "settlement:view", "settlement:approve",
                 "settlement:return", "account:view", "account:freeze",
                 "recon:view", "recon:resolve", "ledger:view", "report:view", "report:export",
-                "accounting:view", "accounting:approve", "fee:view",
-                "menu:review-payout", "menu:review-reserve"
+                "accounting:view", "accounting:approve", "fee:view", "approval:view",
+                "menu:review-payout", "menu:review-reserve", "menu:approve-ticket"
         ));
-        // 10007 风控审批：审批中心只放两个真正可审的动作——费率变更、拒付裁决
+        // 10007 风控审批：审批中心放费率变更、拒付裁决，以及需要 risk:approve 的审批待办（保证金放行）
         ROLE_PERMS.put("10007", List.of(
                 "dashboard:view", "payment:view", "merchant:view", "merchant:rate:approve",
                 "risk:view", "risk:rule", "risk:approve", "dispute:view",
                 "dispute:arbitrate", "log:view", "audit:view",
-                "menu:approve-rate", "menu:approve-dispute"
+                "approval:view", "approval:approve",
+                "menu:approve-rate", "menu:approve-dispute", "menu:approve-ticket"
         ));
         // 10008 客服专员：查交易退款、处理工单、重投通知；无资金与配置
         ROLE_PERMS.put("10008", List.of(
@@ -300,9 +308,9 @@ public class AuthSeedData implements CommandLineRunner {
                 "declaration:view",
                 "risk:view", "dispute:view", "notify:view", "channel:view",
                 "ticket:view", "report:view", "report:export", "log:view", "audit:view",
-                "system:user:view", "system:role:view", "system:log:view",
+                "system:user:view", "system:role:view", "system:log:view", "approval:view",
                 "menu:trade", "menu:merchant", "menu:settlement", "menu:settlement-reserve",
-                "menu:risk", "menu:dispute"
+                "menu:risk", "menu:dispute", "menu:approve-ticket"
         ));
         // 10010 系统运维：用户角色、通道凭证、日志审计；不碰任何业务资金
         ROLE_PERMS.put("10010", List.of(

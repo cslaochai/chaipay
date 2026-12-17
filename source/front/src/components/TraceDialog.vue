@@ -131,7 +131,7 @@ watch(
           <h3>链路时间轴</h3>
           <div class="head-right">
             <span class="muted">共 {{ nodes.length }} 个节点 · 已完成 {{ doneCount }}/{{ STAGES.length }} 段</span>
-            <span v-if="totalMs" class="muted">全程 {{ durationText(totalMs) }}</span>
+            <span v-if="totalMs" class="muted">耗时 {{ durationText(totalMs) }}</span>
             <el-tag :type="tagType({ stage: 'CREATE', status: intent.status })" effect="light">{{ statusText(intent.status) }}</el-tag>
           </div>
         </div>
@@ -142,7 +142,6 @@ watch(
             <div class="body">
               <div class="row1">
                 <span class="at">{{ node.at || '-' }}</span>
-                <span v-if="i > 0" class="gap">+{{ durationText(node.elapsedMs) }}</span>
                 <span class="stage">{{ stageLabel(node.stage) }}</span>
                 <span class="title">{{ node.title }}</span>
                 <el-tag :type="tagType(node)" effect="plain" size="small">{{ traceStatusText(node.stage, node.status) }}</el-tag>
@@ -324,18 +323,6 @@ watch(
   flex: 0 0 178px;
   font-size: 12px;
   color: var(--muted);
-  font-family: 'SF Mono', Consolas, monospace;
-  font-variant-numeric: tabular-nums;
-}
-
-/* 距上一段等了多久：橙字小标签，让「这段有停顿」一眼可见 */
-.gap {
-  padding: 0 6px;
-  border-radius: 8px;
-  background: #fff7ed;
-  border: 1px solid #fed7aa;
-  color: #b45309;
-  font-size: 11px;
   font-family: 'SF Mono', Consolas, monospace;
   font-variant-numeric: tabular-nums;
 }

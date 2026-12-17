@@ -33,6 +33,56 @@ const savingSettings = ref(false)
 const events = ref([])
 const eventsLoading = ref(false)
 
+/* 接入示例：网关当前是单应用模式，统一使用 application.yml 里的 chaipay.app-id。
+   本页上方的 appId 标识商户主体，apiSecret 用于回调验签，二者都不参与下单验签。 */
+const DEMO_APP_ID = '2021000000000001'
+
+const orderSnippet = `Map<String, String> p = new TreeMap<>();       // 升序即待签串顺序
+p.put("app_id", "${DEMO_APP_ID}");
+p.put("method", "chaipay.trade.precreate");
+p.put("charset", "utf-8");
+p.put("version", "1.0");
+p.put("timestamp", LocalDateTime.now().format(FMT));
+p.put("sign_type", "RSA2");
+p.put("out_trade_no", "ORD" + System.currentTimeMillis());
+p.put("total_amount", "128.00");               // 按币种小数位，JPY 写 "1280"
+p.put("currency", "USD");
+p.put("subject", "Order demo");
+
+// 待签串：按 key 升序，剔除 sign、sign_type 与空值，用 & 连接
+String canonical = p.entrySet().stream()
+        .filter(e -> !"sign_type".equals(e.getKey()))
+        .map(e -> e.getKey() + "=" + e.getValue())
+        .collect(Collectors.joining("&"));
+
+Signature signer = Signature.getInstance("SHA256withRSA");
+signer.initSign(KeyFactory.getInstance("RSA").generatePrivate(
+        new PKCS8EncodedKeySpec(Base64.getDecoder().decode(APP_PRIVATE_KEY))));
+signer.update(canonical.getBytes(StandardCharsets.UTF_8));
+p.put("sign", Base64.getEncoder().encodeToString(signer.sign()));
+
+// form 提交到 /openapi/chaipay/trade/precreate
+// 返回 code=10000 即受理成功，qr_code 交买家打开，trade_no 用于查单与收银台`
+
+const notifySnippet = `POST {你配置的回调地址}
+Content-Type: application/json
+X-Chaipay-Event-Id: evt_xxx          // 事件号，按它去重
+X-Chaipay-Event-Type: payment.succeeded
+X-Chaipay-Timestamp: 1765900000
+X-Chaipay-Signature: v1=<hex>
+
+// 验签：hex(HmacSHA256(apiSecret, eventId + "." + timestamp + "." + payload))`
+
+const apiParams = [
+  { name: 'app_id', required: '是', desc: '应用号。演示网关为单应用模式，统一填 ' + DEMO_APP_ID },
+  { name: 'out_trade_no', required: '是', desc: '商户订单号，商户侧唯一。同号重复提交返回同一张码，不会产生第二笔待付交易' },
+  { name: 'total_amount', required: '是', desc: '金额，主单位字符串，按币种小数位传（USD 两位、JPY 零位）' },
+  { name: 'currency', required: '否', desc: '交易币种，默认 CNY' },
+  { name: 'subject', required: '否', desc: '订单标题，显示在收银台' },
+  { name: 'notify_url', required: '否', desc: '回调地址，不传用平台默认地址' },
+  { name: 'sign', required: '是', desc: 'RSA2 签名，Base64，待签串规则见下方示例' }
+]
+
 const CYCLE_TEXT = { T1: 'T+1 次日', T3: 'T+3 三日', WEEKLY: '每周固定日' }
 const EVENT_STATUS = {
   PENDING: { text: '待投递', type: 'warning' },
@@ -437,6 +487,41 @@ async function copy(text, label) {
 
         <div class="panel">
           <div class="panel-title">
+            <h3>接口接入</h3>
+            <el-button link type="primary" size="small" @click="copy(orderSnippet, '示例代码')">复制示例</el-button>
+          </div>
+          <el-descriptions :column="2" border size="small">
+            <el-descriptions-item label="下单地址">
+              <span class="mono">POST /openapi/chaipay/trade/precreate</span>
+            </el-descriptions-item>
+            <el-descriptions-item label="提交方式">
+              <span class="mono">x-www-form-urlencoded</span>
+            </el-descriptions-item>
+            <el-descriptions-item label="签名算法">
+              <span class="mono">RSA2 / SHA256withRSA</span>
+            </el-descriptions-item>
+            <el-descriptions-item label="成功判定">
+              <span class="mono">code = 10000</span>
+            </el-descriptions-item>
+          </el-descriptions>
+
+          <el-table :data="apiParams" size="small" stripe class="api-table">
+            <el-table-column label="参数" width="150">
+              <template #default="{ row }"><span class="mono">{{ row.name }}</span></template>
+            </el-table-column>
+            <el-table-column prop="required" label="必填" width="70" align="center" />
+            <el-table-column prop="desc" label="说明" min-width="320" />
+          </el-table>
+
+          <pre class="code-block">{{ orderSnippet }}</pre>
+          <div class="form-hint">
+            查单、关单、退款同一套签名规则，method 分别为 chaipay.trade.query / chaipay.trade.close /
+            chaipay.trade.refund。退款另需 out_request_no 做幂等，重复提交不会多退。
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">
             <h3>异步通知</h3>
             </div>
           <div v-if="dev" class="webhook">
@@ -444,6 +529,11 @@ async function copy(text, label) {
             <el-button type="primary" @click="saveWebhook">保存</el-button>
           </div>
           <div v-else class="muted">加载中…</div>
+          <pre class="code-block">{{ notifySnippet }}</pre>
+          <div class="form-hint">
+            支付成功、退款完成等事件按此格式推送，失败按指数退避重试。验签通过后再处理业务，并按 eventId 去重；
+            投递结果见下方记录表，失败的可直接重发。
+          </div>
         </div>
 
         <div class="panel">
@@ -581,6 +671,24 @@ async function copy(text, label) {
   display: flex;
   gap: 10px;
   max-width: 720px;
+}
+
+.api-table {
+  margin-top: 12px;
+}
+
+.code-block {
+  margin: 12px 0 0;
+  padding: 14px 16px;
+  background: #f7f9fb;
+  border: 1px solid var(--his-line);
+  border-radius: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.75;
+  color: #1f2937;
+  white-space: pre;
+  overflow-x: auto;
 }
 
 .settings-form {

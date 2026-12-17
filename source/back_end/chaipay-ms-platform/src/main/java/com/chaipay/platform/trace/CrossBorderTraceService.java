@@ -51,8 +51,8 @@ public class CrossBorderTraceService {
     /** 出款明细按「逐笔交易」落账，来源单号就是支付单号，与出款服务写入时保持一致 */
     private static final String SOURCE_TRADE = PayoutItem.TRADE;
 
-    /** 时间轴精确到毫秒：风控、锁汇这些段落本来就只差几十毫秒，截到秒就成了一片「同一时刻」 */
-    private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
+    /** 时间轴只到秒：业务看的是「哪一分哪一秒走到哪一段」，毫秒对运营没有决策价值 */
+    private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     /** 换汇成交类型的中文口径，与前端字典一致，避免句子中间夹英文枚举 */
     private static final Map<String, String> DEAL_TYPE = Map.of(
@@ -126,7 +126,7 @@ public class CrossBorderTraceService {
             batchStage(batchNo).ifPresent(stages::add);
         }
         payoutStage(intentNo).ifPresent(stages::add);
-        notifyStage(intentNo).ifPresent(stages::add);
+        notifyStage(intent).ifPresent(stages::add);
         return new CrossBorderTraceVO(intent, toNodes(stages));
     }
 
@@ -262,15 +262,13 @@ public class CrossBorderTraceService {
         if (attempt.getDeclineCode() != null) {
             extra.put("declineCode", attempt.getDeclineCode());
         }
-        extra.put("latencyMs", String.valueOf(attempt.getLatencyMs()));
         if (attempt.getRouteReason() != null) {
             extra.put("routeReason", attempt.getRouteReason());
         }
 
         StringBuilder detail = new StringBuilder("通道 ").append(attempt.getChannelName())
                 .append("（").append(attempt.getChannelCode()).append("）")
-                .append(attempt.getMessage() == null ? "" : "：" + attempt.getMessage())
-                .append("，耗时 ").append(attempt.getLatencyMs()).append(" 毫秒");
+                .append(attempt.getMessage() == null ? "" : "：" + attempt.getMessage());
         if (attempt.getRouteReason() != null && !attempt.getRouteReason().isBlank()) {
             detail.append("，路由理由：").append(attempt.getRouteReason());
         }
@@ -322,7 +320,8 @@ public class CrossBorderTraceService {
                 + "，申报方式 " + label(DECLARE_TYPE, d.getDeclareType())
                 + (d.getStatus() == Enums.DeclarationStatus.ACCEPTED ? "，银行已受理"
                     : d.getStatus() == Enums.DeclarationStatus.SUBMITTED ? "，已报送待受理" : "，待报送");
-        LocalDateTime at = d.getSubmittedAt() == null ? d.getCreatedAt() : d.getSubmittedAt();
+        // 同上：待报送的申报单还没有报送时刻，就留空，别用落单时间顶上去
+        LocalDateTime at = d.getSubmittedAt();
         return Optional.of(new Stage("DECLARATION", "涉外申报", d.getStatus().name(), at, detail,
                 d.getAmountMinor(), d.getCurrency(), extra));
     }
@@ -381,10 +380,11 @@ public class CrossBorderTraceService {
     }
 
     /**
-     * 商户回调：外盒事件是否已真正送到商户 webhook，看状态与重试次数就知道卡在哪。
+     * 商户通知：按「收款到账」的口径告诉商户收了多少、是哪个商户订单（类似支付宝的到账提示），
+     * 再带上回调投递状态与重试次数，一眼能看出这笔通知有没有送到商户。
      */
-    private Optional<Stage> notifyStage(String intentNo) {
-        List<OutboxEvent> events = outbox.findByRefNoOrderByIdDesc(intentNo);
+    private Optional<Stage> notifyStage(PaymentIntent intent) {
+        List<OutboxEvent> events = outbox.findByRefNoOrderByIdDesc(intent.getIntentNo());
         if (events.isEmpty()) {
             return Optional.empty();
         }
@@ -393,12 +393,24 @@ public class CrossBorderTraceService {
         extra.put("eventId", event.getEventId());
         extra.put("eventType", event.getEventType());
         extra.put("retryCount", String.valueOf(event.getRetryCount()));
-        String detail = "回调通知当前 " + label(OUTBOX_STATUS, event.getStatus().name())
+
+        String amount = ChaipaySign.toMajor(intent.getAmountMinor(), intent.getCurrency())
+                + " " + intent.getCurrency();
+        String headline = switch (event.getEventType()) {
+            case "payment.captured" -> "收款到账 " + amount;
+            case "payment.failed" -> "支付失败 " + amount;
+            case "payment.canceled" -> "支付撤销 " + amount;
+            case "refund.succeeded" -> "退款 " + amount;
+            default -> "交易金额 " + amount;
+        };
+        String detail = headline + "（商户订单号 " + intent.getOrderNo() + "），通知"
+                + label(OUTBOX_STATUS, event.getStatus().name())
                 + "，重试 " + event.getRetryCount() + " 次"
                 + (event.getSentAt() == null ? "" : "，送达时间 " + fmt(event.getSentAt()));
-        LocalDateTime at = event.getSentAt() == null ? event.getCreatedAt() : event.getSentAt();
+        // 时间只认真正送达的时刻：还没送出去就是「没有时刻」，不能拿建事件的时间冒充
+        LocalDateTime at = event.getSentAt();
         return Optional.of(new Stage("NOTIFY", "商户通知", event.getStatus().name(), at, detail,
-                null, null, extra));
+                intent.getAmountMinor(), intent.getCurrency(), extra));
     }
 
     // ---------------------------------------------------------------- 辅助

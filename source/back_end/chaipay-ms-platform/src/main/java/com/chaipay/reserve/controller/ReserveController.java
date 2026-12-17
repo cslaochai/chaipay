@@ -1,6 +1,9 @@
 package com.chaipay.reserve.controller;
 
+import com.chaipay.approval.entity.ApprovalTicket;
+import com.chaipay.approval.service.ApprovalService;
 import com.chaipay.common.base.ApiResult;
+import com.chaipay.common.enums.Enums;
 import com.chaipay.reserve.service.ReserveService;
 import com.chaipay.settlement.entity.SettlementRelease;
 import jakarta.validation.constraints.NotBlank;
@@ -13,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.security.Principal;
 import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
 
@@ -25,9 +29,11 @@ import org.springframework.security.access.prepost.PreAuthorize;
 public class ReserveController {
 
     private final ReserveService service;
+    private final ApprovalService approvalService;
 
-    public ReserveController(ReserveService service) {
+    public ReserveController(ReserveService service, ApprovalService approvalService) {
         this.service = service;
+        this.approvalService = approvalService;
     }
 
     /**
@@ -103,15 +109,21 @@ public class ReserveController {
     }
 
     /**
-     * 释放一笔暂扣，全额退回待结算。
+     * 申请释放一笔暂扣：只生成审批工单，钱不动，等风控审批通过才退回待结算。
      *
-     * @param holdNo 暂扣号
-     * @return 释放后的暂扣行
+     * @param holdNo    暂扣号
+     * @param reason    申请原因
+     * @param principal 申请人
+     * @return 审批工单
      */
-    @PostMapping("/{holdNo}/release")
+    @PostMapping("/{holdNo}/apply-release")
     @PreAuthorize("hasAuthority('settlement:approve')")
-    public ApiResult<ReserveService.HoldRow> release(@PathVariable String holdNo) {
-        return ApiResult.ok(service.release(holdNo));
+    public ApiResult<ApprovalTicket> applyRelease(@PathVariable String holdNo,
+                                                  @RequestParam(required = false) String reason,
+                                                  Principal principal) {
+        String applicant = principal == null || principal.getName() == null ? "system" : principal.getName();
+        return ApiResult.ok(approvalService.submit(Enums.ApprovalBizType.RESERVE_RELEASE,
+                holdNo, reason, applicant));
     }
 
     /**

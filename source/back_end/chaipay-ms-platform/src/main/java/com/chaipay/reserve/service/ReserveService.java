@@ -190,6 +190,21 @@ public class ReserveService {
     }
 
     /**
+     * 查一笔暂扣，不存在直接抛，供审批执行器回查用。
+     *
+     * @param holdNo 暂扣号
+     * @return 暂扣行
+     */
+    public HoldRow find(String holdNo) {
+        SettlementHold hold = holds.selectOne(Wrappers.<SettlementHold>lambdaQuery()
+                .eq(SettlementHold::getHoldNo, holdNo));
+        if (hold == null) {
+            throw new BizException(HttpStatus.NOT_FOUND, "暂扣不存在：" + holdNo);
+        }
+        return row(hold, merchantName(hold.getMerchantNo()));
+    }
+
+    /**
      * 释放一笔暂扣，全额退回商户待结算。
      *
      * @param holdNo 暂扣号

@@ -1,6 +1,7 @@
 package com.chaipay.payment.service;
 
 import com.chaipay.channel.adapter.AdapterRegistry;
+import com.chaipay.channel.adapter.ChannelAdapter;
 import com.chaipay.channel.adapter.ChannelRequest;
 import com.chaipay.channel.adapter.ChannelResponse;
 import com.chaipay.channel.entity.Channel;
@@ -243,11 +244,17 @@ public class PaymentService {
 
         long start = System.currentTimeMillis();
         ChannelResponse response;
+        ChannelRequest channelRequest = new ChannelRequest(
+                attempt.getAttemptNo(), intent.getIntentNo(), merchant.getMerchantNo(),
+                intent.getAmountMinor(), currency, country, paymentMethod, cardBin, merchant.getName(),
+                cardNo, expiry, ecom);
+        ChannelAdapter adapter = adapterRegistry.resolve(channel);
         try {
-            response = adapterRegistry.resolve(channel).authorize(channel, new ChannelRequest(
-                    attempt.getAttemptNo(), intent.getIntentNo(), merchant.getMerchantNo(),
-                    intent.getAmountMinor(), currency, country, paymentMethod, cardBin, merchant.getName(),
-                    cardNo, expiry, ecom));
+            // MANUAL 模式必须走预授权：直接授权在发卡行那一刻已经扣了钱，
+            // 商户再手动请款就成了第二笔交易，撤销时还会多退一次
+            response = "MANUAL".equals(intent.getCaptureMode())
+                    ? adapter.preAuthorize(channel, channelRequest)
+                    : adapter.authorize(channel, channelRequest);
         } catch (BizException e) {
             response = ChannelResponse.declined("ADAPTER_ERROR", e.getMessage());
         }
@@ -330,11 +337,43 @@ public class PaymentService {
         intents.save(intent);
 
         if ("AUTO".equals(intent.getCaptureMode())) {
-            captureInternal(intent, channel);
+            // 直接授权（AUTH）在发卡行那一刻已经扣款，这里只补本地账；
+            // 预授权（PRE_AUTH）不自动请款，等商户显式调 capture
+            captureInternal(intent, channel, attempt.getChannelRef(), false);
         }
     }
 
-    private void captureInternal(PaymentIntent intent, Channel channel) {
+    /**
+     * 请款并记账。
+     *
+     * <p>{@code confirmWithChannel} 为真时先回发卡行确认扣款，确认通过才记账——
+     * 账记了而发卡行没扣，平台就凭空多一笔对渠道的应收，日终清算必然差账。
+     *
+     * @param intent            支付意图
+     * @param channel           通道
+     * @param authNo            授权流水号，回发卡行请款用
+     * @param confirmWithChannel 是否先向渠道确认
+     * @return 是否请款成功
+     */
+    private boolean captureInternal(PaymentIntent intent, Channel channel, String authNo, boolean confirmWithChannel) {
+        if (confirmWithChannel) {
+            ChannelResponse confirm;
+            try {
+                confirm = adapterRegistry.resolve(channel)
+                        .capture(channel, captureRequest(intent), authNo);
+            } catch (BizException e) {
+                confirm = ChannelResponse.declined("CAPTURE_ERROR", e.getMessage());
+            }
+            if (confirm.timeout()) {
+                log.warn("capture unknown intentNo={} authNo={} msg={}", intent.getIntentNo(), authNo, confirm.rawMessage());
+                return false;
+            }
+            if (!confirm.approved()) {
+                log.warn("capture declined intentNo={} authNo={} code={}", intent.getIntentNo(), authNo, confirm.declineCode());
+                return false;
+            }
+        }
+
         long settle = intent.getSettleAmountMinor();
         long fee = intent.getFeeMinor();
         long net = settle - fee;
@@ -370,6 +409,14 @@ public class PaymentService {
             declarations.recordCollection(intent.getMerchantNo(), intent.getMerchantName(), intent.getIntentNo(),
                     intent.getAmountMinor(), intent.getCurrency(), intent.getCountry());
         }
+        return true;
+    }
+
+    /** 请款请求体：只需要金额、币种与商户信息，卡号不在内存里也不需要。 */
+    private ChannelRequest captureRequest(PaymentIntent intent) {
+        return new ChannelRequest("CAP-" + intent.getIntentNo(), intent.getIntentNo(), intent.getMerchantNo(),
+                intent.getAmountMinor(), intent.getCurrency(), intent.getCountry(),
+                intent.getPaymentMethod(), intent.getCardBin(), intent.getMerchantName(), null, null, true);
     }
 
     /**
@@ -507,7 +554,13 @@ public class PaymentService {
             throw new BizException(HttpStatus.CONFLICT, "当前状态不可请款：" + intent.getStatus());
         }
         Channel channel = channelService.require(intent.getChannelCode());
-        captureInternal(intent, channel);
+        PaymentAttempt authorized = latestAttempt(intentNo, Enums.AttemptStatus.SUCCEEDED);
+        String authNo = authorized == null ? null : authorized.getChannelRef();
+        if (!captureInternal(intent, channel, authNo, true)) {
+            // 发卡行没确认就不走账：事务回滚到 AUTHORIZED，额度还在，可重试或撤销
+            throw new BizException(HttpStatus.BAD_GATEWAY,
+                    "发卡行未确认请款，授权仍有效，可重试或撤销：" + intentNo);
+        }
         return detail(intentNo);
     }
 
@@ -534,6 +587,24 @@ public class PaymentService {
             pendingPay.setMessage("产品侧关单，买家未付款");
             pendingPay.setFinishedAt(LocalDateTime.now());
             attempts.save(pendingPay);
+        }
+        // 已授权的卡单要先让发卡行释放额度，渠道确认了才改本地状态；
+        // 本地先关单而渠道还冻着额度，持卡人额度要等到超时才回
+        PaymentAttempt authorized = latestAttempt(intentNo, Enums.AttemptStatus.SUCCEEDED);
+        if (intent.getStatus() == Enums.PaymentStatus.AUTHORIZED && authorized != null) {
+            Channel channel = channelService.require(authorized.getChannelCode());
+            ChannelResponse voided;
+            try {
+                voided = adapterRegistry.resolve(channel).voidAuth(channel, authorized.getChannelRef());
+            } catch (BizException e) {
+                voided = ChannelResponse.declined("VOID_ERROR", e.getMessage());
+            }
+            if (voided.timeout()) {
+                throw new BizException(HttpStatus.CONFLICT, "发卡行未应答撤销，结果未知，先查证再关单");
+            }
+            if (!voided.approved()) {
+                throw new BizException(HttpStatus.CONFLICT, "发卡行拒绝撤销：" + voided.declineCode());
+            }
         }
         // 授权未捕获只是冻结额度，没有资金入账，撤销不需要记账
         intent.setStatus(Enums.PaymentStatus.CANCELED);

@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import reserveApi from '@/api/reserve'
+import approvalApi from '@/api/approval'
 import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
 import { amount, decimals, money, statusText, statusType, holdTypeText, time } from '@/lib/format'
@@ -21,6 +22,7 @@ const route = useRoute()
 const summary = ref([])
 const holds = ref([])
 const releases = ref([])
+const applying = ref({})
 const filter = reactive({ merchantNo: '', status: '' })
 
 const { page, size, total, rows } = usePager(holds)
@@ -50,9 +52,21 @@ async function loadHolds() {
     if (filter.merchantNo) params.merchantNo = filter.merchantNo.trim()
     if (filter.status) params.status = filter.status
     holds.value = await reserveApi.holds(params)
-    await loadSummary()
+    await Promise.all([loadSummary(), loadApplying()])
   } finally {
     loading.value = false
+  }
+}
+
+/** 哪些暂扣已经有待审批的释放工单，按钮改成「审批中」 */
+async function loadApplying() {
+  try {
+    const tickets = await approvalApi.list({ status: 'WAIT_APPROVAL', bizType: 'RESERVE_RELEASE' })
+    const map = {}
+    for (const t of tickets) map[t.bizNo] = t
+    applying.value = map
+  } catch {
+    applying.value = {}
   }
 }
 
@@ -171,13 +185,18 @@ async function submitBatch() {
 }
 
 async function releaseRow(row) {
-  await ElMessageBox.confirm(
-    `确认释放 ${row.holdNo} 的 ${money(row.amountMinor, row.currency)}？释放后回到商户待结算。`,
-    '释放保证金',
-    { type: 'warning', confirmButtonText: '释放', cancelButtonText: '取消' }
+  const { value } = await ElMessageBox.prompt(
+    `申请释放 ${row.holdNo} 的 ${money(row.amountMinor, row.currency)}，提交后由风控审批，通过才退回商户待结算。`,
+    '申请释放保证金',
+    {
+      confirmButtonText: '提交申请',
+      cancelButtonText: '取消',
+      inputPlaceholder: '申请原因，如 观察期已满、拒付已结案',
+      inputValidator: v => (v && v.trim() ? true : '申请原因必填')
+    }
   )
-  await reserveApi.release(row.holdNo)
-  ElMessage.success('已释放')
+  await reserveApi.applyRelease(row.holdNo, value.trim())
+  ElMessage.success('已提交审批，等待风控放行')
   await loadHolds()
 }
 
@@ -257,7 +276,7 @@ onMounted(async () => {
         <el-tab-pane label="暂扣记录" name="holds">
           <div class="pane-toolbar">
             <h3>暂扣记录</h3>
-            <span class="hint">共 {{ total }} 条</span>
+            <span class="hint">共 {{ total }} 条 · 手工 / 风控冻结的释放需风控审批后生效</span>
           </div>
           <el-table v-loading="loading" :data="rows" size="small" stripe>
             <el-table-column label="暂扣号" width="190">
@@ -286,9 +305,12 @@ onMounted(async () => {
             <el-table-column label="创建时间" width="160">
               <template #default="{ row }"><span class="muted">{{ time(row.createdAt) }}</span></template>
             </el-table-column>
-            <el-table-column fixed="right" label="操作" width="90">
+            <el-table-column fixed="right" label="操作" width="100">
               <template #default="{ row }">
-                <el-button v-if="row.status === 'HOLDING'" v-perm="'settlement:approve'" link type="primary" size="small" @click="releaseRow(row)">释放</el-button>
+                <template v-if="row.status === 'HOLDING'">
+                  <el-button v-if="applying[row.holdNo]" link type="info" size="small" disabled>审批中</el-button>
+                  <el-button v-else v-perm="'settlement:approve'" link type="primary" size="small" @click="releaseRow(row)">申请释放</el-button>
+                </template>
                 <span v-else class="muted">-</span>
               </template>
             </el-table-column>

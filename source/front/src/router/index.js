@@ -43,6 +43,7 @@ const routes = [
   // 岗位工作台：菜单按角色下发，入口名与落点跟业务岗分开，换账号登录侧栏就不一样
   { path: '/review/payouts', component: () => import('@/views/settlement/index.vue'), meta: { title: '出款单据', perm: 'settlement:view', tab: 'payout-orders' } },
   { path: '/review/reserve', component: () => import('@/views/settlement/reserve.vue'), meta: { title: '保证金释放', perm: 'settlement:view' } },
+  { path: '/approvals/tickets', component: () => import('@/views/approvals/tickets.vue'), meta: { title: '审批待办', perm: 'approval:view' } },
   { path: '/approvals/rate', component: () => import('@/views/approvals/rate.vue'), meta: { title: '费率审批', perm: 'merchant:view' } },
   { path: '/approvals/disputes', component: () => import('@/views/disputes/index.vue'), meta: { title: '拒付裁决', perm: 'dispute:view' } },
 

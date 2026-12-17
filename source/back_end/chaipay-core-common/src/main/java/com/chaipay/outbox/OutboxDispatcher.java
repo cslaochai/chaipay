@@ -20,8 +20,21 @@ public interface OutboxDispatcher {
     /**
      * 投递一次。
      *
+     * <p>结果要分开说，不能只有一个 boolean：退避窗口内「本轮不投」和「真投失败了」是两件事，
+     * 混成一种会让重试次数被空转刷满，事件还没真正试几次就被判死。
+     *
      * @param event 待投递事件
-     * @return true 表示本次已处理完（送达或无需送达）；false 表示失败，等中继下一轮重试
+     * @return 投递结果
      */
-    boolean dispatch(OutboxEvent event);
+    Delivery dispatch(OutboxEvent event);
+
+    /** 单次投递的结果。 */
+    enum Delivery {
+        /** 已送达，或商户未配置回调、无需送达 */
+        SENT,
+        /** 真投了一次但失败了，等中继下一轮按退避重试 */
+        RETRY,
+        /** 还在退避窗口内，本轮什么都没做，不计重试次数 */
+        DEFER
+    }
 }

@@ -48,16 +48,31 @@ public class ChaiBankCardAdapter implements ChannelAdapter {
      */
     @Override
     public ChannelResponse authorize(Channel channel, ChannelRequest request) {
-        log.info("chaibank adapter authorize channel={} attempt={} cardBin={} amount={}", channel.getCode(), request.attemptNo(), request.cardBin(), request.amountMinor());
+        return submit(channel, request, false);
+    }
+
+    /**
+     * 发起预授权：只冻结额度，商户手动请款时才实际扣款。
+     */
+    @Override
+    public ChannelResponse preAuthorize(Channel channel, ChannelRequest request) {
+        return submit(channel, request, true);
+    }
+
+    private ChannelResponse submit(Channel channel, ChannelRequest request, boolean preAuth) {
+        log.info("chaibank adapter {} channel={} attempt={} cardBin={} amount={}",
+                preAuth ? "pre-authorize" : "authorize", channel.getCode(), request.attemptNo(),
+                request.cardBin(), request.amountMinor());
         if (request.cardNo() == null || request.cardNo().isBlank()) {
             return ChannelResponse.declined("14", "卡支付缺少卡号");
         }
+        ChaiBankDtos.CardAuthCommand command = new ChaiBankDtos.CardAuthCommand(
+                request.attemptNo(), request.cardNo().replaceAll("\\s", ""), request.amountMinor(),
+                request.currency(), request.merchantName(), "5411",
+                request.ecom() ? "ECOM" : "POS");
         ChaiBankDtos.BankAuth auth;
         try {
-            auth = client.authorize(new ChaiBankDtos.CardAuthCommand(
-                    request.attemptNo(), request.cardNo().replaceAll("\\s", ""), request.amountMinor(),
-                    request.currency(), request.merchantName(), "5411",
-                    request.ecom() ? "ECOM" : "POS"));
+            auth = preAuth ? client.preAuthorize(command) : client.authorize(command);
         } catch (BizException e) {
             return translateFailure(e);
         }
@@ -82,6 +97,52 @@ public class ChaiBankCardAdapter implements ChannelAdapter {
             return ChannelResponse.approved(auth.authNo());
         }
         return ChannelResponse.threeDs(auth.authNo() + "|" + session.transId());
+    }
+
+    /**
+     * 请款：用预授权号向发卡行确认实际扣款，支持部分请款。
+     *
+     * <p>发卡行只接受 PRE_AUTH 流水请款；直接授权（AUTH）在授权那一刻已经扣过钱，
+     * 再调请款会被拒。所以这个方法只在 MANUAL 模式下使用。
+     */
+    @Override
+    public ChannelResponse capture(Channel channel, ChannelRequest request, String channelRef) {
+        if (channelRef == null || channelRef.isBlank()) {
+            return ChannelResponse.declined("CAPTURE_NO_AUTH", "缺少预授权号，无法请款");
+        }
+        ChaiBankDtos.BankAuth auth;
+        try {
+            auth = client.capture(channelRef, request == null ? null : request.amountMinor());
+        } catch (BizException e) {
+            return translateFailure(e);
+        }
+        if ("APPROVED".equals(auth.result())) {
+            log.info("chaibank capture ok auth={} amount={}", channelRef,
+                    request == null ? null : request.amountMinor());
+            return ChannelResponse.approved(auth.authNo());
+        }
+        return ChannelResponse.declined(auth.responseCode(), "发卡行请款失败：" + auth.responseMsg());
+    }
+
+    /**
+     * 撤销：释放预授权占用的额度，直接授权则整笔冲正退款。
+     */
+    @Override
+    public ChannelResponse voidAuth(Channel channel, String channelRef) {
+        if (channelRef == null || channelRef.isBlank()) {
+            return ChannelResponse.declined("VOID_NO_AUTH", "缺少授权号，无法撤销");
+        }
+        ChaiBankDtos.BankAuth auth;
+        try {
+            auth = client.voidAuth(channelRef);
+        } catch (BizException e) {
+            return translateFailure(e);
+        }
+        if ("APPROVED".equals(auth.result())) {
+            log.info("chaibank void ok auth={}", channelRef);
+            return ChannelResponse.approved(auth.authNo());
+        }
+        return ChannelResponse.declined(auth.responseCode(), "发卡行撤销失败：" + auth.responseMsg());
     }
 
     /** 银行侧的 3DS 挑战支持口令回填，收银台提交 OTP 后走到这里。 */

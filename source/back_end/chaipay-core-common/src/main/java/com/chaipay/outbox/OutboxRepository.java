@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chaipay.common.enums.Enums;
 import com.chaipay.common.mybatis.BaseRepository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -12,12 +13,29 @@ import java.util.Optional;
  */
 public interface OutboxRepository extends BaseRepository<OutboxEvent> {
 
-    /** 取待投递事件：按主键升序，保证同一业务单的事件不乱序。 */
-    default List<OutboxEvent> findTop20ByStatusOrderByIdAsc(Enums.OutboxStatus status) {
+    /**
+     * 取一批待投递事件。
+     *
+     * <p>排序不是单纯按主键：重试次数少的优先，失败事件被推到队尾，
+     * 否则一两条投不出去的事件会一直占住「队头 20 条」的额度，把后面整条队列堵死。
+     */
+    default List<OutboxEvent> findPendingBatch(int limit) {
         return selectList(Wrappers.<OutboxEvent>lambdaQuery()
-                .eq(OutboxEvent::getStatus, status)
+                .eq(OutboxEvent::getStatus, Enums.OutboxStatus.PENDING)
+                .orderByAsc(OutboxEvent::getRetryCount)
                 .orderByAsc(OutboxEvent::getId)
-                .last("LIMIT 20"));
+                .last("LIMIT " + limit));
+    }
+
+    /** 批量置已送达：整批一条 UPDATE，避免逐条回写把投递吞吐拖到每秒个位数。 */
+    default void markSent(List<Long> ids, LocalDateTime sentAt) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        update(null, Wrappers.<OutboxEvent>lambdaUpdate()
+                .in(OutboxEvent::getId, ids)
+                .set(OutboxEvent::getStatus, Enums.OutboxStatus.SENT)
+                .set(OutboxEvent::getSentAt, sentAt));
     }
 
     /** 后台列表：最近 50 条，倒序。 */

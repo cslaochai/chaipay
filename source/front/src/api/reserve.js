@@ -11,8 +11,9 @@ export default {
   accrue: (params) => request.post('/settlements/reserves/accrue', null, { params }),
   /** 按清算批次计提 */
   accrueBatch: (batchNo) => request.post(`/settlements/reserves/accrue/batch/${batchNo}`, {}),
-  /** 释放单笔暂扣 */
-  release: (holdNo) => request.post(`/settlements/reserves/${holdNo}/release`, {}),
+  /** 申请释放单笔暂扣：只生成审批工单，需风控审批通过才释放 */
+  applyRelease: (holdNo, reason) =>
+    request.post(`/settlements/reserves/${holdNo}/apply-release`, null, { params: { reason } }),
   /** 到期批量释放 */
   releaseDue: () => request.post('/settlements/reserves/release-due', {}),
   /** 维护商户留存比例与观察天数 */

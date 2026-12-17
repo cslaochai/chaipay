@@ -104,6 +104,17 @@ public class ChaiBankClient {
     }
 
     /**
+     * 发卡行预授权：只冻结额度，等请款才扣款。
+     *
+     * @param command 授权请求
+     * @return 授权应答
+     */
+    public BankAuth preAuthorize(CardAuthCommand command) {
+        return convert(call(rest.post().uri("/api/bank/cards/pre-auth")
+                .contentType(MediaType.APPLICATION_JSON).body(command), "银行卡预授权"), BankAuth.class);
+    }
+
+    /**
      * 3DS 挑战结果回填。
      *
      * @param authNo  授权号
@@ -138,6 +149,33 @@ public class ChaiBankClient {
     public ChaiBankDtos.ThreeDsSession threeDsChallenge(String transId, String otp) {
         return convert(call(rest.post().uri("/api/bank/3ds/challenge?transId={no}&otp={otp}", transId, otp),
                 "银行 3DS2 挑战"), ChaiBankDtos.ThreeDsSession.class);
+    }
+
+    /**
+     * 请款确认：把授权转成实际扣款，部分请款时传金额。
+     *
+     * @param authNo      授权流水号
+     * @param amountMinor 请款金额（分），null 表示按授权全额请款
+     * @return 授权应答
+     */
+    public BankAuth capture(String authNo, Long amountMinor) {
+        java.util.Map<String, Object> body = new java.util.HashMap<>();
+        if (amountMinor != null) {
+            body.put("amountMinor", amountMinor);
+        }
+        return convert(call(rest.post().uri("/api/bank/cards/auth/{no}/capture", authNo)
+                .contentType(MediaType.APPLICATION_JSON).body(body), "银行卡请款"), BankAuth.class);
+    }
+
+    /**
+     * 撤销授权：释放未请款的冻结额度，不产生资金流动。
+     *
+     * @param authNo 授权流水号
+     * @return 授权应答
+     */
+    public BankAuth voidAuth(String authNo) {
+        return convert(call(rest.post().uri("/api/bank/cards/auth/{no}/void", authNo)
+                .contentType(MediaType.APPLICATION_JSON).body(java.util.Map.of()), "银行卡撤销"), BankAuth.class);
     }
 
     /**

@@ -260,6 +260,16 @@ public final class Enums {
         HOLDING, RELEASED
     }
 
+    /** 审批工单状态机：WAIT_APPROVAL → APPROVED / REJECTED，发起人可撤回。 */
+    public enum ApprovalStatus {
+        WAIT_APPROVAL, APPROVED, REJECTED, CANCELED
+    }
+
+    /** 需要双人复核的业务类型，一种类型对应一个执行器。 */
+    public enum ApprovalBizType {
+        RESERVE_RELEASE, MERCHANT_FREEZE, MERCHANT_UNFREEZE
+    }
+
     /** 报表分类：交易、结算、手续费、风控、合规。 */
     public enum ReportCategory {
         TRADE, SETTLE, FEE, RISK, COMPLIANCE

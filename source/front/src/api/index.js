@@ -13,6 +13,7 @@ import risk from './risk'
 import refund from './refund'
 import notify from './notify'
 import mapflow from './mapflow'
+import approval from './approval'
 
 /**
  * 汇总出口。页面按需引用具体域模块（import paymentApi from '@/api/payment'），
@@ -68,6 +69,10 @@ export const api = {
   failPayoutOrder: settlement.failPayoutOrder,
   returnPayoutOrder: settlement.returnPayoutOrder,
   payoutFileUrl: settlement.payoutFileUrl,
+  approvalTickets: approval.list,
+  approvalWaitingCount: approval.waitingCount,
+  approvalApprove: approval.approve,
+  approvalReject: approval.reject,
   settlementSchedules: settlement.schedules,
   saveSettlementSchedule: settlement.saveSchedule,
   toggleSettlementSchedule: settlement.toggleSchedule,

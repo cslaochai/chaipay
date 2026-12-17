@@ -697,23 +697,15 @@ export function traceStatusType(stage, status) {
 }
 
 /**
- * 耗时：时间轴上说明「这一段等了多久」。
- * 秒级以内给毫秒，一分钟以内给秒，再长给分时，跨天给天。
+ * 耗时：一律按秒说，整数不带小数点。
+ * 毫秒级的差异对运营判断没有价值，同秒内不再往下分。
  */
 export function durationText(ms) {
   if (ms === null || ms === undefined || ms === '') return '-'
   const n = Number(ms)
   if (!Number.isFinite(n) || n < 0) return '-'
-  if (n < 1000) return `${n} 毫秒`
-  if (n < 60000) return `${(n / 1000).toFixed(2).replace(/\.?0+$/, '')} 秒`
-  const total = Math.round(n / 1000)
-  const d = Math.floor(total / 86400)
-  const h = Math.floor((total % 86400) / 3600)
-  const m = Math.floor((total % 3600) / 60)
-  const s = total % 60
-  if (d > 0) return `${d} 天 ${h} 小时`
-  if (h > 0) return `${h} 小时 ${m} 分`
-  return `${m} 分 ${s} 秒`
+  const seconds = Math.round(n / 100) / 10
+  return Number.isInteger(seconds) ? `${seconds} 秒` : `${seconds.toFixed(1)} 秒`
 }
 
 /**

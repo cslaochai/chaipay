@@ -50,6 +50,7 @@ public class SecurityConfig {
             "/api/auth/captcha",
             "/openapi/**",
             "/api/chaipay/notify",
+            "/api/channel/chaibank/notify",
             "/swagger-ui.html",
             "/swagger-ui/**",
             "/v3/api-docs/**",

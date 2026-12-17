@@ -16,7 +16,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  * 统一声明 Mapper 扫描是同一个意思。
  */
 @SpringBootApplication(scanBasePackages = "com.chaipay")
-@MapperScan({"com.chaipay.**.mapper", "com.chaipay.**.repository", "com.chaipay.outbox"})
+@MapperScan({"com.chaipay.**.mapper", "com.chaipay.**.repository", "com.chaipay.outbox",
+        "com.chaipay.platform.channelnotify"})
 @ConfigurationPropertiesScan(basePackages = "com.chaipay")
 @EnableConfigurationProperties(ChaipayProperties.class)
 @EnableScheduling

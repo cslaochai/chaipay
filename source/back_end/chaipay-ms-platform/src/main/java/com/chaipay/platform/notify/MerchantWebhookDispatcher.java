@@ -62,12 +62,16 @@ public class MerchantWebhookDispatcher implements OutboxDispatcher {
     }
 
     @Override
-    public boolean dispatch(OutboxEvent event) {
+    public Delivery dispatch(OutboxEvent event) {
         long now = System.currentTimeMillis();
+        if (event.getRetryCount() <= 0) {
+            // 人工重投会把重试次数清零，进程内的退避窗口一并作废，否则要白等半小时
+            nextAttempt.remove(event.getEventId());
+        }
         Long due = nextAttempt.get(event.getEventId());
         if (due != null && due > now) {
-            // 退避窗口内，什么都不做：返回 false 让事件留在 PENDING
-            return false;
+            // 退避窗口内本轮不投，事件留在 PENDING，但不计重试次数
+            return Delivery.DEFER;
         }
 
         String merchantNo = merchantNoOf(event.getPayload());
@@ -75,26 +79,26 @@ public class MerchantWebhookDispatcher implements OutboxDispatcher {
         if (merchant == null || isBlank(merchant.getWebhookUrl())) {
             log.info("webhook skip: 商户未配置回调 merchantNo={} eventId={}", merchantNo, event.getEventId());
             nextAttempt.remove(event.getEventId());
-            return true;
+            return Delivery.SENT;
         }
 
-        Result result = post(merchant, event);
+        Outcome result = post(merchant, event);
         if (result.success()) {
             nextAttempt.remove(event.getEventId());
             log.info("webhook ok merchantNo={} eventId={} type={} {}", merchantNo,
                     event.getEventId(), event.getEventType(), result.summary());
-            return true;
+            return Delivery.SENT;
         }
 
         long backoff = Math.min(10L << Math.min(event.getRetryCount(), 8), MAX_BACKOFF_SECONDS);
         nextAttempt.put(event.getEventId(), now + backoff * 1000);
         log.warn("webhook failed merchantNo={} eventId={} retry={} backoff={}s {}",
                 merchantNo, event.getEventId(), event.getRetryCount(), backoff, result.summary());
-        return false;
+        return Delivery.RETRY;
     }
 
     /** 真发一次，任何异常都收敛成失败结果，不让异常冒到中继层。 */
-    private Result post(Merchant merchant, OutboxEvent event) {
+    private Outcome post(Merchant merchant, OutboxEvent event) {
         long ts = System.currentTimeMillis() / 1000;
         String signature = sign(merchant.getApiSecret(), event.getEventId() + "." + ts + "." + event.getPayload());
         try {
@@ -110,12 +114,12 @@ public class MerchantWebhookDispatcher implements OutboxDispatcher {
                     .build();
             HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             boolean ok = response.statusCode() >= 200 && response.statusCode() < 300;
-            return new Result(ok, truncate("HTTP " + response.statusCode() + " " + response.body()));
+            return new Outcome(ok, truncate("HTTP " + response.statusCode() + " " + response.body()));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return new Result(false, "interrupted");
+            return new Outcome(false, "interrupted");
         } catch (Exception e) {
-            return new Result(false, truncate(e.getClass().getSimpleName() + ": " + e.getMessage()));
+            return new Outcome(false, truncate(e.getClass().getSimpleName() + ": " + e.getMessage()));
         }
     }
 
@@ -158,7 +162,7 @@ public class MerchantWebhookDispatcher implements OutboxDispatcher {
         return s == null || s.isBlank();
     }
 
-    /** 一次投递的结果。 */
-    private record Result(boolean success, String summary) {
+    /** 一次 HTTP 投递的结果。 */
+    private record Outcome(boolean success, String summary) {
     }
 }

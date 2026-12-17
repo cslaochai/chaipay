@@ -134,6 +134,11 @@ public class DeclarationService {
         return declarations.findByStatus(Enums.DeclarationStatus.PENDING, limit);
     }
 
+    /** 已报送待受理队列，银行回执回写用。 */
+    public List<Declaration> submitted(int limit) {
+        return declarations.findByStatus(Enums.DeclarationStatus.SUBMITTED, limit);
+    }
+
     private Declaration require(String declarationNo) {
         return declarations.findByDeclarationNo(declarationNo)
                 .orElseThrow(() -> new BizException(HttpStatus.NOT_FOUND, "申报单不存在：" + declarationNo));

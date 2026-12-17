@@ -30,6 +30,21 @@ public interface PaymentAttemptRepository extends BaseRepository<PaymentAttempt>
                 .eq(PaymentAttempt::getAttemptNo, attemptNo)));
     }
 
+    /**
+     * 按渠道流水号反查：银行回调只带授权号，平台要翻回自己的支付单。
+     *
+     * <p>同一授权号理论上唯一，取一条即可；若历史上出现过重复，取最早的一条，
+     * 保证同一笔拒付每次都落到同一个支付单上。
+     *
+     * @param channelRef 渠道流水号
+     * @return 渠道尝试
+     */
+    default Optional<PaymentAttempt> findByChannelRef(String channelRef) {
+        return selectList(Wrappers.<PaymentAttempt>lambdaQuery()
+                .eq(PaymentAttempt::getChannelRef, channelRef)
+                .orderByAsc(PaymentAttempt::getId)).stream().findFirst();
+    }
+
     /** 后台列表：新记录在前。 */
     default List<PaymentAttempt> findAllByOrderByIdDesc() {
         return selectList(Wrappers.<PaymentAttempt>lambdaQuery().orderByDesc(PaymentAttempt::getId));

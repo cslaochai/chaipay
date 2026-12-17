@@ -103,6 +103,16 @@ chaibank:
   read-timeout: 5000
   # 机机接口签名：私钥明文放这里只为演示，生产应走 KMS / 加密配置
   partner-id: CHAIPAY
+  # 本平台密钥标识：随 X-Key-Id 发出，银行按它选公钥；换钥时改成新 kid 即可，旧请求的审计仍可回溯
+  key-id: "K1"
+  # 本平台客户端证书（CA 签发的一行 PEM）：银行开了证书接入时随 X-Client-Cert 发出，不配则走公钥模式
+  client-cert-pem: ""
+  # 客户端密钥库（PKCS12，含私钥与证书）：配了就优先用它，证书与私钥成对，适合行方 CA 签发的国密证书
+  client-keystore: ${CHAIBANK_CLIENT_KEYSTORE:E:\work_source\his_cslk\chaipay\certs\chaipay-client.p12}
+  client-keystore-password: ${CHAIBANK_CLIENT_KEYSTORE_PASSWORD:chai123}
+  client-keystore-type: PKCS12
+  client-keystore-alias: "chaipay"
+  # 裸私钥（PKCS8 的 Base64）：未上证书体系时用，银行按 partner_key 台账里的公钥验
   sign-private-key: "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgLBsjoJuQAhvIo0+phvEISzZ2tTALi1ehAxLfNvYh7mKhRANCAATXs31fz1rQ7vFC3tQrtCeA+YGrOfgI1cSCEJ1hVameEgOQ0qjnSYR7CJRfTuqGGxcUrkez5SMOEaO1CqJVlLD/"
   # 银行签名公钥：钉在这里验银行响应，换钥时同步更新
   bank-key-id: CHAIBANK

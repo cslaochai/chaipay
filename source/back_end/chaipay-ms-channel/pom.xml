@@ -27,6 +27,17 @@
         <groupId>com.chaipay</groupId>
         <artifactId>chaipay-core-common</artifactId>
       </dependency>
+    <!-- 国密 SM2：行方 CA 签的是 SM2 证书，私钥加载与 SM3withSM2 签名都要 BC -->
+    <dependency>
+      <groupId>org.bouncycastle</groupId>
+      <artifactId>bcprov-jdk18on</artifactId>
+      <version>1.78.1</version>
+    </dependency>
+    <dependency>
+      <groupId>org.bouncycastle</groupId>
+      <artifactId>bcpkix-jdk18on</artifactId>
+      <version>1.78.1</version>
+    </dependency>
 
   </dependencies>
 
