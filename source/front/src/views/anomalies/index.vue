@@ -9,6 +9,8 @@ import { amount, statusText, statusType, time, channelName, countryText, currenc
 
 const loading = ref(false)
 const data = ref([])
+const counts = ref({})
+const summaryTotal = ref(0)
 const filter = reactive({ hours: 24, type: '' })
 
 const TYPES = {
@@ -18,8 +20,7 @@ const TYPES = {
   REFUND_FAILED: { text: '退款失败', type: 'danger' }
 }
 
-const list = computed(() => (filter.type ? data.value.filter(r => r.type === filter.type) : data.value))
-const { page, size, total, rows } = usePager(list)
+const { page, size, total, rows } = usePager(data)
 
 const detail = reactive({ open: false, subject: '', subtitle: '', status: null, fields: [], intentNo: '' })
 const payDialog = reactive({ open: false, intentNo: '' })
@@ -27,13 +28,12 @@ const payDialog = reactive({ open: false, intentNo: '' })
 function showDetail(row) {
   detail.intentNo = row.intentNo || ''
   detail.subject = row.intentNo ? intentTail(row.intentNo) : '未知交易'
-  detail.subtitle = `${row.merchantName || '未知商户'} · ${countryText(row.country)}`
+  detail.subtitle = `${row.merchantName || '未知商户'}`
   detail.status = { text: typeText(row.type), type: typeTag(row.type) }
   detail.fields = [
     { label: '异常类型', value: typeText(row.type) },
     { label: '交易单号', value: row.intentNo, mono: true },
     { label: '商户', value: row.merchantName },
-    { label: '国家/地区', value: countryText(row.country) },
     { label: '金额', value: `${amount(row.amountMinor, row.currency)} ${currencyText(row.currency)}`, mono: true },
     { label: '通道', value: row.channelCode ? channelName(row.channelCode) : '-' },
     { label: '当前状态', value: statusText(row.status) },
@@ -53,13 +53,16 @@ function typeTag(t) {
 }
 
 function count(t) {
-  return data.value.filter(r => r.type === t).length
+  return Number(counts.value[t] || 0)
 }
 
 async function load() {
   loading.value = true
   try {
-    data.value = await api.anomalies(filter.hours)
+    const res = await api.anomalies(filter.hours, filter.type)
+    data.value = res.rows || []
+    counts.value = res.counts || {}
+    summaryTotal.value = Number(res.total || 0)
     page.value = 1
   } finally {
     loading.value = false
@@ -67,7 +70,13 @@ async function load() {
 }
 
 function search() {
-  page.value = 1
+  load()
+}
+
+function reset() {
+  filter.hours = 24
+  filter.type = ''
+  load()
 }
 
 function openPayment(intentNo) {
@@ -110,11 +119,10 @@ onMounted(load)
       <div class="query-row">
         <el-form :inline="true" @submit.prevent>
           <el-form-item label="时间范围">
-            <el-select v-model="filter.hours" style="width: 150px" @change="load">
-              <el-option :value="24" label="近 24 小时" />
-              <el-option :value="48" label="近 48 小时" />
-              <el-option :value="72" label="近 3 天" />
-              <el-option :value="168" label="近 7 天" />
+            <el-select v-model="filter.hours" style="width: 150px" @change="search">
+              <el-option :value="24" label="最近 24 小时" />
+              <el-option :value="168" label="最近 7 天" />
+              <el-option :value="720" label="最近 30 天" />
             </el-select>
           </el-form-item>
           <el-form-item label="类型">
@@ -123,20 +131,19 @@ onMounted(load)
             </el-select>
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" :loading="loading" @click="load">查询</el-button>
-            <el-button @click="filter.type = ''; search()">重置</el-button>
+            <el-button type="primary" :loading="loading" @click="search">查询</el-button>
+            <el-button @click="reset">重置</el-button>
           </el-form-item>
         </el-form>
-        <div class="query-actions">
-          <el-button :loading="loading" @click="load">刷新</el-button>
-        </div>
       </div>
     </el-card>
 
     <el-card class="table-card" shadow="never">
       <div class="card-head">
         <h3>待处理清单</h3>
-        <span class="hint">共 {{ total }} 笔待处理</span>
+        <span class="hint">
+          时间范围内共 {{ summaryTotal }} 笔待处理<template v-if="summaryTotal > data.length">，列表展示最早滞留的 {{ data.length }} 笔</template>
+        </span>
       </div>
       <el-table v-loading="loading" :data="rows" size="small" stripe>
         <el-table-column label="类型" width="120">
@@ -151,10 +158,7 @@ onMounted(load)
           </template>
         </el-table-column>
         <el-table-column label="商户" min-width="170" show-overflow-tooltip>
-          <template #default="{ row }">{{ row.merchantName || '未知商户' }}</template>
-        </el-table-column>
-        <el-table-column label="国家/地区" width="110">
-          <template #default="{ row }">{{ countryText(row.country) }}</template>
+          <template #default="{ row }">{{ row.merchantName || row.merchantNo || '未知商户' }}</template>
         </el-table-column>
         <el-table-column label="金额" width="140" align="right">
           <template #default="{ row }"><span class="num">{{ amount(row.amountMinor, row.currency) }}</span> <span class="muted">{{ currencyText(row.currency) }}</span></template>

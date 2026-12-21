@@ -1,6 +1,8 @@
 package com.chaipay.merchant.controller;
 
 import com.chaipay.common.base.ApiResult;
+import com.chaipay.common.base.PageParam;
+import com.chaipay.common.base.PageResult;
 import com.chaipay.merchant.dto.ApplyReviewDTO;
 import com.chaipay.merchant.dto.MerchantApplyDTO;
 import com.chaipay.merchant.entity.MerchantApply;
@@ -8,6 +10,7 @@ import com.chaipay.merchant.service.MerchantApplyService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -43,6 +46,22 @@ public class MerchantApplyController {
     public ApiResult<List<MerchantApply>> list(@RequestParam(required = false) String status,
                                                @RequestParam(required = false) String keyword) {
         return ApiResult.ok(applyService.list(status, keyword));
+    }
+
+    /**
+     * 申请单分页：运营台进件列表用，带真实总数。
+     *
+     * @param status  状态，可空
+     * @param keyword 关键字，可空
+     * @param param   页码与每页条数
+     * @return 分页结果
+     */
+    @GetMapping("/page")
+    @PreAuthorize("hasAuthority('merchant:view')")
+    public ApiResult<PageResult<MerchantApply>> page(@RequestParam(required = false) String status,
+                                                     @RequestParam(required = false) String keyword,
+                                                     @ModelAttribute PageParam param) {
+        return ApiResult.ok(applyService.page(status, keyword, param));
     }
 
     /**

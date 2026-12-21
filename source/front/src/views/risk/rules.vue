@@ -168,7 +168,6 @@ onMounted(load)
           </el-form-item>
         </el-form>
         <div class="query-actions">
-          <el-button :loading="loading" @click="load">刷新</el-button>
           <el-button v-perm="'risk:rule'" type="primary" @click="openCreate">新建规则</el-button>
         </div>
       </div>

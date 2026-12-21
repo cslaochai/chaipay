@@ -158,7 +158,6 @@ onMounted(async () => {
         <h2>角色权限</h2>
       </div>
       <div class="toolbar">
-        <el-button :loading="loading" @click="load">刷新</el-button>
         <el-button v-perm="'system:role:edit'" type="primary" @click="openCreate">新增角色</el-button>
       </div>
     </div>

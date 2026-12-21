@@ -111,7 +111,6 @@ onMounted(async () => {
       <div>
         <h2>汇率与换汇</h2>
               </div>
-      <el-button @click="loadBooks">刷新账簿</el-button>
     </div>
 
     <div class="cols">

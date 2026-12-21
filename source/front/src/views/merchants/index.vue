@@ -352,7 +352,6 @@ onMounted(async () => {
         <el-badge :value="pendingCount" :hidden="!pendingCount" :max="99">
           <el-button v-perm="'merchant:rate:approve'" @click="openReview">费率审核</el-button>
         </el-badge>
-        <el-button :loading="loading" @click="load">刷新</el-button>
         <el-button v-perm="'merchant:create'" type="primary" @click="openCreate">新增商户</el-button>
       </div>
     </div>

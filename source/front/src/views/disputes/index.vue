@@ -110,7 +110,6 @@ onMounted(() => {
           </el-form-item>
         </el-form>
         <div class="query-actions">
-          <el-button :loading="loading" @click="load">刷新</el-button>
           <el-button v-perm="'dispute:operate'" type="primary" @click="dialog.open = true">开案</el-button>
         </div>
       </div>

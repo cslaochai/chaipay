@@ -151,7 +151,6 @@ onMounted(load)
         <h2>分账</h2>
       </div>
       <div class="toolbar">
-        <el-button :loading="loading" @click="load">刷新</el-button>
         <el-button type="primary" @click="openRule">新建规则</el-button>
       </div>
     </div>

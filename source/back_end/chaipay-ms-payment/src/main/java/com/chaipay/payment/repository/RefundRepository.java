@@ -1,6 +1,8 @@
 package com.chaipay.payment.repository;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.chaipay.common.enums.Enums;
 import com.chaipay.common.mybatis.BaseRepository;
 import com.chaipay.payment.entity.Refund;
@@ -60,6 +62,51 @@ public interface RefundRepository extends BaseRepository<Refund> {
                 .lt(Refund::getCreatedAt, to));
         return total == null ? 0L : total;
     }
+
+    /**
+     * 运营台退款列表：分页下推，退款单号、原交易号、商户号、状态、时间窗口都在库里过滤。
+     *
+     * @param merchantNo 商户号，可空
+     * @param status     状态，null 不过滤
+     * @param refundNo   退款单号，精确匹配，可空
+     * @param intentNo   原交易单号，精确匹配，可空
+     * @param since      发起时间下界，null 不过滤
+     * @param page       分页
+     * @return 分页结果
+     */
+    default IPage<Refund> searchPage(String merchantNo, Enums.RefundStatus status, String refundNo,
+                                     String intentNo, LocalDateTime since, Page<Refund> page) {
+        return selectPage(page, Wrappers.<Refund>lambdaQuery()
+                .eq(merchantNo != null && !merchantNo.isBlank(), Refund::getMerchantNo, merchantNo)
+                .eq(status != null, Refund::getStatus, status)
+                .eq(refundNo != null && !refundNo.isBlank(), Refund::getRefundNo, refundNo)
+                .eq(intentNo != null && !intentNo.isBlank(), Refund::getIntentNo, intentNo)
+                .ge(since != null, Refund::getCreatedAt, since)
+                .orderByDesc(Refund::getId));
+    }
+
+    /** 日对账单：按币种汇总退款笔数与退款金额。 */
+    @Select("SELECT currency AS currency, COUNT(*) AS refundCount, "
+            + "COALESCE(SUM(amount_minor), 0) AS refundMinor FROM refund "
+            + "WHERE created_at >= #{from} AND created_at < #{to} GROUP BY currency")
+    List<Map<String, Object>> billRefundTotals(@Param("from") LocalDateTime from,
+                                               @Param("to") LocalDateTime to);
+
+    /**
+     * 退款概览：时间窗口内的总笔数、成功、失败、已创建与退款金额。
+     *
+     * <p>列表分页后，页头的汇总不能再拿「当前页这 20 条」去数，必须单独在库里聚合。
+     *
+     * @param from 起始时间（含）
+     * @return 汇总列
+     */
+    @Select("SELECT COUNT(*) AS total, "
+            + "COALESCE(SUM(CASE WHEN status = 'SUCCEEDED' THEN 1 ELSE 0 END), 0) AS succeeded, "
+            + "COALESCE(SUM(CASE WHEN status = 'FAILED' THEN 1 ELSE 0 END), 0) AS failed, "
+            + "COALESCE(SUM(CASE WHEN status = 'CREATED' THEN 1 ELSE 0 END), 0) AS created, "
+            + "COALESCE(SUM(CASE WHEN status = 'SUCCEEDED' THEN amount_minor ELSE 0 END), 0) AS amountMinor "
+            + "FROM refund WHERE created_at >= #{from}")
+    Map<String, Object> summary(@Param("from") LocalDateTime from);
 
     /**
      * 商户门户：某商户从某时刻起的退款笔数与结算金额，一条 SQL 汇总。

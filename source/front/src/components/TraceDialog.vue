@@ -164,7 +164,6 @@ watch(
     </div>
 
     <template #footer>
-      <el-button size="small" :loading="loading" @click="load">刷新</el-button>
       <el-button size="small" type="primary" @click="open = false">关闭</el-button>
     </template>
   </el-dialog>

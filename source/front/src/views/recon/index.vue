@@ -200,7 +200,6 @@ const DIFF_TEXT = { BANK_ONLY: '银行有平台无', PLATFORM_ONLY: '平台有�
           </el-form-item>
         </el-form>
         <div class="query-actions">
-          <el-button :loading="loading" @click="load">刷新</el-button>
           <el-button v-perm="'recon:run'" type="primary" :loading="running" @click="run">跑一次对账</el-button>
         </div>
       </div>

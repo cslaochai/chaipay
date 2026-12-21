@@ -93,7 +93,6 @@ onMounted(loadList)
       <div><h2>拒付流程</h2></div>
       <div class="toolbar">
         <el-button v-if="hasPerm('dispute:handle')" @click="expireOverdue">清理逾期阶段</el-button>
-        <el-button @click="refresh">刷新</el-button>
       </div>
     </div>
 

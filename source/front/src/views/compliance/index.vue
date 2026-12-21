@@ -157,7 +157,6 @@ onMounted(load)
         <h2>合规审核</h2>
       </div>
       <div class="toolbar">
-        <el-button :loading="loading" @click="load">刷新</el-button>
         <el-button @click="openScreen">名单筛查</el-button>
         <el-button type="primary" @click="openKyc">提交 KYC</el-button>
       </div>

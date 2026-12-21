@@ -1,18 +1,23 @@
 package com.chaipay.payment.controller;
 
 import com.chaipay.common.base.ApiResult;
+import com.chaipay.common.base.PageResult;
 import com.chaipay.payment.dto.PaymentConfirmDTO;
+import com.chaipay.payment.dto.PaymentPageQuery;
 import com.chaipay.payment.dto.PaymentRefundDTO;
 import com.chaipay.payment.dto.PaymentRetryDTO;
 import com.chaipay.payment.entity.PaymentIntent;
 import com.chaipay.payment.service.PaymentService;
+import com.chaipay.payment.vo.DailyBillVO;
 import com.chaipay.payment.vo.PaymentDetailVO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -20,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
 
@@ -59,6 +65,34 @@ public class PaymentController {
     }
 
     /**
+     * 运营台交易列表：服务端分页，带真实总数。
+     *
+     * @param query 商户、状态、时间窗口、单号关键字与页码
+     * @return 分页结果
+     */
+    @GetMapping("/page")
+    @PreAuthorize("hasAuthority('payment:view')")
+    public ApiResult<PageResult<PaymentIntent>> page(@ModelAttribute PaymentPageQuery query) {
+        return ApiResult.ok(paymentService.page(query));
+    }
+
+    /**
+     * 日对账单：按币种汇总 + 商户前 50 + 当日明细。
+     *
+     * <p>不再把渠道 CSV 原样丢给页面——运营看不懂，财务也没法核。
+     * 数据全部来自本地支付单，口径与「交易」列表一致。
+     *
+     * @param date 对账日，默认今天
+     * @return 结构化对账单
+     */
+    @GetMapping("/bill")
+    @PreAuthorize("hasAnyAuthority('payment:view', 'recon:view')")
+    public ApiResult<DailyBillVO> bill(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return ApiResult.ok(paymentService.dailyBill(date == null ? LocalDate.now() : date));
+    }
+
+    /**
      * 支付单详情：主单 + 全部尝试 + 全部退款。
      *
      * @param intentNo 支付意图号
@@ -70,12 +104,13 @@ public class PaymentController {
         return ApiResult.ok(paymentService.detail(intentNo));
     }
 
-    /** 异常池：超时未知、3DS 超时、授权未请款、退款失败，按持续时长倒序 */
+    /** 异常池：超时未知、3DS 超时、授权未请款、退款失败，按滞留时长升序 */
     @GetMapping("/anomalies")
     @PreAuthorize("hasAuthority('anomaly:view')")
-    public ApiResult<List<PaymentService.AnomalyRow>> anomalies(
-            @RequestParam(defaultValue = "24") int hours) {
-        return ApiResult.ok(paymentService.anomalies(hours));
+    public ApiResult<PaymentService.AnomalyView> anomalies(
+            @RequestParam(defaultValue = "24") int hours,
+            @RequestParam(required = false) String type) {
+        return ApiResult.ok(paymentService.anomalies(hours, type));
     }
 
     /**

@@ -379,9 +379,6 @@ onUnmounted(() => {
         <span class="live on"><i class="dot"></i>实时</span>
         <span class="stamp">更新 {{ updatedAt || '--:--:--' }}</span>
       </div>
-      <div class="toolbar">
-        <el-button @click="load">刷新</el-button>
-      </div>
     </div>
 
     <slot name="summary" :summary="summary" :flow-count="flowCount" />

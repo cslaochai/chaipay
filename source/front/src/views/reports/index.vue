@@ -108,9 +108,6 @@ onMounted(async () => {
             <el-button v-perm="'report:export'" type="primary" :loading="generating" @click="generate">生成报表</el-button>
           </el-form-item>
         </el-form>
-        <div class="query-actions">
-          <el-button :loading="loading" @click="loadInstances">刷新</el-button>
-        </div>
       </div>
     </el-card>
 

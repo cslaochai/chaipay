@@ -228,7 +228,6 @@ onMounted(async () => {
               </div>
       <div class="toolbar">
         <el-button v-perm="'account:operate'" size="small" @click="accountDialog.open = true">开户</el-button>
-        <el-button size="small" :loading="loading.accounts" @click="loadAccounts">刷新</el-button>
       </div>
     </div>
 

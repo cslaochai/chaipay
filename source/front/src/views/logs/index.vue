@@ -99,9 +99,6 @@ onMounted(() => {
       <div>
         <h2>日志</h2>
       </div>
-      <div class="toolbar">
-        <el-button :loading="loginLoading || auditLoading" @click="load">刷新</el-button>
-      </div>
     </div>
 
     <el-card class="query-card mb-3" shadow="never">

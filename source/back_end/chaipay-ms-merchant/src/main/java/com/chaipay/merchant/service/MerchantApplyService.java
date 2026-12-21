@@ -1,6 +1,8 @@
 package com.chaipay.merchant.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.chaipay.common.base.PageParam;
+import com.chaipay.common.base.PageResult;
 import com.chaipay.common.enums.Enums;
 import com.chaipay.common.exception.BizException;
 import com.chaipay.common.util.IdGen;
@@ -75,6 +77,30 @@ public class MerchantApplyService {
         }
         query.orderByDesc(MerchantApply::getId);
         return applies.selectList(query);
+    }
+
+    /**
+     * 申请单分页：运营台列表用，过滤条件与 {@link #list(String, String)} 一致。
+     *
+     * @param status  状态，可空
+     * @param keyword 关键字，可空
+     * @param param   页码与每页条数
+     * @return 分页结果
+     */
+    public PageResult<MerchantApply> page(String status, String keyword, PageParam param) {
+        var query = Wrappers.<MerchantApply>lambdaQuery();
+        if (status != null && !status.isBlank()) {
+            query.eq(MerchantApply::getStatus, parseStatus(status));
+        }
+        if (keyword != null && !keyword.isBlank()) {
+            String key = keyword.trim();
+            query.and(w -> w.like(MerchantApply::getCompanyName, key)
+                    .or().like(MerchantApply::getLicenseNo, key)
+                    .or().like(MerchantApply::getApplyNo, key)
+                    .or().like(MerchantApply::getContactName, key));
+        }
+        query.orderByDesc(MerchantApply::getId);
+        return PageResult.of(applies.selectPage(param.toPage(), query));
     }
 
     /**

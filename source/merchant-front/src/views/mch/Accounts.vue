@@ -539,7 +539,6 @@ async function copy(text, label) {
         <div class="panel">
           <div class="panel-title">
             <h3>通知投递记录</h3>
-            <el-button link type="primary" size="small" @click="loadEvents">刷新</el-button>
           </div>
           <el-table v-loading="eventsLoading" :data="events" size="small" stripe>
             <el-table-column label="事件类型" min-width="170">

@@ -97,7 +97,6 @@ onMounted(async () => {
       <div><h2>对账规则</h2></div>
       <div class="toolbar">
         <el-button type="primary" :disabled="!hasPerm('recon:run')" @click="runTask">立即对账</el-button>
-        <el-button @click="loadRules(); loadTasks(); loadTemplates()">刷新</el-button>
       </div>
     </div>
 

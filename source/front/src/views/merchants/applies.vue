@@ -2,8 +2,6 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import merchantApplyApi from '@/api/merchantApply'
-import { PAGE_SIZES } from '@/lib/pagination'
-import { usePager } from '@/lib/usePager'
 import {
   applyStatusText, applyStatusType, applyTypeText, auditResultText, countryText, mccText,
   subjectTypeText, time
@@ -36,23 +34,40 @@ const RISK_LEVELS = [
 ]
 
 const loading = ref(false)
-const list = ref([])
+const rows = ref([])
+const total = ref(0)
+const page = ref(1)
+const size = ref(20)
 const filter = reactive({ status: '', keyword: '' })
-const { page, size, total, rows } = usePager(list)
 
 async function load() {
   loading.value = true
   try {
-    list.value = await merchantApplyApi.list({
+    const res = await merchantApplyApi.page({
+      pageNum: page.value,
+      pageSize: size.value,
       status: filter.status || undefined,
       keyword: filter.keyword.trim() || undefined
     })
+    rows.value = res.list || []
+    total.value = Number(res.total || 0)
   } finally {
     loading.value = false
   }
 }
 
 function search() {
+  page.value = 1
+  load()
+}
+
+function changePage(p) {
+  page.value = p
+  load()
+}
+
+function changeSize(s) {
+  size.value = s
   page.value = 1
   load()
 }
@@ -212,7 +227,6 @@ onMounted(load)
         <h2>进件管理</h2>
               </div>
       <div class="toolbar">
-        <el-button :loading="loading" @click="load">刷新</el-button>
         <el-button v-perm="'merchant:create'" type="primary" @click="openCreate">新建进件</el-button>
       </div>
     </div>
@@ -277,12 +291,14 @@ onMounted(load)
       </el-table>
       <div class="list-footer">
         <el-pagination
-          v-model:current-page="page"
-          v-model:page-size="size"
-          :page-sizes="PAGE_SIZES"
+          :current-page="page"
+          :page-size="size"
+          :page-sizes="[20, 50, 100]"
           :total="total"
           background
           layout="total, sizes, prev, pager, next, jumper"
+          @current-change="changePage"
+          @size-change="changeSize"
         />
       </div>
     </el-card>

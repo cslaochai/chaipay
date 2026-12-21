@@ -140,7 +140,6 @@ onMounted(async () => {
       <div><h2>计费中心</h2></div>
       <div class="toolbar">
         <el-button v-if="hasPerm('fee:rule')" type="primary" @click="newRule">新建规则</el-button>
-        <el-button :loading="loading" @click="loadRules">刷新</el-button>
       </div>
     </div>
 

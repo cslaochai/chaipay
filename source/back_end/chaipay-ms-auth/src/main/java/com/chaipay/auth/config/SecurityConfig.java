@@ -95,6 +95,13 @@ public class SecurityConfig {
                                         && loginUser.getSubjectNo() != null
                                         && !loginUser.getSubjectNo().isBlank()))
 
+                        // 代理服务菜单（运营台视角）：/api/agent/admin/** 是平台运营在看代理发展了多少商户、
+                        // 分佣与结算，主体是 PLATFORM，权限点由 Controller 的 @PreAuthorize 管。
+                        // 必须排在下面代理自助分支之前，否则会被判成 AGENT 主体才能访问。
+                        .requestMatchers("/api/agent/admin/**").access((authentication, context) -> new AuthorizationDecision(
+                                authentication.get().getPrincipal() instanceof LoginUser loginUser
+                                        && "PLATFORM".equals(loginUser.getSubjectType())))
+
                         // 代理自助控制台：只对代理主体开放。代理号同样只从令牌取，
                         // 代理之间是竞争关系，不能靠改参数看到别家发展的商户与分佣。
                         .requestMatchers("/api/agent/**").access((authentication, context) -> new AuthorizationDecision(

@@ -159,9 +159,6 @@ onMounted(load)
       <div>
         <h2>通知与接口日志</h2>
       </div>
-      <div class="toolbar">
-        <el-button :loading="loading" @click="load">刷新</el-button>
-      </div>
     </div>
 
     <el-card class="query-card mb-3" shadow="never">

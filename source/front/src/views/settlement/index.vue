@@ -468,7 +468,6 @@ function tabVisible(name) {
         <h2>{{ pageTitle }}</h2>
       </div>
       <div class="toolbar">
-        <el-button :loading="loading" @click="load">刷新</el-button>
         <el-button v-perm="'settlement:run'" type="primary" :loading="running" @click="run">跑一次清算</el-button>
       </div>
     </div>

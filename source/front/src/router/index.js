@@ -16,6 +16,10 @@ const routes = [
   { path: '/anomalies', component: () => import('@/views/anomalies/index.vue'), meta: { title: '异常交易', perm: 'anomaly:view' } },
   { path: '/merchants', component: () => import('@/views/merchants/index.vue'), meta: { title: '商户管理', perm: 'merchant:view' } },
   { path: '/merchants/applies', component: () => import('@/views/merchants/applies.vue'), meta: { title: '进件管理', perm: 'merchant:view' } },
+  // 代理服务：侧栏三个入口都落在运营视角，代理本人走门户，不共用这两页
+  { path: '/agent/merchants', component: () => import('@/views/agent/merchants.vue'), meta: { title: '名下商户', perm: 'agent:merchant:view' } },
+  { path: '/agent/commissions', component: () => import('@/views/agent/commissions.vue'), meta: { title: '分佣明细', perm: 'agent:commission:view' } },
+  { path: '/agent/settles', component: () => import('@/views/agent/settles.vue'), meta: { title: '代理结算', perm: 'agent:settle:view' } },
   { path: '/notify', component: () => import('@/views/notify/index.vue'), meta: { title: '通知与日志', perm: 'notify:view' } },
   { path: '/risk', component: () => import('@/views/risk/index.vue'), meta: { title: '风控事件', perm: 'risk:view' } },
   { path: '/risk/rules', component: () => import('@/views/risk/rules.vue'), meta: { title: '风控规则', perm: 'risk:view' } },

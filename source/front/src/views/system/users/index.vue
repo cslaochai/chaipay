@@ -197,7 +197,6 @@ onMounted(async () => {
         <h2>用户管理</h2>
       </div>
       <div class="toolbar">
-        <el-button :loading="loading" @click="load">刷新</el-button>
         <el-button v-perm="'system:user:edit'" type="primary" @click="openCreate">新增用户</el-button>
       </div>
     </div>

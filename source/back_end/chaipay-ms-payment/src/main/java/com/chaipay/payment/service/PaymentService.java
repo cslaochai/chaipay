@@ -6,6 +6,7 @@ import com.chaipay.channel.adapter.ChannelRequest;
 import com.chaipay.channel.adapter.ChannelResponse;
 import com.chaipay.channel.entity.Channel;
 import com.chaipay.channel.service.ChannelService;
+import com.chaipay.common.base.PageResult;
 import com.chaipay.common.enums.Enums;
 import com.chaipay.common.exception.BizException;
 import com.chaipay.common.util.FinanceMath;
@@ -20,6 +21,7 @@ import com.chaipay.merchant.entity.Merchant;
 import com.chaipay.merchant.service.MerchantService;
 import com.chaipay.outbox.OutboxService;
 import com.chaipay.payment.dto.CreatePaymentDTO;
+import com.chaipay.payment.dto.PaymentPageQuery;
 import com.chaipay.payment.dto.RouteDecisionDTO;
 import com.chaipay.payment.entity.PaymentAttempt;
 import com.chaipay.payment.entity.PaymentIntent;
@@ -27,6 +29,7 @@ import com.chaipay.payment.entity.Refund;
 import com.chaipay.payment.repository.PaymentAttemptRepository;
 import com.chaipay.payment.repository.PaymentIntentRepository;
 import com.chaipay.payment.repository.RefundRepository;
+import com.chaipay.payment.vo.DailyBillVO;
 import com.chaipay.payment.vo.PaymentDetailVO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,9 +39,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -902,21 +908,125 @@ public class PaymentService {
     /**
      * 支付单列表，按商户号与状态过滤，最多返回 500 条。
      *
+     * <p>给内部脚本用的轻量口子；运营台页面走 {@link #page(PaymentPageQuery)}，
+     * 那里有真实总数和页码。
+     *
      * @param merchantNo 商户号，可空
      * @param status     状态，可空
      * @param limit      返回条数
      * @return 支付单列表
      */
     public List<PaymentIntent> list(String merchantNo, String status, int limit) {
-        Enums.PaymentStatus parsed = null;
-        if (status != null && !status.isBlank()) {
-            try {
-                parsed = Enums.PaymentStatus.valueOf(status.trim().toUpperCase());
-            } catch (IllegalArgumentException e) {
-                return List.of();
-            }
+        Enums.PaymentStatus parsed = parseStatusOrNull(status);
+        if (parsed == null && status != null && !status.isBlank()) {
+            return List.of();
         }
         return intents.findRecent(merchantNo, parsed, Math.max(1, Math.min(500, limit)));
+    }
+
+    /**
+     * 运营台交易列表：服务端分页。
+     *
+     * @param query 商户、状态、时间窗口、单号关键字与页码
+     * @return 分页结果，total 为满足条件的真实总笔数
+     */
+    public PageResult<PaymentIntent> page(PaymentPageQuery query) {
+        Enums.PaymentStatus status = null;
+        if (query.getStatus() != null && !query.getStatus().isBlank()) {
+            status = parseStatusOrNull(query.getStatus());
+            if (status == null) {
+                throw new BizException(HttpStatus.BAD_REQUEST, "非法支付状态：" + query.getStatus());
+            }
+        }
+        Integer hours = query.getHours();
+        LocalDateTime since = hours != null && hours > 0
+                ? LocalDateTime.now().minusHours(Math.min(hours, 24 * 90))
+                : null;
+        String merchantNo = query.getMerchantNo() == null ? null : query.getMerchantNo().trim();
+        return PageResult.of(intents.searchPage(merchantNo, status, since, query.getKeyword(), query.toPage()));
+    }
+
+    /**
+     * 日对账单：按日、按币种汇总交易与退款，附商户前 50 名和最近 200 笔明细。
+     *
+     * <p>口径说明：交易按创建时间归日（授权中、失败的也计入笔数，金额照列），
+     * 退款按退款单发起时间归日；净额 = 交易金额 - 退款金额 - 手续费。
+     * 不同币种不合并，前端逐币种展示。
+     *
+     * @param date 对账日
+     * @return 日对账单
+     */
+    public DailyBillVO dailyBill(LocalDate date) {
+        LocalDateTime from = date.atStartOfDay();
+        LocalDateTime to = from.plusDays(1);
+
+        Map<String, long[]> refundAgg = new LinkedHashMap<>();
+        for (Map<String, Object> row : refunds.billRefundTotals(from, to)) {
+            refundAgg.put(text(row, "currency"), new long[]{number(row, "refundCount"), number(row, "refundMinor")});
+        }
+
+        List<DailyBillVO.CurrencyTotal> totals = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (Map<String, Object> row : intents.billTotals(from, to)) {
+            String currency = text(row, "currency");
+            long gross = number(row, "grossMinor");
+            long fee = number(row, "feeMinor");
+            long[] refund = refundAgg.getOrDefault(currency, new long[]{0, 0});
+            totals.add(new DailyBillVO.CurrencyTotal(currency, number(row, "txCount"), gross, fee,
+                    refund[0], refund[1], gross - refund[1] - fee));
+            seen.add(currency);
+        }
+        // 只有退款、没有新交易的币种也要出现在对账单上，否则财务对不平
+        refundAgg.forEach((currency, refund) -> {
+            if (!seen.contains(currency)) {
+                totals.add(new DailyBillVO.CurrencyTotal(currency, 0, 0, 0,
+                        refund[0], refund[1], -refund[1]));
+            }
+        });
+
+        List<DailyBillVO.MerchantLine> merchants = intents.billMerchants(from, to, 50).stream()
+                .map(row -> new DailyBillVO.MerchantLine(text(row, "merchantNo"), text(row, "merchantName"),
+                        text(row, "currency"), number(row, "txCount"),
+                        number(row, "grossMinor"), number(row, "feeMinor")))
+                .toList();
+
+        List<DailyBillVO.DetailLine> details = intents.billDetails(from, to, 200).stream()
+                .map(i -> new DailyBillVO.DetailLine(i.getIntentNo(), i.getOrderNo(), i.getMerchantNo(),
+                        i.getMerchantName(), i.getAmountMinor(), i.getPlatformFeeMinor(), i.getCurrency(),
+                        i.getStatus().name(), i.getCreatedAt()))
+                .toList();
+
+        return new DailyBillVO(date, totals, merchants, details);
+    }
+
+    private String text(Map<String, Object> row, String key) {
+        Object v = row.get(key);
+        if (v == null) {
+            v = row.get(key.toLowerCase());
+        }
+        if (v == null) {
+            v = row.get(key.toUpperCase());
+        }
+        return v == null ? "" : String.valueOf(v);
+    }
+
+    private long number(Map<String, Object> row, String key) {
+        Object v = row.get(key);
+        if (v == null) {
+            v = row.get(key.toLowerCase());
+        }
+        return v instanceof Number n ? n.longValue() : 0L;
+    }
+
+    private Enums.PaymentStatus parseStatusOrNull(String status) {
+        if (status == null || status.isBlank()) {
+            return null;
+        }
+        try {
+            return Enums.PaymentStatus.valueOf(status.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     /**
@@ -932,12 +1042,16 @@ public class PaymentService {
 
     /**
      * 异常池。真实运营每天先看这一页：超时未知、3DS 挂太久、授权未请款、退款失败。
-     * 这些单子不能靠人记，必须按规则筛出来，而且每条都要给出处置建议。
+     *
+     * <p>时间范围口径：窗口是「异常发生时间落在最近 N 小时内」，不是「已经挂了超过 N 小时」。
+     * 后者会把窗口调大反而变少，和运营的直觉正好相反。
+     * 各类型另有最小滞留门槛（3DS 30 分钟、未请款 1 小时），刚发生的不算异常。
      */
-    public List<AnomalyRow> anomalies(int hours) {
-        int window = Math.max(1, Math.min(24 * 30, hours));
+    public AnomalyView anomalies(int hours, String type) {
+        int window = Math.max(1, Math.min(24 * 90, hours));
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime cut = now.minusHours(window);
+
         List<AnomalyRow> rows = new ArrayList<>();
 
         // 只取未完结的单，状态过滤在库里做；原来是把全表拉出来数到第 500 条就停
@@ -954,32 +1068,48 @@ public class PaymentService {
         for (PaymentIntent intent : openIntents) {
             if (intent.getStatus() == Enums.PaymentStatus.AUTHORIZING) {
                 for (PaymentAttempt a : riskAttempts.getOrDefault(intent.getIntentNo(), List.of())) {
-                    if (a.getStatus() == Enums.AttemptStatus.TIMEOUT_UNKNOWN) {
+                    if (a.getStatus() == Enums.AttemptStatus.TIMEOUT_UNKNOWN
+                            && !a.getCreatedAt().isBefore(cut)) {
                         rows.add(anomaly("TIMEOUT_UNKNOWN", intent, a.getCreatedAt(), now,
                                 "渠道结果未知：先查证再补记账或置失败，不能直接重试"));
                     }
-                    if (a.getStatus() == Enums.AttemptStatus.PENDING_3DS && a.getCreatedAt().isBefore(cut)) {
+                    if (a.getStatus() == Enums.AttemptStatus.PENDING_3DS
+                            && !a.getCreatedAt().isBefore(cut)
+                            && a.getCreatedAt().isBefore(now.minusMinutes(30))) {
                         rows.add(anomaly("PENDING_3DS", intent, a.getCreatedAt(), now,
                                 "3DS 长时间未完成：联系商户或持卡人，超时后按失败处理"));
                     }
                 }
-            } else if (intent.getStatus() == Enums.PaymentStatus.AUTHORIZED && intent.getUpdatedAt().isBefore(cut)) {
+            } else if (intent.getStatus() == Enums.PaymentStatus.AUTHORIZED
+                    && !intent.getUpdatedAt().isBefore(cut)
+                    && intent.getUpdatedAt().isBefore(now.minusHours(1))) {
                 rows.add(anomaly("UNCAPPED", intent, intent.getUpdatedAt(), now,
                         "授权成功未请款：额度被占用，按合同补请款或撤销"));
             }
         }
 
-        for (Refund refund : refunds.findFailedBefore(cut, 500)) {
+        for (Refund refund : refunds.findFailedBefore(now, 500)) {
+            if (refund.getCreatedAt().isBefore(cut)) {
+                continue;
+            }
             rows.add(new AnomalyRow("REFUND_FAILED", refund.getIntentNo(), refund.getMerchantNo(),
                     refund.getMerchantNo(), refund.getAmountMinor(), refund.getCurrency(),
                     refund.getStatus().name(), null, refund.getCreatedAt(),
                     hoursBetween(refund.getCreatedAt(), now), "退款失败：核对渠道回执后重新发起"));
         }
 
-        return rows.stream()
-                .sorted(java.util.Comparator.comparing(AnomalyRow::since))
-                .limit(200)
-                .toList();
+        rows.sort(Comparator.comparing(AnomalyRow::since));
+        Map<String, Long> counts = new LinkedHashMap<>();
+        for (AnomalyRow row : rows) {
+            counts.merge(row.type(), 1L, Long::sum);
+        }
+        // 前端「全部」传的是 ALL，不能当成一个叫 ALL 的类型去过滤，否则永远查不到数据
+        boolean allTypes = type == null || type.isBlank() || "ALL".equalsIgnoreCase(type.trim());
+        List<AnomalyRow> scoped = allTypes
+                ? rows
+                : rows.stream().filter(row -> row.type().equalsIgnoreCase(type.trim())).toList();
+        List<AnomalyRow> limited = scoped.size() > 200 ? scoped.subList(0, 200) : scoped;
+        return new AnomalyView(scoped.size(), counts, List.copyOf(limited));
     }
 
     private AnomalyRow anomaly(String type, PaymentIntent intent, LocalDateTime since,
@@ -1011,6 +1141,16 @@ public class PaymentService {
     public record AnomalyRow(String type, String intentNo, String merchantNo, String merchantName,
                              long amountMinor, String currency, String status, String channelCode,
                              LocalDateTime since, long ageHours, String hint) {
+    }
+
+    /**
+     * 异常池返回体：总数、按类型计数、前 200 行。
+     *
+     * @param total  窗口内异常总数
+     * @param counts 各类型数量
+     * @param rows   明细（最多 200 行，按滞留时长升序）
+     */
+    public record AnomalyView(long total, Map<String, Long> counts, List<AnomalyRow> rows) {
     }
 
     /** 取某状态下最新的一次尝试，没有则返回 null。 */

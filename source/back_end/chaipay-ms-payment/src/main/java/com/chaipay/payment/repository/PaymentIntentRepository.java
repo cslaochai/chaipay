@@ -1,6 +1,8 @@
 package com.chaipay.payment.repository;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.chaipay.common.enums.Enums;
 import com.chaipay.common.mybatis.BaseRepository;
 import com.chaipay.payment.entity.PaymentIntent;
@@ -52,6 +54,53 @@ public interface PaymentIntentRepository extends BaseRepository<PaymentIntent> {
     @Select("SELECT * FROM payment_intent WHERE status IN ('AUTHORIZING', 'AUTHORIZED') "
             + "ORDER BY id DESC LIMIT 500")
     List<PaymentIntent> findOpenIntents();
+
+    /**
+     * 运营台交易列表：分页、过滤、排序全部下推到数据库。
+     *
+     * <p>交易已经十几万笔，不能再按「取最近 N 条再在前端翻页」那套走——
+     * 那样页码、总数都是假的。这里交给分页插件生成 LIMIT/OFFSET，总数由 COUNT 单独出。
+     *
+     * @param merchantNo 商户号，可空
+     * @param status     状态，null 不过滤
+     * @param since      创建时间下界，null 不过滤
+     * @param keyword    单号关键字（交易单号或平台单号），可空
+     * @param page       分页参数
+     * @return 分页结果
+     */
+    default IPage<PaymentIntent> searchPage(String merchantNo, Enums.PaymentStatus status,
+                                           LocalDateTime since, String keyword, Page<PaymentIntent> page) {
+        String kw = keyword == null || keyword.isBlank() ? null : keyword.trim();
+        return selectPage(page, Wrappers.<PaymentIntent>lambdaQuery()
+                .eq(merchantNo != null && !merchantNo.isBlank(), PaymentIntent::getMerchantNo, merchantNo)
+                .eq(status != null, PaymentIntent::getStatus, status)
+                .ge(since != null, PaymentIntent::getCreatedAt, since)
+                .and(kw != null, w -> w.like(PaymentIntent::getOrderNo, kw).or().like(PaymentIntent::getIntentNo, kw))
+                .orderByDesc(PaymentIntent::getId));
+    }
+
+    /** 日对账单：按币种汇总交易笔数、交易额、手续费。 */
+    @Select("SELECT currency AS currency, COUNT(*) AS txCount, "
+            + "COALESCE(SUM(amount_minor), 0) AS grossMinor, "
+            + "COALESCE(SUM(platform_fee_minor), 0) AS feeMinor "
+            + "FROM payment_intent WHERE created_at >= #{from} AND created_at < #{to} "
+            + "GROUP BY currency ORDER BY grossMinor DESC")
+    List<Map<String, Object>> billTotals(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    /** 日对账单：按商户汇总前 N 名。 */
+    @Select("SELECT merchant_no AS merchantNo, merchant_name AS merchantName, currency AS currency, "
+            + "COUNT(*) AS txCount, COALESCE(SUM(amount_minor), 0) AS grossMinor, "
+            + "COALESCE(SUM(platform_fee_minor), 0) AS feeMinor "
+            + "FROM payment_intent WHERE created_at >= #{from} AND created_at < #{to} "
+            + "GROUP BY merchant_no, merchant_name, currency ORDER BY grossMinor DESC LIMIT #{limit}")
+    List<Map<String, Object>> billMerchants(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to,
+                                            @Param("limit") int limit);
+
+    /** 日对账单：当日最近 N 笔明细。 */
+    @Select("SELECT * FROM payment_intent WHERE created_at >= #{from} AND created_at < #{to} "
+            + "ORDER BY id DESC LIMIT #{limit}")
+    List<PaymentIntent> billDetails(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to,
+                                    @Param("limit") int limit);
 
     /**
      * 报表导出：按创建时间窗口取数，时间条件与条数都在库内收敛。

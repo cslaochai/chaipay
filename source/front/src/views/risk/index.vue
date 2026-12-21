@@ -105,9 +105,6 @@ onMounted(load)
             <el-button @click="reset">重置</el-button>
           </el-form-item>
         </el-form>
-        <div class="query-actions">
-          <el-button :loading="loading" @click="load">刷新</el-button>
-        </div>
       </div>
     </el-card>
 

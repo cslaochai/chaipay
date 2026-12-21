@@ -67,7 +67,6 @@ onMounted(load)
       <div>
         <h2>通道与路由</h2>
       </div>
-      <div class="toolbar"><el-button :loading="loading" @click="load">刷新</el-button></div>
     </div>
 
     <el-card class="table-card mb-3" shadow="never">

@@ -56,7 +56,6 @@ onMounted(load)
   <div class="page">
     <div class="page-head">
       <div><h2>差错工单</h2></div>
-      <div class="toolbar"><el-button :loading="loading" @click="load">刷新</el-button></div>
     </div>
 
     <el-card shadow="never" class="mb-3">

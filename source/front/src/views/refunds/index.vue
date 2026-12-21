@@ -6,29 +6,23 @@ import refundApi from '@/api/refund'
 import api from '@/api'
 import DetailDialog from '@/components/DetailDialog.vue'
 import PaymentDetailDialog from '@/components/PaymentDetailDialog.vue'
-import { PAGE_SIZES } from '@/lib/pagination'
-import { usePager } from '@/lib/usePager'
 import { amount, money, decimals, statusText, statusType, time } from '@/lib/format'
 
 const route = useRoute()
 const loading = ref(false)
-const list = ref([])
-const filter = reactive({ merchantNo: '', status: '', refundNo: '', intentNo: '', limit: 200 })
+const rows = ref([])
+const total = ref(0)
+const page = ref(1)
+const size = ref(20)
+const filter = reactive({ merchantNo: '', status: '', refundNo: '', intentNo: '', hours: 720 })
+const summary = reactive({ total: 0, succeeded: 0, failed: 0, amountMinor: 0 })
 
-const succeeded = computed(() => list.value.filter(r => r.status === 'SUCCEEDED').length)
-const failed = computed(() => list.value.filter(r => r.status === 'FAILED').length)
-
-// 退款单号、原交易单号是客户端过滤：后端只按商户号/状态查
-const filtered = computed(() => {
-  const kw = filter.refundNo.trim().toUpperCase()
-  const intent = filter.intentNo.trim().toUpperCase()
-  return list.value.filter(r =>
-    (!kw || (r.refundNo || '').toUpperCase().includes(kw)) &&
-    (!intent || (r.intentNo || '').toUpperCase() === intent)
-  )
-})
-
-const { page, size, total, rows } = usePager(filtered)
+const RANGES = [
+  { value: 24, label: '最近 24 小时' },
+  { value: 168, label: '最近 7 天' },
+  { value: 720, label: '最近 30 天' },
+  { value: 0, label: '全部' }
+]
 
 const detail = reactive({ open: false, subject: '', subtitle: '', status: null, fields: [], intentNo: '' })
 const payDialog = reactive({ open: false, intentNo: '' })
@@ -108,6 +102,7 @@ async function submitRefund() {
     createDialog.open = false
     ElMessage.success('退款已提交，退款单在下方列表可查')
     await load()
+    await loadSummary()
   } finally {
     createDialog.submitting = false
   }
@@ -116,23 +111,37 @@ async function submitRefund() {
 async function load() {
   loading.value = true
   try {
-    const params = { limit: filter.limit }
+    const params = { pageNum: page.value, pageSize: size.value, hours: filter.hours }
     if (filter.merchantNo) params.merchantNo = filter.merchantNo.trim()
     if (filter.intentNo) params.intentNo = filter.intentNo.trim()
     if (filter.refundNo) params.refundNo = filter.refundNo.trim()
     if (filter.status) params.status = filter.status
-    const all = await refundApi.list(params)
-    list.value = filter.refundNo
-      ? (all || []).filter(r => r.refundNo === filter.refundNo.trim())
-      : (all || [])
+    const res = await refundApi.page(params)
+    rows.value = res.list || []
+    total.value = Number(res.total || 0)
   } finally {
     loading.value = false
+  }
+}
+
+async function loadSummary() {
+  try {
+    const res = await refundApi.summary(filter.hours)
+    summary.total = Number(res.total || 0)
+    summary.succeeded = Number(res.succeeded || 0)
+    summary.failed = Number(res.failed || 0)
+    summary.amountMinor = Number(res.amountMinor || 0)
+  } catch {
+    summary.total = 0
+    summary.succeeded = 0
+    summary.failed = 0
   }
 }
 
 function search() {
   page.value = 1
   load()
+  loadSummary()
 }
 
 function reset() {
@@ -140,6 +149,19 @@ function reset() {
   filter.status = ''
   filter.refundNo = ''
   filter.intentNo = ''
+  filter.hours = 720
+  page.value = 1
+  load()
+  loadSummary()
+}
+
+function changePage(p) {
+  page.value = p
+  load()
+}
+
+function changeSize(s) {
+  size.value = s
   page.value = 1
   load()
 }
@@ -155,6 +177,7 @@ onMounted(() => {
   if (route.query.refundNo) filter.refundNo = String(route.query.refundNo)
   if (route.query.intentNo) filter.intentNo = String(route.query.intentNo)
   load()
+  loadSummary()
 })
 </script>
 
@@ -171,16 +194,16 @@ onMounted(() => {
 
     <div class="summary">
       <div class="s-item">
-        <div class="lbl">当前列表笔数</div>
-        <div class="val">{{ list.length }}</div>
+        <div class="lbl">退款笔数</div>
+        <div class="val">{{ summary.total }}</div>
       </div>
       <div class="s-item ok">
         <div class="lbl">退款成功</div>
-        <div class="val">{{ succeeded }}</div>
+        <div class="val">{{ summary.succeeded }}</div>
       </div>
       <div class="s-item bad">
         <div class="lbl">退款失败</div>
-        <div class="val">{{ failed }}</div>
+        <div class="val">{{ summary.failed }}</div>
       </div>
     </div>
 
@@ -191,16 +214,21 @@ onMounted(() => {
             <el-input v-model="filter.merchantNo" clearable style="width: 200px" @keyup.enter="search" />
           </el-form-item>
           <el-form-item label="退款单号">
-            <el-input v-model="filter.refundNo" clearable style="width: 190px" @keyup.enter="search" />
+            <el-input v-model="filter.refundNo" clearable style="width: 180px" @keyup.enter="search" />
           </el-form-item>
           <el-form-item label="原交易单号">
-            <el-input v-model="filter.intentNo" clearable style="width: 190px" @keyup.enter="search" />
+            <el-input v-model="filter.intentNo" clearable style="width: 180px" @keyup.enter="search" />
           </el-form-item>
           <el-form-item label="状态">
-            <el-select v-model="filter.status" clearable placeholder="全部状态" style="width: 150px" @change="search">
+            <el-select v-model="filter.status" clearable placeholder="全部状态" style="width: 140px" @change="search">
               <el-option label="成功" value="SUCCEEDED" />
               <el-option label="失败" value="FAILED" />
               <el-option label="已创建" value="CREATED" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="时间范围">
+            <el-select v-model="filter.hours" style="width: 150px" @change="search">
+              <el-option v-for="r in RANGES" :key="r.value" :label="r.label" :value="r.value" />
             </el-select>
           </el-form-item>
           <el-form-item>
@@ -208,9 +236,6 @@ onMounted(() => {
             <el-button @click="reset">重置</el-button>
           </el-form-item>
         </el-form>
-        <div class="query-actions">
-          <el-button :loading="loading" @click="load">刷新</el-button>
-        </div>
       </div>
     </el-card>
 
@@ -255,12 +280,14 @@ onMounted(() => {
       </el-table>
       <div class="list-footer">
         <el-pagination
-          v-model:current-page="page"
-          v-model:page-size="size"
-          :page-sizes="PAGE_SIZES"
+          :current-page="page"
+          :page-size="size"
+          :page-sizes="[20, 50, 100]"
           :total="total"
           background
           layout="total, sizes, prev, pager, next, jumper"
+          @current-change="changePage"
+          @size-change="changeSize"
         />
       </div>
     </el-card>

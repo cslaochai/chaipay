@@ -95,7 +95,6 @@ onMounted(async () => {
   <div class="page">
     <div class="page-head">
       <div><h2>本地支付方式</h2></div>
-      <div class="toolbar"><el-button @click="loadBase(); loadCharges(); loadMandates()">刷新</el-button></div>
     </div>
 
     <el-tabs v-model="tab">

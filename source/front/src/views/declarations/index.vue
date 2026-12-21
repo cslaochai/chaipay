@@ -90,7 +90,6 @@ onMounted(load)
       <div>
         <h2>涉外申报</h2>
               </div>
-      <el-button @click="load" :loading="loading">刷新</el-button>
     </div>
 
     <div class="stat-row">
