@@ -126,6 +126,37 @@ public class SettlementController {
     }
 
     /**
+     * 结算单分页：库内分组后切页，total 是分组总行数。
+     *
+     * @param pageNum  页码
+     * @param pageSize 每页条数
+     * @return 分页结果
+     */
+    @GetMapping("/statements/page")
+    @PreAuthorize("hasAuthority('settlement:view')")
+    public ApiResult<com.chaipay.common.base.PageResult<SettlementService.StatementRow>> statementsPage(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        return ApiResult.ok(service.statementsPage(keyword, pageNum, pageSize));
+    }
+
+    /**
+     * 打款记录分页：账本借方向按页取。
+     *
+     * @param pageNum  页码
+     * @param pageSize 每页条数
+     * @return 分页结果
+     */
+    @GetMapping("/payouts/page")
+    @PreAuthorize("hasAuthority('settlement:view')")
+    public ApiResult<com.chaipay.common.base.PageResult<SettlementService.PayoutRow>> payoutsPage(
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        return ApiResult.ok(service.payoutsPage(pageNum, pageSize));
+    }
+
+    /**
      * 打款流水：已打款记录按商户汇总。
      *
      * @return 打款行

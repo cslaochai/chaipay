@@ -413,6 +413,70 @@ public class SettlementService {
         return rows;
     }
 
+    /**
+     * 结算单分页：分组在库内完成，只取当前页与总数。
+     *
+     * @param pageNum  页码
+     * @param pageSize 每页条数
+     * @return 分页结果
+     */
+    public com.chaipay.common.base.PageResult<StatementRow> statementsPage(String keyword, int pageNum, int pageSize) {
+        int size = Math.max(1, Math.min(200, pageSize));
+        int no = Math.max(1, pageNum);
+        String kw = keyword == null || keyword.isBlank() ? null : keyword.trim();
+        com.baomidou.mybatisplus.extension.plugins.pagination.Page<Map<String, Object>> query =
+                new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(no, size);
+        // 分组 SQL：关掉 count 列优化，由分页插件生成 COUNT(*) FROM (分组 SQL) 子查询
+        query.setOptimizeCountSql(false);
+        com.baomidou.mybatisplus.core.metadata.IPage<Map<String, Object>> result =
+                items.statementRowsPage(query, kw);
+        List<StatementRow> rows = new ArrayList<>();
+        for (Map<String, Object> r : result.getRecords()) {
+            rows.add(toStatementRow(r));
+        }
+        long total = result.getTotal();
+        int pages = (int) ((total + size - 1) / size);
+        return new com.chaipay.common.base.PageResult<>(rows, total, no, size, pages);
+    }
+
+    /**
+     * 打款记录分页：账本 MERCHANT_PAYOUT 借方向，库内切页。
+     *
+     * @param pageNum  页码
+     * @param pageSize 每页条数
+     * @return 分页结果
+     */
+    public com.chaipay.common.base.PageResult<PayoutRow> payoutsPage(int pageNum, int pageSize) {
+        int size = Math.max(1, Math.min(200, pageSize));
+        int no = Math.max(1, pageNum);
+        com.baomidou.mybatisplus.extension.plugins.pagination.Page<LedgerEntry> page =
+                new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(no, size);
+        return com.chaipay.common.base.PageResult.of(entries.selectPage(page,
+                Wrappers.<LedgerEntry>lambdaQuery()
+                        .eq(LedgerEntry::getBizType, Enums.LedgerBizType.MERCHANT_PAYOUT)
+                        .eq(LedgerEntry::getDirection, Enums.Direction.DEBIT)
+                        .orderByDesc(LedgerEntry::getId)), e -> {
+            String[] parts = e.getAccountNo().split(":");
+            String merchantNo = parts.length > 1 ? parts[1] : "";
+            return new PayoutRow(e.getRefNo(), merchantNo, e.getCurrency(), e.getAmountMinor(), e.getCreatedAt());
+        });
+    }
+
+    /** 结算单行转换：SQL 的 Map 到强类型，日期兼容 java.sql.Date。 */
+    private StatementRow toStatementRow(Map<String, Object> r) {
+        Object date = r.get("settleDate");
+        LocalDate settleDate = date instanceof java.sql.Date sd ? sd.toLocalDate() : (LocalDate) date;
+        return new StatementRow(String.valueOf(r.get("batchNo")), settleDate,
+                String.valueOf(r.get("channelCode")),
+                String.valueOf(r.get("merchantNo")),
+                String.valueOf(r.get("merchantName")),
+                String.valueOf(r.get("currency")),
+                ((Number) r.get("grossMinor")).longValue(),
+                ((Number) r.get("costMinor")).longValue(),
+                ((Number) r.get("netMinor")).longValue(),
+                ((Number) r.get("itemCount")).intValue());
+    }
+
     /** 打款记录。账本里只有 MERCHANT_PAYOUT 分录，没有单独的打款表，页面口径以此为准 */
     public List<PayoutRow> payouts() {
         return entries.selectList(Wrappers.<LedgerEntry>lambdaQuery()

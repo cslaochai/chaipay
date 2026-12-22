@@ -30,6 +30,27 @@ public interface DisputeRepository extends BaseRepository<Dispute> {
         return selectList(Wrappers.<Dispute>lambdaQuery().orderByDesc(Dispute::getId));
     }
 
+    /**
+     * 后台列表分页：按状态与关键字过滤，总数由库统计。
+     *
+     * @param status  状态，null 则全部
+     * @param keyword 案件号/支付单号/商户号，可空
+     * @param page    分页对象
+     * @return 分页结果
+     */
+    default com.baomidou.mybatisplus.core.metadata.IPage<Dispute> page(
+            com.chaipay.common.enums.Enums.DisputeStatus status, String keyword,
+            com.baomidou.mybatisplus.extension.plugins.pagination.Page<Dispute> page) {
+        boolean hasKeyword = keyword != null && !keyword.isBlank();
+        String kw = hasKeyword ? keyword.trim() : null;
+        return selectPage(page, Wrappers.<Dispute>lambdaQuery()
+                .eq(status != null, Dispute::getStatus, status)
+                .and(hasKeyword, w -> w.like(Dispute::getDisputeNo, kw)
+                        .or().like(Dispute::getIntentNo, kw)
+                        .or().like(Dispute::getMerchantNo, kw))
+                .orderByDesc(Dispute::getId));
+    }
+
     /** 商户端列表：只看自己的案件。 */
     default List<Dispute> findByMerchantNoOrderByIdDesc(String merchantNo) {
         return selectList(Wrappers.<Dispute>lambdaQuery()

@@ -58,6 +58,25 @@ public class DisputeController {
     }
 
     /**
+     * 拒付案件分页：服务端切页，total 是库里真实案件数。
+     *
+     * @param status   状态，可空
+     * @param keyword  案件号/支付单号/商户号，可空
+     * @param pageNum  页码
+     * @param pageSize 每页条数
+     * @return 分页结果
+     */
+    @GetMapping("/page")
+    @PreAuthorize("hasAuthority('dispute:view')")
+    public ApiResult<com.chaipay.common.base.PageResult<Dispute>> page(
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        return ApiResult.ok(service.page(status, keyword, pageNum, pageSize));
+    }
+
+    /**
      * 提交举证材料。
      *
      * @param disputeNo 案件号

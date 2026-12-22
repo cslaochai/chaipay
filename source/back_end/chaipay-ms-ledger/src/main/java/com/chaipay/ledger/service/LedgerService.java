@@ -242,17 +242,20 @@ public class LedgerService {
     public PayablePage payableAccountsPage(String keyword, int pageNum, int pageSize) {
         String kw = keyword == null || keyword.isBlank() ? null : "%" + keyword.trim() + "%";
         int size = Math.max(1, Math.min(200, pageSize));
-        int offset = (Math.max(1, pageNum) - 1) * size;
-        List<Map<String, Object>> raw = accountMapper.payableAccountsPage(kw, offset, size);
-        long total = raw.isEmpty() ? 0L : ((Number) raw.get(0).get("total")).longValue();
+        com.baomidou.mybatisplus.extension.plugins.pagination.Page<Map<String, Object>> query =
+                new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(Math.max(1, pageNum), size);
+        // 子查询里带 GROUP BY / HAVING，关掉 count 列优化，让插件包一层 COUNT(*) 子查询
+        query.setOptimizeCountSql(false);
+        com.baomidou.mybatisplus.core.metadata.IPage<Map<String, Object>> result =
+                accountMapper.payableAccountsPage(query, kw);
         List<PayableAccount> rows = new ArrayList<>();
-        for (Map<String, Object> row : raw) {
+        for (Map<String, Object> row : result.getRecords()) {
             rows.add(new PayableAccount(String.valueOf(row.get("accountNo")),
                     String.valueOf(row.get("accountName")),
                     String.valueOf(row.get("currency")),
                     ((Number) row.get("payableMinor")).longValue()));
         }
-        return new PayablePage(rows, total);
+        return new PayablePage(rows, result.getTotal());
     }
 
     /**

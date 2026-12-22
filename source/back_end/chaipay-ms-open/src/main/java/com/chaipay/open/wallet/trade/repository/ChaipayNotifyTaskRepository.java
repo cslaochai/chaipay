@@ -38,4 +38,19 @@ public interface ChaipayNotifyTaskRepository extends BaseRepository<ChaipayNotif
                 .orderByDesc(state == null, ChaipayNotifyTask::getId)
                 .last("LIMIT " + limit));
     }
+
+    /**
+     * 后台列表分页：总数交给库统计，前端只取一页。
+     *
+     * @param state 状态，null 则全部
+     * @param page  分页对象
+     * @return 分页结果
+     */
+    default com.baomidou.mybatisplus.core.metadata.IPage<ChaipayNotifyTask> page(
+            Enums.ChaipayNotifyStatus state,
+            com.baomidou.mybatisplus.extension.plugins.pagination.Page<ChaipayNotifyTask> page) {
+        return selectPage(page, Wrappers.<ChaipayNotifyTask>lambdaQuery()
+                .eq(state != null, ChaipayNotifyTask::getState, state)
+                .orderByDesc(ChaipayNotifyTask::getId));
+    }
 }

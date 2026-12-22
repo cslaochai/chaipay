@@ -52,4 +52,21 @@ public interface RiskEventRepository extends BaseRepository<RiskEvent> {
     /** 按决策汇总，一条 SQL 出总数、升验数、拒绝数。 */
     @Select("SELECT decision AS decision, COUNT(*) AS cnt FROM risk_event GROUP BY decision")
     List<Map<String, Object>> countByDecision();
+
+    /**
+     * 后台列表分页：条件与总数都交给库，前端只拿一页。
+     *
+     * @param merchantNo 商户号，空则不过滤
+     * @param decision   决策，null 则不过滤
+     * @param page       分页对象
+     * @return 分页结果
+     */
+    default com.baomidou.mybatisplus.core.metadata.IPage<RiskEvent> pageRecent(
+            String merchantNo, Enums.RiskDecision decision,
+            com.baomidou.mybatisplus.extension.plugins.pagination.Page<RiskEvent> page) {
+        return selectPage(page, Wrappers.<RiskEvent>lambdaQuery()
+                .eq(merchantNo != null && !merchantNo.isBlank(), RiskEvent::getMerchantNo, merchantNo)
+                .eq(decision != null, RiskEvent::getDecision, decision)
+                .orderByDesc(RiskEvent::getId));
+    }
 }

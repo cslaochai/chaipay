@@ -4,7 +4,6 @@ import com.chaipay.common.base.ApiResult;
 import com.chaipay.common.base.PageResult;
 import com.chaipay.payment.dto.PaymentConfirmDTO;
 import com.chaipay.payment.dto.PaymentPageQuery;
-import com.chaipay.payment.dto.PaymentRefundDTO;
 import com.chaipay.payment.dto.PaymentRetryDTO;
 import com.chaipay.payment.entity.PaymentIntent;
 import com.chaipay.payment.service.PaymentService;
@@ -30,10 +29,13 @@ import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
- * 支付主流程的运营侧接口：查询、请款、撤销、退款、3DS 确认、异常查证与重试。
+ * 支付主流程的运营侧接口：查询、请款、撤销、3DS 确认、异常查证与重试。
  *
  * <p>下单不在这里。交易发起只走开放平台网关 /openapi/chaipay/trade/*，
  * 由验签、幂等和费率取价统一把关，运营台不再保留第二条下单入口。
+ *
+ * <p>退款也不在这里。代客退款要先挂客服工单、大额还要资金复核，
+ * 入口收在运营台的 /api/refunds/apply（platform 域），本模块只提供退款单与状态机。
  */
 @Validated
 @RestController
@@ -109,8 +111,10 @@ public class PaymentController {
     @PreAuthorize("hasAuthority('anomaly:view')")
     public ApiResult<PaymentService.AnomalyView> anomalies(
             @RequestParam(defaultValue = "24") int hours,
-            @RequestParam(required = false) String type) {
-        return ApiResult.ok(paymentService.anomalies(hours, type));
+            @RequestParam(required = false) String type,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        return ApiResult.ok(paymentService.anomalies(hours, type, pageNum, pageSize));
     }
 
     /**
@@ -135,20 +139,6 @@ public class PaymentController {
     @PreAuthorize("hasAuthority('payment:operate')")
     public ApiResult<PaymentDetailVO> cancel(@PathVariable String intentNo) {
         return ApiResult.ok(paymentService.cancel(intentNo));
-    }
-
-    /**
-     * 发起退款，支持部分退款，手续费按比例冲回。
-     *
-     * @param intentNo 支付意图号
-     * @param request  退款金额与原因
-     * @return 最新详情
-     */
-    @PostMapping("/{intentNo}/refund")
-    @PreAuthorize("hasAuthority('refund:create')")
-    public ApiResult<PaymentDetailVO> refund(@PathVariable String intentNo,
-                                             @Valid @RequestBody PaymentRefundDTO request) {
-        return ApiResult.ok(paymentService.refund(intentNo, request.amountMinor(), request.reason()));
     }
 
     /**

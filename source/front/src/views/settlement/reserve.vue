@@ -4,8 +4,6 @@ import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import reserveApi from '@/api/reserve'
 import approvalApi from '@/api/approval'
-import { PAGE_SIZES } from '@/lib/pagination'
-import { usePager } from '@/lib/usePager'
 import { amount, decimals, money, statusText, statusType, holdTypeText, time } from '@/lib/format'
 
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'HKD', 'CNY', 'JPY', 'SGD']
@@ -25,8 +23,8 @@ const releases = ref([])
 const applying = ref({})
 const filter = reactive({ merchantNo: '', status: '' })
 
-const { page, size, total, rows } = usePager(holds)
-const relPager = usePager(releases)
+const holdState = reactive({ page: 1, size: 20, total: 0 })
+const relState = reactive({ page: 1, size: 20, total: 0 })
 
 const holdingText = computed(() => {
   const text = summary.value
@@ -48,10 +46,12 @@ async function loadSummary() {
 async function loadHolds() {
   loading.value = true
   try {
-    const params = {}
+    const params = { pageNum: holdState.page, pageSize: holdState.size }
     if (filter.merchantNo) params.merchantNo = filter.merchantNo.trim()
     if (filter.status) params.status = filter.status
-    holds.value = await reserveApi.holds(params)
+    const res = await reserveApi.holdsPage(params)
+    holds.value = res.list || []
+    holdState.total = Number(res.total || 0)
     await Promise.all([loadSummary(), loadApplying()])
   } finally {
     loading.value = false
@@ -73,7 +73,9 @@ async function loadApplying() {
 async function loadReleases() {
   releaseLoading.value = true
   try {
-    releases.value = await reserveApi.releases({})
+    const res = await reserveApi.releasesPage({ pageNum: relState.page, pageSize: relState.size })
+    releases.value = res.list || []
+    relState.total = Number(res.total || 0)
     await loadSummary()
   } finally {
     releaseLoading.value = false
@@ -81,8 +83,30 @@ async function loadReleases() {
 }
 
 function search() {
-  page.value = 1
+  holdState.page = 1
   loadHolds()
+}
+
+function changeHoldPage(p) {
+  holdState.page = p
+  loadHolds()
+}
+
+function changeHoldSize(s) {
+  holdState.size = s
+  holdState.page = 1
+  loadHolds()
+}
+
+function changeReleasePage(p) {
+  relState.page = p
+  loadReleases()
+}
+
+function changeReleaseSize(s) {
+  relState.size = s
+  relState.page = 1
+  loadReleases()
 }
 
 function reset() {
@@ -276,9 +300,9 @@ onMounted(async () => {
         <el-tab-pane label="暂扣记录" name="holds">
           <div class="pane-toolbar">
             <h3>暂扣记录</h3>
-            <span class="hint">共 {{ total }} 条 · 手工 / 风控冻结的释放需风控审批后生效</span>
+            <span class="hint">共 {{ holdState.total }} 条 · 手工 / 风控冻结的释放需风控审批后生效</span>
           </div>
-          <el-table v-loading="loading" :data="rows" size="small" stripe>
+          <el-table v-loading="loading" :data="holds" size="small" stripe>
             <el-table-column label="暂扣号" width="190">
               <template #default="{ row }"><span class="font-mono">{{ row.holdNo }}</span></template>
             </el-table-column>
@@ -316,13 +340,12 @@ onMounted(async () => {
             </el-table-column>
           </el-table>
           <div class="list-footer">
-            <el-pagination
-              v-model:current-page="page"
-              v-model:page-size="size"
-              :page-sizes="PAGE_SIZES"
-              :total="total"
-              background
-              layout="total, sizes, prev, pager, next, jumper"
+            <ListPager
+              :current-page="holdState.page"
+              :page-size="holdState.size"
+              :total="holdState.total"
+              @current-change="changeHoldPage"
+              @size-change="changeHoldSize"
             />
           </div>
         </el-tab-pane>
@@ -330,9 +353,9 @@ onMounted(async () => {
         <el-tab-pane label="释放流水" name="releases">
           <div class="pane-toolbar">
             <h3>释放流水</h3>
-            <span class="hint">共 {{ relPager.total }} 条</span>
+            <span class="hint">共 {{ relState.total }} 条</span>
           </div>
-          <el-table v-loading="releaseLoading" :data="relPager.rows.value" size="small" stripe>
+          <el-table v-loading="releaseLoading" :data="releases" size="small" stripe>
             <el-table-column label="释放号" width="190">
               <template #default="{ row }"><span class="font-mono">{{ row.releaseNo }}</span></template>
             </el-table-column>
@@ -347,13 +370,12 @@ onMounted(async () => {
             </el-table-column>
           </el-table>
           <div class="list-footer">
-            <el-pagination
-              v-model:current-page="relPager.page.value"
-              v-model:page-size="relPager.size.value"
-              :page-sizes="PAGE_SIZES"
-              :total="relPager.total.value"
-              background
-              layout="total, sizes, prev, pager, next, jumper"
+            <ListPager
+              :current-page="relState.page"
+              :page-size="relState.size"
+              :total="relState.total"
+              @current-change="changeReleasePage"
+              @size-change="changeReleaseSize"
             />
           </div>
         </el-tab-pane>
@@ -460,3 +482,4 @@ onMounted(async () => {
   color: var(--warn);
 }
 </style>
+

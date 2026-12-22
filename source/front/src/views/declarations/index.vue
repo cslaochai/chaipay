@@ -1,29 +1,60 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { reactive, ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '@/api/declaration'
 import { amount, time, currencyText } from '@/lib/format'
 
 const rows = ref([])
+const total = ref(0)
+const page = ref(1)
+const size = ref(20)
 const loading = ref(false)
 const acting = ref('')
-
-const stats = computed(() => {
-  const s = { PENDING: 0, SUBMITTED: 0, ACCEPTED: 0, other: 0 }
-  for (const r of rows.value) {
-    if (r.status in s) s[r.status] += 1
-    else s.other += 1
-  }
-  return s
-})
+const filter = reactive({ status: '' })
+const stats = reactive({ PENDING: 0, SUBMITTED: 0, ACCEPTED: 0, REJECTED: 0, CORRECTED: 0 })
 
 async function load() {
   loading.value = true
   try {
-    rows.value = await api.list(100)
+    const params = { pageNum: page.value, pageSize: size.value }
+    if (filter.status) params.status = filter.status
+    const res = await api.page(params)
+    rows.value = res.list || []
+    total.value = Number(res.total || 0)
   } finally {
     loading.value = false
   }
+}
+
+async function loadStats() {
+  try {
+    const res = await api.stats()
+    for (const k of Object.keys(stats)) stats[k] = Number(res[k] || 0)
+  } catch {
+    for (const k of Object.keys(stats)) stats[k] = 0
+  }
+}
+
+function search() {
+  page.value = 1
+  load()
+}
+
+function reset() {
+  filter.status = ''
+  page.value = 1
+  load()
+}
+
+function changePage(p) {
+  page.value = p
+  load()
+}
+
+function changeSize(s) {
+  size.value = s
+  page.value = 1
+  load()
 }
 
 async function submit(row) {
@@ -32,6 +63,7 @@ async function submit(row) {
     await api.submit(row.declarationNo)
     ElMessage.success(`已报送 ${row.declarationNo}`)
     await load()
+    await loadStats()
   } finally {
     acting.value = ''
   }
@@ -48,6 +80,7 @@ async function accept(row) {
     await api.accept(row.declarationNo)
     ElMessage.success(`已受理 ${row.declarationNo}`)
     await load()
+    await loadStats()
   } finally {
     acting.value = ''
   }
@@ -81,7 +114,10 @@ function tradeCodeText(code) {
   return map[code] || code
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  loadStats()
+})
 </script>
 
 <template>
@@ -89,7 +125,7 @@ onMounted(load)
     <div class="page-head">
       <div>
         <h2>涉外申报</h2>
-              </div>
+      </div>
     </div>
 
     <div class="stat-row">
@@ -106,13 +142,37 @@ onMounted(load)
         <div class="val ok">{{ stats.ACCEPTED }}</div>
       </div>
       <div class="stat">
-        <div class="lbl">其他状态</div>
-        <div class="val">{{ stats.other }}</div>
+        <div class="lbl">被退回 / 已更正</div>
+        <div class="val">{{ stats.REJECTED + stats.CORRECTED }}</div>
       </div>
     </div>
 
-    <div class="panel">
-      <el-table :data="rows" v-loading="loading" size="small" empty-text="暂无申报单">
+    <el-card class="query-card mb-3" shadow="never">
+      <div class="query-row">
+        <el-form :inline="true" @submit.prevent>
+          <el-form-item label="状态">
+            <el-select v-model="filter.status" clearable placeholder="全部状态" style="width: 160px" @change="search">
+              <el-option label="待报送" value="PENDING" />
+              <el-option label="已报送" value="SUBMITTED" />
+              <el-option label="已受理" value="ACCEPTED" />
+              <el-option label="被退回" value="REJECTED" />
+              <el-option label="已更正" value="CORRECTED" />
+            </el-select>
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" :loading="loading" @click="search">查询</el-button>
+            <el-button @click="reset">重置</el-button>
+          </el-form-item>
+        </el-form>
+      </div>
+    </el-card>
+
+    <el-card class="table-card" shadow="never">
+      <div class="card-head">
+        <h3>申报单</h3>
+        <span class="hint">共 {{ total }} 条</span>
+      </div>
+      <el-table :data="rows" v-loading="loading" size="small" stripe empty-text="暂无申报单">
         <el-table-column prop="declarationNo" label="申报号" min-width="190">
           <template #default="{ row }"><span class="mono">{{ row.declarationNo }}</span></template>
         </el-table-column>
@@ -172,7 +232,16 @@ onMounted(load)
           </template>
         </el-table-column>
       </el-table>
-    </div>
+      <div class="list-footer">
+        <ListPager
+          :current-page="page"
+          :page-size="size"
+          :total="total"
+          @current-change="changePage"
+          @size-change="changeSize"
+        />
+      </div>
+    </el-card>
   </div>
 </template>
 

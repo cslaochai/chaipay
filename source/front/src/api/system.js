@@ -33,5 +33,8 @@ export default {
   },
   loginLogs(params) {
     return request.get('/system/login-logs', { params })
+  },
+  loginLogPage(params) {
+    return request.get('/system/login-logs/page', { params })
   }
 }

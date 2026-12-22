@@ -52,6 +52,42 @@ public class ReserveController {
     }
 
     /**
+     * 暂扣分页：服务端切页，total 是库里真实条数。
+     *
+     * @param merchantNo 商户号，可空
+     * @param status     状态，可空
+     * @param pageNum    页码
+     * @param pageSize   每页条数
+     * @return 分页结果
+     */
+    @GetMapping("/page")
+    @PreAuthorize("hasAuthority('settlement:view')")
+    public ApiResult<com.chaipay.common.base.PageResult<ReserveService.HoldRow>> page(
+            @RequestParam(required = false) String merchantNo,
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        return ApiResult.ok(service.holdsPage(merchantNo, status, pageNum, pageSize));
+    }
+
+    /**
+     * 释放流水分页。
+     *
+     * @param holdNo   暂扣号，可空
+     * @param pageNum  页码
+     * @param pageSize 每页条数
+     * @return 分页结果
+     */
+    @GetMapping("/releases/page")
+    @PreAuthorize("hasAuthority('settlement:view')")
+    public ApiResult<com.chaipay.common.base.PageResult<com.chaipay.settlement.entity.SettlementRelease>> releasesPage(
+            @RequestParam(required = false) String holdNo,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        return ApiResult.ok(service.releasesPage(holdNo, pageNum, pageSize));
+    }
+
+    /**
      * 按币种汇总在扣与已释放金额。
      *
      * @return 汇总行

@@ -129,9 +129,46 @@ public class DeclarationService {
         return declarations.findRecent(limit);
     }
 
+    /**
+     * 申报列表分页：按状态筛选，总数由库统计。
+     *
+     * @param status   状态，可空
+     * @param pageNum  页码
+     * @param pageSize 每页条数
+     * @return 分页结果
+     */
+    public com.chaipay.common.base.PageResult<Declaration> page(String status, int pageNum, int pageSize) {
+        Enums.DeclarationStatus parsed = null;
+        if (status != null && !status.isBlank()) {
+            try {
+                parsed = Enums.DeclarationStatus.valueOf(status.trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                return new com.chaipay.common.base.PageResult<>(List.of(), 0, pageNum, pageSize, 0);
+            }
+        }
+        int size = Math.max(1, Math.min(200, pageSize));
+        int no = Math.max(1, pageNum);
+        com.baomidou.mybatisplus.extension.plugins.pagination.Page<Declaration> page =
+                new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(no, size);
+        return com.chaipay.common.base.PageResult.of(declarations.page(parsed, page));
+    }
+
     /** 待报送队列。 */
     public List<Declaration> pending(int limit) {
         return declarations.findByStatus(Enums.DeclarationStatus.PENDING, limit);
+    }
+
+    /**
+     * 头部指标：各状态全量条数。
+     *
+     * @return 状态 -> 条数
+     */
+    public java.util.Map<String, Long> counts() {
+        java.util.Map<String, Long> m = new java.util.LinkedHashMap<>();
+        for (Enums.DeclarationStatus s : Enums.DeclarationStatus.values()) {
+            m.put(s.name(), declarations.countByStatus(s));
+        }
+        return m;
     }
 
     /** 已报送待受理队列，银行回执回写用。 */

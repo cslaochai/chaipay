@@ -152,9 +152,15 @@ onMounted(async () => {
             </el-card>
           </div>
 
-          <el-pagination class="mt-3" layout="total, prev, pager, next" :total="vouchers.total"
-                         :page-size="vouchers.size" :current-page="vouchers.page"
-                         @current-change="p => { vouchers.page = p; loadVouchers() }" />
+          <div class="list-footer">
+            <ListPager
+              :current-page="vouchers.page"
+              :page-size="vouchers.size"
+              :total="vouchers.total"
+              @current-change="p => { vouchers.page = p; loadVouchers() }"
+              :sizes="[]"
+            />
+          </div>
         </el-card>
       </el-tab-pane>
 

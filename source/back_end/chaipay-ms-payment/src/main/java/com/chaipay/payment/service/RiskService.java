@@ -137,6 +137,32 @@ public class RiskService {
     }
 
     /**
+     * 命中记录分页。参数非法时返回空页，不抛异常打断页面。
+     *
+     * @param merchantNo 商户号，可空
+     * @param decision   决策，可空
+     * @param pageNum    页码，从 1 开始
+     * @param pageSize   每页条数
+     * @return 分页结果
+     */
+    public com.chaipay.common.base.PageResult<RiskEvent> page(String merchantNo, String decision,
+                                                              int pageNum, int pageSize) {
+        Enums.RiskDecision parsed = null;
+        if (decision != null && !decision.isBlank()) {
+            try {
+                parsed = Enums.RiskDecision.valueOf(decision.trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                return new com.chaipay.common.base.PageResult<>(List.of(), 0, pageNum, pageSize, 0);
+            }
+        }
+        int size = Math.max(1, Math.min(200, pageSize));
+        int no = Math.max(1, pageNum);
+        com.baomidou.mybatisplus.extension.plugins.pagination.Page<RiskEvent> page =
+                new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(no, size);
+        return com.chaipay.common.base.PageResult.of(eventRepository.pageRecent(merchantNo, parsed, page));
+    }
+
+    /**
      * 风控汇总计数。
      *
      * @return total 命中总数、stepUp 升验数、reject 拒绝数

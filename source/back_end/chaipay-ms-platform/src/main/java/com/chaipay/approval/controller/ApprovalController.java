@@ -46,6 +46,25 @@ public class ApprovalController {
     }
 
     /**
+     * 审批工单分页：待审批排最前，total 是库里真实条数。
+     *
+     * @param status   状态，可空
+     * @param bizType  业务类型，可空
+     * @param pageNum  页码
+     * @param pageSize 每页条数
+     * @return 分页结果
+     */
+    @GetMapping("/page")
+    @PreAuthorize("hasAuthority('approval:view')")
+    public ApiResult<com.chaipay.common.base.PageResult<ApprovalTicket>> page(
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String bizType,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        return ApiResult.ok(service.page(status, bizType, pageNum, pageSize));
+    }
+
+    /**
      * 待审批数量，顶栏角标用。
      *
      * @return 数量
@@ -54,6 +73,18 @@ public class ApprovalController {
     @PreAuthorize("hasAuthority('approval:view')")
     public ApiResult<Long> waitingCount() {
         return ApiResult.ok(service.waitingCount());
+    }
+
+    /**
+     * 头部指标：全量待审批与本人待批数量。
+     *
+     * @param principal 当前登录人
+     * @return 指标
+     */
+    @GetMapping("/stats")
+    @PreAuthorize("hasAuthority('approval:view')")
+    public ApiResult<java.util.Map<String, Long>> stats(Principal principal) {
+        return ApiResult.ok(service.stats(operator(principal)));
     }
 
     /**

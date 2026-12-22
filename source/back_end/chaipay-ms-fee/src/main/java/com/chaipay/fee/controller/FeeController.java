@@ -194,4 +194,21 @@ public class FeeController {
     public ApiResult<List<FeeBill>> bills(@RequestParam(required = false) String merchantNo) {
         return ApiResult.ok(service.listBills(merchantNo));
     }
+
+    /**
+     * 账单分页。
+     *
+     * @param merchantNo 商户号，可空
+     * @param pageNum    页码
+     * @param pageSize   每页条数
+     * @return 分页结果
+     */
+    @GetMapping("/bills/page")
+    @PreAuthorize("hasAuthority('fee:view')")
+    public ApiResult<com.chaipay.common.base.PageResult<FeeBill>> billsPage(
+            @RequestParam(required = false) String merchantNo,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        return ApiResult.ok(service.pageBills(merchantNo, pageNum, pageSize));
+    }
 }

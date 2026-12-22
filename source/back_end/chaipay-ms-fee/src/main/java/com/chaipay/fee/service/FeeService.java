@@ -376,6 +376,26 @@ public class FeeService {
                 .last("LIMIT 200"));
     }
 
+    /**
+     * 账单分页：账单按账期累积，不能只给最近 200 条。
+     *
+     * @param merchantNo 商户号，可空
+     * @param pageNum    页码
+     * @param pageSize   每页条数
+     * @return 分页结果
+     */
+    public com.chaipay.common.base.PageResult<FeeBill> pageBills(String merchantNo, int pageNum, int pageSize) {
+        int size = Math.max(1, Math.min(200, pageSize));
+        int no = Math.max(1, pageNum);
+        com.baomidou.mybatisplus.extension.plugins.pagination.Page<FeeBill> page =
+                new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(no, size);
+        return com.chaipay.common.base.PageResult.of(billMapper.selectPage(page,
+                Wrappers.<FeeBill>lambdaQuery()
+                        .eq(merchantNo != null && !merchantNo.isBlank(), FeeBill::getMerchantNo, merchantNo)
+                        .orderByDesc(FeeBill::getPeriodEnd)
+                        .orderByDesc(FeeBill::getId)));
+    }
+
     // ------------------------------------------------------------ 内部
 
     /** 按「一类型一条」选出命中的规则，key 为费用类型。 */

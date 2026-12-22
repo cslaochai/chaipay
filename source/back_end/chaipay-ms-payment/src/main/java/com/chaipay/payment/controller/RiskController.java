@@ -43,6 +43,25 @@ public class RiskController {
     }
 
     /**
+     * 风控命中记录分页：服务端切页，total 是全量命中数。
+     *
+     * @param merchantNo 商户号，可空
+     * @param decision   决策类型，可空
+     * @param pageNum    页码
+     * @param pageSize   每页条数
+     * @return 分页结果
+     */
+    @GetMapping("/events/page")
+    @PreAuthorize("hasAuthority('risk:view')")
+    public ApiResult<com.chaipay.common.base.PageResult<RiskEvent>> eventPage(
+            @RequestParam(required = false) String merchantNo,
+            @RequestParam(required = false) String decision,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        return ApiResult.ok(service.page(merchantNo, decision, pageNum, pageSize));
+    }
+
+    /**
      * 风控汇总：命中总数、升验数、拒绝数。
      *
      * @return total / stepUp / reject 三个计数

@@ -4,13 +4,18 @@ import { useRoute } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import api from '@/api'
 import DetailDialog from '@/components/DetailDialog.vue'
-import { PAGE_SIZES } from '@/lib/pagination'
-import { usePager } from '@/lib/usePager'
 import { amount, statusText, statusType, time, channelName, currencyText, currencyFull } from '@/lib/format'
 
 const route = useRoute()
-const records = ref([])
-const exceptions = ref([])
+/** 差错单与全部记录都走服务端分页，total 为库里真实条数 */
+const excRows = ref([])
+const excPage = ref(1)
+const excSize = ref(20)
+const excTotal = ref(0)
+const recRows = ref([])
+const recPage = ref(1)
+const recSize = ref(20)
+const recTotal = ref(0)
 const summary = ref(null)
 const loading = ref(false)
 const running = ref(false)
@@ -27,9 +32,6 @@ const bankDiffs = ref([])
 const codes = ref([])
 const codeScope = ref('')
 const tester = reactive({ source: 'CHAIBANK', sourceCode: '51', result: null })
-
-const { page: excPage, size: excSize, total: excTotal, rows: excRows } = usePager(exceptions)
-const { page: recPage, size: recSize, total: recTotal, rows: recRows } = usePager(records)
 
 const detail = reactive({ open: false, title: '详情', subject: '', subtitle: '', status: null, fields: [] })
 
@@ -73,21 +75,54 @@ function showRecord(row) {
 async function load() {
   loading.value = true
   try {
-    records.value = await api.recon()
-    exceptions.value = await api.reconExceptions()
-    if (intentFilter.value) {
-      records.value = records.value.filter(r => r.intentNo === intentFilter.value)
-      exceptions.value = exceptions.value.filter(r => r.intentNo === intentFilter.value)
-    }
-    excPage.value = 1
-    recPage.value = 1
+    const keyword = intentFilter.value.trim() || undefined
+    const [exc, rec] = await Promise.all([
+      api.reconExceptionPage({ keyword, pageNum: excPage.value, pageSize: excSize.value }),
+      api.reconPage({ keyword, pageNum: recPage.value, pageSize: recSize.value })
+    ])
+    excRows.value = exc.list || []
+    excTotal.value = Number(exc.total || 0)
+    recRows.value = rec.list || []
+    recTotal.value = Number(rec.total || 0)
   } finally {
     loading.value = false
   }
 }
 
+/** 组内翻页：差错单 */
+function changeExcPage(p) {
+  excPage.value = p
+  load()
+}
+
+function changeExcSize(s) {
+  excSize.value = s
+  excPage.value = 1
+  load()
+}
+
+/** 组内翻页：全部记录 */
+function changeRecPage(p) {
+  recPage.value = p
+  load()
+}
+
+function changeRecSize(s) {
+  recSize.value = s
+  recPage.value = 1
+  load()
+}
+
 function clearFilter() {
   intentFilter.value = ''
+  excPage.value = 1
+  recPage.value = 1
+  load()
+}
+
+function search() {
+  excPage.value = 1
+  recPage.value = 1
   load()
 }
 
@@ -95,6 +130,8 @@ async function run() {
   running.value = true
   try {
     summary.value = await api.runRecon()
+    excPage.value = 1
+    recPage.value = 1
     await load()
     ElMessage.success('对账完成')
   } finally {
@@ -192,10 +229,10 @@ const DIFF_TEXT = { BANK_ONLY: '银行有平台无', PLATFORM_ONLY: '平台有�
       <div class="query-row">
         <el-form :inline="true" @submit.prevent>
           <el-form-item label="交易单号">
-            <el-input v-model="intentFilter" clearable style="width: 240px" @keyup.enter="load" />
+            <el-input v-model="intentFilter" clearable style="width: 240px" @keyup.enter="search" />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" :loading="loading" @click="load">查询</el-button>
+            <el-button type="primary" :loading="loading" @click="search">查询</el-button>
             <el-button @click="clearFilter">重置</el-button>
           </el-form-item>
         </el-form>
@@ -257,13 +294,12 @@ const DIFF_TEXT = { BANK_ONLY: '银行有平台无', PLATFORM_ONLY: '平台有�
             </el-table-column>
           </el-table>
           <div class="list-footer">
-            <el-pagination
-              v-model:current-page="excPage"
-              v-model:page-size="excSize"
-              :page-sizes="PAGE_SIZES"
+            <ListPager
+              :current-page="excPage"
+              :page-size="excSize"
               :total="excTotal"
-              background
-              layout="total, sizes, prev, pager, next, jumper"
+              @current-change="changeExcPage"
+              @size-change="changeExcSize"
             />
           </div>
         </el-tab-pane>
@@ -302,13 +338,12 @@ const DIFF_TEXT = { BANK_ONLY: '银行有平台无', PLATFORM_ONLY: '平台有�
             </el-table-column>
           </el-table>
           <div class="list-footer">
-            <el-pagination
-              v-model:current-page="recPage"
-              v-model:page-size="recSize"
-              :page-sizes="PAGE_SIZES"
+            <ListPager
+              :current-page="recPage"
+              :page-size="recSize"
               :total="recTotal"
-              background
-              layout="total, sizes, prev, pager, next, jumper"
+              @current-change="changeRecPage"
+              @size-change="changeRecSize"
             />
           </div>
         </el-tab-pane>

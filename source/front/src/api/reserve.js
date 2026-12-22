@@ -5,8 +5,10 @@ export default {
   summary: () => request.get('/settlements/reserves/summary'),
   /** 暂扣列表：merchantNo / status */
   holds: (params) => request.get('/settlements/reserves', { params }),
+  holdsPage: (params) => request.get('/settlements/reserves/page', { params }),
   /** 释放流水 */
   releases: (params) => request.get('/settlements/reserves/releases', { params }),
+  releasesPage: (params) => request.get('/settlements/reserves/releases/page', { params }),
   /** 手工暂扣：merchantNo / currency / amountMinor / holdType / reason */
   accrue: (params) => request.post('/settlements/reserves/accrue', null, { params }),
   /** 按清算批次计提 */

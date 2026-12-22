@@ -9,7 +9,9 @@ export default {
   advance: (batchNo) => request.post(`/settlements/${batchNo}/advance`, {}),
   payables: (params) => request.get('/settlements/payables', { params }),
   statements: () => request.get('/settlements/statements'),
+  statementsPage: (params) => request.get('/settlements/statements/page', { params }),
   payouts: () => request.get('/settlements/payouts'),
+  payoutsPage: (params) => request.get('/settlements/payouts/page', { params }),
   payout: (merchantNo, currency) =>
     request.post('/settlements/payout', null, { params: { merchantNo, currency } }),
 

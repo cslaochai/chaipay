@@ -53,4 +53,47 @@ public interface ReconRecordRepository extends BaseRepository<ReconRecord> {
     default void deleteByReconDate(LocalDate reconDate) {
         delete(Wrappers.<ReconRecord>lambdaQuery().eq(ReconRecord::getReconDate, reconDate));
     }
+
+    /**
+     * 对账记录分页：日期、结果、关键字下推到库，10 万行也只取一页。
+     *
+     * @param date     对账日，可空
+     * @param status   结果，可空
+     * @param keyword  对账号/渠道流水号/支付单号，可空
+     * @param page     分页对象
+     * @return 分页结果
+     */
+    default com.baomidou.mybatisplus.core.metadata.IPage<ReconRecord> page(
+            LocalDate date, Enums.ReconStatus status, String keyword,
+            com.baomidou.mybatisplus.extension.plugins.pagination.Page<ReconRecord> page) {
+        boolean hasKeyword = keyword != null && !keyword.isBlank();
+        String kw = hasKeyword ? keyword.trim() : null;
+        return selectPage(page, Wrappers.<ReconRecord>lambdaQuery()
+                .eq(date != null, ReconRecord::getReconDate, date)
+                .eq(status != null, ReconRecord::getStatus, status)
+                .and(hasKeyword, w -> w.like(ReconRecord::getReconId, kw)
+                        .or().like(ReconRecord::getChannelRef, kw)
+                        .or().like(ReconRecord::getIntentNo, kw)
+                        .or().like(ReconRecord::getChannelCode, kw))
+                .orderByDesc(ReconRecord::getId));
+    }
+
+    /**
+     * 差错单分页：只取未处理且非一致的记录，条件与总数交给库。
+     *
+     * @param keyword 交易单号/对账号，可空
+     * @param page    分页对象
+     * @return 分页结果
+     */
+    default com.baomidou.mybatisplus.core.metadata.IPage<ReconRecord> pageExceptions(
+            String keyword, com.baomidou.mybatisplus.extension.plugins.pagination.Page<ReconRecord> page) {
+        boolean hasKeyword = keyword != null && !keyword.isBlank();
+        String kw = hasKeyword ? keyword.trim() : null;
+        return selectPage(page, Wrappers.<ReconRecord>lambdaQuery()
+                .notIn(ReconRecord::getStatus, Enums.ReconStatus.MATCHED, Enums.ReconStatus.RESOLVED)
+                .and(hasKeyword, w -> w.like(ReconRecord::getIntentNo, kw)
+                        .or().like(ReconRecord::getReconId, kw)
+                        .or().like(ReconRecord::getChannelRef, kw))
+                .orderByDesc(ReconRecord::getId));
+    }
 }

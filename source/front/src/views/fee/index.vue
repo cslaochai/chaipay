@@ -111,10 +111,17 @@ async function loadDetails() {
 
 // ---------------------------------------------------------------- 账单
 const bills = ref([])
+const billPage = reactive({ total: 0, page: 1, size: 20 })
 const billForm = reactive({ merchantNo: '', from: '', to: '' })
 
 async function loadBills() {
-  bills.value = await feeApi.bills(billForm.merchantNo || undefined)
+  const res = await feeApi.billsPage({
+    merchantNo: billForm.merchantNo || undefined,
+    pageNum: billPage.page,
+    pageSize: billPage.size
+  })
+  bills.value = res.list || []
+  billPage.total = Number(res.total || 0)
 }
 
 async function generateBill() {
@@ -278,10 +285,15 @@ onMounted(async () => {
               <template #default="{ row }"><el-tag size="small" :type="statusType(row.status)">{{ statusText(row.status) }}</el-tag></template>
             </el-table-column>
           </el-table>
-          <el-pagination
-            class="mt-3" layout="total, prev, pager, next" :total="details.total"
-            :page-size="details.size" :current-page="details.page"
-            @current-change="p => { details.page = p; loadDetails() }" />
+          <div class="list-footer">
+            <ListPager
+              :current-page="details.page"
+              :page-size="details.size"
+              :total="details.total"
+              @current-change="p => { details.page = p; loadDetails() }"
+              :sizes="[]"
+            />
+          </div>
         </el-card>
       </el-tab-pane>
 
@@ -320,6 +332,15 @@ onMounted(async () => {
               <template #default="{ row }">{{ time(row.createdAt) }}</template>
             </el-table-column>
           </el-table>
+          <div class="list-footer">
+            <ListPager
+              :current-page="billPage.page"
+              :page-size="billPage.size"
+              :total="billPage.total"
+              @current-change="p => { billPage.page = p; loadBills() }"
+              @size-change="s => { billPage.size = s; billPage.page = 1; loadBills() }"
+            />
+          </div>
         </el-card>
       </el-tab-pane>
     </el-tabs>

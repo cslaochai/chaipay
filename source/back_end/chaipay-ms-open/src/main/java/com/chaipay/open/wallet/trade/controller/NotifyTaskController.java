@@ -59,6 +59,35 @@ public class NotifyTaskController {
         return ApiResult.ok(tasks.findRecent(parsed, Math.max(1, Math.min(500, limit))));
     }
 
+    /**
+     * 通知任务分页：服务端切页，total 是库里任务总数。
+     *
+     * @param state    任务状态，可空
+     * @param pageNum  页码
+     * @param pageSize 每页条数
+     * @return 分页结果
+     */
+    @GetMapping("/tasks/page")
+    @PreAuthorize("hasAuthority('notify:view')")
+    public ApiResult<com.chaipay.common.base.PageResult<ChaipayNotifyTask>> taskPage(
+            @RequestParam(required = false) String state,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        Enums.ChaipayNotifyStatus parsed = null;
+        if (state != null && !state.isBlank()) {
+            try {
+                parsed = Enums.ChaipayNotifyStatus.valueOf(state.trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                return ApiResult.ok(new com.chaipay.common.base.PageResult<>(List.of(), 0, pageNum, pageSize, 0));
+            }
+        }
+        int size = Math.max(1, Math.min(200, pageSize));
+        int no = Math.max(1, pageNum);
+        com.baomidou.mybatisplus.extension.plugins.pagination.Page<ChaipayNotifyTask> page =
+                new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(no, size);
+        return ApiResult.ok(com.chaipay.common.base.PageResult.of(tasks.page(parsed, page)));
+    }
+
     /** 人工重发：状态归 PENDING、尝试次数归零，交给 2 秒轮询的投递线程 */
     @PostMapping("/tasks/{id}/retry")
     @PreAuthorize("hasAuthority('notify:retry')")
@@ -88,6 +117,35 @@ public class NotifyTaskController {
                 .filter(e -> status == null || status.isBlank() || e.getStatus().name().equalsIgnoreCase(status))
                 .limit(Math.max(1, Math.min(500, limit)))
                 .toList());
+    }
+
+    /**
+     * 外盒事件分页：事件表随交易持续增长，不能固定只取最近 50 条。
+     *
+     * @param status   事件状态，可空
+     * @param pageNum  页码
+     * @param pageSize 每页条数
+     * @return 分页结果
+     */
+    @GetMapping("/outbox/page")
+    @PreAuthorize("hasAuthority('notify:view')")
+    public ApiResult<com.chaipay.common.base.PageResult<OutboxEvent>> outboxPage(
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        Enums.OutboxStatus parsed = null;
+        if (status != null && !status.isBlank()) {
+            try {
+                parsed = Enums.OutboxStatus.valueOf(status.trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                return ApiResult.ok(new com.chaipay.common.base.PageResult<>(List.of(), 0, pageNum, pageSize, 0));
+            }
+        }
+        int size = Math.max(1, Math.min(200, pageSize));
+        int no = Math.max(1, pageNum);
+        com.baomidou.mybatisplus.extension.plugins.pagination.Page<OutboxEvent> page =
+                new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(no, size);
+        return ApiResult.ok(com.chaipay.common.base.PageResult.of(outbox.page(parsed, page)));
     }
 
     /** 重发 outbox 事件：清空发送时间、状态回 PENDING，轮询器下一轮会重新投递 */

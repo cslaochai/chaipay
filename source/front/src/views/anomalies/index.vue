@@ -1,16 +1,18 @@
 <script setup>
-import { onMounted, reactive, ref, computed } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import api from '@/api'
 import DetailDialog from '@/components/DetailDialog.vue'
 import PaymentDetailDialog from '@/components/PaymentDetailDialog.vue'
-import { PAGE_SIZES } from '@/lib/pagination'
-import { usePager } from '@/lib/usePager'
 import { amount, statusText, statusType, time, channelName, countryText, currencyText, intentTail } from '@/lib/format'
 
+/** 异常池：服务端分页，total 是时间范围内全部待处理笔数 */
 const loading = ref(false)
 const data = ref([])
 const counts = ref({})
 const summaryTotal = ref(0)
+const page = ref(1)
+const size = ref(20)
+const total = ref(0)
 const filter = reactive({ hours: 24, type: '' })
 
 const TYPES = {
@@ -19,8 +21,6 @@ const TYPES = {
   UNCAPPED: { text: '已授权未收款', type: 'warning' },
   REFUND_FAILED: { text: '退款失败', type: 'danger' }
 }
-
-const { page, size, total, rows } = usePager(data)
 
 const detail = reactive({ open: false, subject: '', subtitle: '', status: null, fields: [], intentNo: '' })
 const payDialog = reactive({ open: false, intentNo: '' })
@@ -59,24 +59,36 @@ function count(t) {
 async function load() {
   loading.value = true
   try {
-    const res = await api.anomalies(filter.hours, filter.type)
+    const res = await api.anomalies({ hours: filter.hours, type: filter.type, pageNum: page.value, pageSize: size.value })
     data.value = res.rows || []
     counts.value = res.counts || {}
     summaryTotal.value = Number(res.total || 0)
-    page.value = 1
+    total.value = summaryTotal.value
   } finally {
     loading.value = false
   }
 }
 
 function search() {
+  page.value = 1
+  load()
+}
+
+function changePage(p) {
+  page.value = p
+  load()
+}
+
+function changeSize(s) {
+  size.value = s
+  page.value = 1
   load()
 }
 
 function reset() {
   filter.hours = 24
   filter.type = ''
-  load()
+  search()
 }
 
 function openPayment(intentNo) {
@@ -141,11 +153,9 @@ onMounted(load)
     <el-card class="table-card" shadow="never">
       <div class="card-head">
         <h3>待处理清单</h3>
-        <span class="hint">
-          时间范围内共 {{ summaryTotal }} 笔待处理<template v-if="summaryTotal > data.length">，列表展示最早滞留的 {{ data.length }} 笔</template>
-        </span>
+        <span class="hint">时间范围内共 {{ summaryTotal }} 笔待处理</span>
       </div>
-      <el-table v-loading="loading" :data="rows" size="small" stripe>
+      <el-table v-loading="loading" :data="data" size="small" stripe>
         <el-table-column label="类型" width="120">
           <template #default="{ row }">
             <el-tag size="small" :type="typeTag(row.type)">{{ typeText(row.type) }}</el-tag>
@@ -186,13 +196,12 @@ onMounted(load)
         </el-table-column>
       </el-table>
       <div class="list-footer">
-        <el-pagination
-          v-model:current-page="page"
-          v-model:page-size="size"
-          :page-sizes="PAGE_SIZES"
+        <ListPager
+          :current-page="page"
+          :page-size="size"
           :total="total"
-          background
-          layout="total, sizes, prev, pager, next, jumper"
+          @current-change="changePage"
+          @size-change="changeSize"
         />
       </div>
     </el-card>

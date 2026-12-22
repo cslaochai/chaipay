@@ -30,6 +30,11 @@ public interface RefundRepository extends BaseRepository<Refund> {
         return selectList(Wrappers.<Refund>lambdaQuery().orderByDesc(Refund::getId));
     }
 
+    /** 按退款单号取单，审批执行与驳回都靠它回查。 */
+    default Refund findByRefundNo(String refundNo) {
+        return selectOne(Wrappers.<Refund>lambdaQuery().eq(Refund::getRefundNo, refundNo));
+    }
+
     /** 商户端列表：只看自己的退款。 */
     default List<Refund> findByMerchantNoOrderByIdDesc(String merchantNo) {
         return selectList(Wrappers.<Refund>lambdaQuery()
@@ -55,9 +60,10 @@ public interface RefundRepository extends BaseRepository<Refund> {
                 .last("LIMIT " + limit));
     }
 
-    /** 看板：时间窗口内的退款笔数，库内计数。 */
+    /** 看板：时间窗口内真正退出去的钱，待审批的 CREATED 单不算退款笔数。 */
     default long countCreatedBetween(LocalDateTime from, LocalDateTime to) {
         Long total = selectCount(Wrappers.<Refund>lambdaQuery()
+                .eq(Refund::getStatus, Enums.RefundStatus.SUCCEEDED)
                 .ge(Refund::getCreatedAt, from)
                 .lt(Refund::getCreatedAt, to));
         return total == null ? 0L : total;
@@ -85,10 +91,10 @@ public interface RefundRepository extends BaseRepository<Refund> {
                 .orderByDesc(Refund::getId));
     }
 
-    /** 日对账单：按币种汇总退款笔数与退款金额。 */
+    /** 日对账单：按币种汇总退款笔数与退款金额，只算已成功的退款。 */
     @Select("SELECT currency AS currency, COUNT(*) AS refundCount, "
             + "COALESCE(SUM(amount_minor), 0) AS refundMinor FROM refund "
-            + "WHERE created_at >= #{from} AND created_at < #{to} GROUP BY currency")
+            + "WHERE status = 'SUCCEEDED' AND created_at >= #{from} AND created_at < #{to} GROUP BY currency")
     List<Map<String, Object>> billRefundTotals(@Param("from") LocalDateTime from,
                                                @Param("to") LocalDateTime to);
 
@@ -119,7 +125,7 @@ public interface RefundRepository extends BaseRepository<Refund> {
      */
     @org.apache.ibatis.annotations.Select("SELECT COUNT(*) AS cnt, "
             + "COALESCE(SUM(settle_amount_minor), 0) AS amount FROM refund "
-            + "WHERE merchant_no = #{merchantNo} AND created_at >= #{since}")
+            + "WHERE merchant_no = #{merchantNo} AND status = 'SUCCEEDED' AND created_at >= #{since}")
     Map<String, Object> summarizeSince(@Param("merchantNo") String merchantNo,
                                        @Param("since") LocalDateTime since);
 

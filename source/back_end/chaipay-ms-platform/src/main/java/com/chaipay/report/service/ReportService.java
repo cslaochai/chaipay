@@ -95,6 +95,22 @@ public class ReportService implements ApplicationRunner {
     }
 
     /**
+     * 下载中心分页：报表实例会随每次生成增长，按页取。
+     *
+     * @param pageNum  页码
+     * @param pageSize 每页条数
+     * @return 分页结果
+     */
+    public com.chaipay.common.base.PageResult<ReportInstance> instancesPage(int pageNum, int pageSize) {
+        int size = Math.max(1, Math.min(200, pageSize));
+        int no = Math.max(1, pageNum);
+        com.baomidou.mybatisplus.extension.plugins.pagination.Page<ReportInstance> page =
+                new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(no, size);
+        return com.chaipay.common.base.PageResult.of(instances.selectPage(page,
+                Wrappers.<ReportInstance>lambdaQuery().orderByDesc(ReportInstance::getId)));
+    }
+
+    /**
      * 生成报表：先建实例再落盘，失败会留一条 FAILED 记录，方便排查。
      *
      * @param templateNo 模板号

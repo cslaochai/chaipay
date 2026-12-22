@@ -11,5 +11,6 @@ export default {
   snapshots: (merchantNo) => request.get('/fee/snapshots', { params: { merchantNo } }),
   price: (intentNo) => request.post(`/fee/price/${intentNo}`, {}),
   bills: (merchantNo) => request.get('/fee/bills', { params: { merchantNo } }),
+  billsPage: (params) => request.get('/fee/bills/page', { params }),
   generateBill: (merchantNo, from, to) => request.post('/fee/bills', null, { params: { merchantNo, from, to } })
 }

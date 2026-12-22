@@ -680,7 +680,7 @@ public class ChaipayTrafficSimulator {
         int roll = random.nextInt(100);
         String status = roll < 40 ? "OPEN" : roll < 70 ? "PROCESSING" : roll < 90 ? "RESOLVED" : "CLOSED";
         String title = TICKET_TITLES[random.nextInt(TICKET_TITLES.length)];
-        String priority = pick("HIGH", "NORMAL", "NORMAL", "LOW");
+        String priority = pick("P1", "P2", "P2", "P3");
         String assignee = "OPEN".equals(status) ? null : "客服-林悦";
         LocalDateTime resolved = ("RESOLVED".equals(status) || "CLOSED".equals(status))
                 ? at.plusHours(3 + random.nextInt(40)) : null;

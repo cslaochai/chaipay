@@ -130,13 +130,12 @@ onMounted(load)
       </el-table>
 
       <div class="list-footer">
-        <el-pagination
+        <ListPager
           v-model:current-page="query.pageNum"
           :page-size="query.pageSize"
           :total="total"
-          background
-          layout="total, prev, pager, next"
           @current-change="load"
+          :sizes="[]"
         />
       </div>
     </el-card>

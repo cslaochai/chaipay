@@ -30,4 +30,24 @@ public class LoginLogService {
                         l.getUserAgent(), l.getResult(), l.getMessage(), l.getLoggedAt()))
                 .toList();
     }
+
+    /**
+     * 登录日志分页：不再固定截 200 条。
+     *
+     * @param username 账号关键字，可空
+     * @param result   登录结果，可空
+     * @param pageNum  页码
+     * @param pageSize 每页条数
+     * @return 分页结果
+     */
+    public com.chaipay.common.base.PageResult<LoginLogVO> page(String username, String result,
+                                                               int pageNum, int pageSize) {
+        int size = Math.max(1, Math.min(200, pageSize));
+        int no = Math.max(1, pageNum);
+        com.baomidou.mybatisplus.extension.plugins.pagination.Page<com.chaipay.auth.entity.SysLoginLog> page =
+                new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(no, size);
+        return com.chaipay.common.base.PageResult.of(loginLogs.page(username, result, page), l ->
+                new LoginLogVO(l.getId(), l.getLogNo(), l.getUsername(), l.getIp(),
+                        l.getUserAgent(), l.getResult(), l.getMessage(), l.getLoggedAt()));
+    }
 }

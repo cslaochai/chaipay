@@ -2,17 +2,17 @@
 import { ref, reactive, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
-import api from '@/api'
+import disputeApi from '@/api/dispute'
 import DetailDialog from '@/components/DetailDialog.vue'
-import { PAGE_SIZES } from '@/lib/pagination'
-import { usePager } from '@/lib/usePager'
 import { amount, statusText, statusType, time, currencyText, currencyFull } from '@/lib/format'
 
 const route = useRoute()
-const list = ref([])
+const rows = ref([])
+const total = ref(0)
+const page = ref(1)
+const size = ref(20)
 const loading = ref(false)
-const intentFilter = ref('')
-const { page, size, total, rows } = usePager(list)
+const filter = reactive({ status: '', keyword: '' })
 const dialog = reactive({ open: false, intentNo: '', reasonCode: '4855', submitting: false })
 
 const detail = reactive({ open: false, subject: '', subtitle: '', status: null, fields: [] })
@@ -46,23 +46,44 @@ const reasonCodes = [
 async function load() {
   loading.value = true
   try {
-    const data = await api.disputes()
-    list.value = intentFilter.value ? data.filter(d => d.intentNo === intentFilter.value) : data
-    page.value = 1
+    const params = { pageNum: page.value, pageSize: size.value }
+    if (filter.status) params.status = filter.status
+    if (filter.keyword) params.keyword = filter.keyword.trim()
+    const res = await disputeApi.page(params)
+    rows.value = res.list || []
+    total.value = Number(res.total || 0)
   } finally {
     loading.value = false
   }
 }
 
-function clearFilter() {
-  intentFilter.value = ''
+function search() {
+  page.value = 1
+  load()
+}
+
+function reset() {
+  filter.status = ''
+  filter.keyword = ''
+  page.value = 1
+  load()
+}
+
+function changePage(p) {
+  page.value = p
+  load()
+}
+
+function changeSize(s) {
+  size.value = s
+  page.value = 1
   load()
 }
 
 async function open() {
   dialog.submitting = true
   try {
-    await api.openDispute(dialog.intentNo, dialog.reasonCode)
+    await disputeApi.open(dialog.intentNo, dialog.reasonCode)
     dialog.open = false
     await load()
   } finally {
@@ -75,17 +96,17 @@ async function evidence(row) {
     confirmButtonText: '提交',
     cancelButtonText: '取消'
   })
-  await api.submitEvidence(row.disputeNo, value || 'shipment proof')
+  await disputeApi.evidence(row.disputeNo, value || 'shipment proof')
   await load()
 }
 
 async function judge(row, won) {
-  await api.resolveDispute(row.disputeNo, won)
+  await disputeApi.resolve(row.disputeNo, won)
   await load()
 }
 
 onMounted(() => {
-  if (route.query.intentNo) intentFilter.value = String(route.query.intentNo)
+  if (route.query.intentNo) filter.keyword = String(route.query.intentNo)
   load()
 })
 </script>
@@ -101,12 +122,22 @@ onMounted(() => {
     <el-card class="query-card mb-3" shadow="never">
       <div class="query-row">
         <el-form :inline="true" @submit.prevent>
-          <el-form-item label="交易单号">
-            <el-input v-model="intentFilter" clearable style="width: 240px" @keyup.enter="load" />
+          <el-form-item label="争议 / 交易 / 商户">
+            <el-input v-model="filter.keyword" clearable placeholder="争议号、交易单号或商户号" style="width: 240px" @keyup.enter="search" />
+          </el-form-item>
+          <el-form-item label="状态">
+            <el-select v-model="filter.status" clearable placeholder="全部状态" style="width: 160px" @change="search">
+              <el-option label="预警" value="WARNING" />
+              <el-option label="已开正式拒付" value="CHARGEBACK_OPENED" />
+              <el-option label="已举证" value="EVIDENCE_SUBMITTED" />
+              <el-option label="胜诉" value="WON" />
+              <el-option label="败诉" value="LOST" />
+              <el-option label="已接受" value="ACCEPTED" />
+            </el-select>
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" :loading="loading" @click="load">查询</el-button>
-            <el-button @click="clearFilter">重置</el-button>
+            <el-button type="primary" :loading="loading" @click="search">查询</el-button>
+            <el-button @click="reset">重置</el-button>
           </el-form-item>
         </el-form>
         <div class="query-actions">
@@ -140,7 +171,7 @@ onMounted(() => {
           <template #default="{ row }"><span class="muted">{{ time(row.evidenceDeadline) }}</span></template>
         </el-table-column>
         <el-table-column prop="note" label="备注" min-width="160" show-overflow-tooltip />
-        <el-table-column label="操作" width="260">
+        <el-table-column label="操作" width="260" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click="showDetail(row)">详情</el-button>
             <el-button v-if="row.status === 'CHARGEBACK_OPENED'" v-perm="'dispute:operate'" link type="primary" size="small" @click="evidence(row)">举证</el-button>
@@ -152,13 +183,12 @@ onMounted(() => {
         </el-table-column>
       </el-table>
       <div class="list-footer">
-        <el-pagination
-          v-model:current-page="page"
-          v-model:page-size="size"
-          :page-sizes="PAGE_SIZES"
+        <ListPager
+          :current-page="page"
+          :page-size="size"
           :total="total"
-          background
-          layout="total, sizes, prev, pager, next, jumper"
+          @current-change="changePage"
+          @size-change="changeSize"
         />
       </div>
     </el-card>
@@ -191,4 +221,3 @@ onMounted(() => {
     />
   </div>
 </template>
-

@@ -4,27 +4,28 @@ import { ElMessage } from 'element-plus'
 import notifyApi from '@/api/notify'
 import DetailDialog from '@/components/DetailDialog.vue'
 import PaymentDetailDialog from '@/components/PaymentDetailDialog.vue'
-import { PAGE_SIZES } from '@/lib/pagination'
-import { usePager } from '@/lib/usePager'
 import { statusText, statusType, time, notifyEventText } from '@/lib/format'
 
 const tab = ref('tasks')
 const loading = ref(false)
 const payDialog = reactive({ open: false, intentNo: '' })
-const taskList = ref([])
-const eventList = ref([])
-const idemList = ref([])
+/** 三张表各自服务端分页：tab 上的数字取真实总数，不再取当前页条数 */
+const taskRows = ref([])
+const eventRows = ref([])
+const idemRows = ref([])
+const taskPage = ref(1)
+const taskSize = ref(20)
+const taskTotal = ref(0)
+const eventPage = ref(1)
+const eventSize = ref(20)
+const eventTotal = ref(0)
+const idemPage = ref(1)
+const idemSize = ref(20)
+const idemTotal = ref(0)
 
-const taskFilter = reactive({ state: '', limit: 200 })
-const eventFilter = reactive({ status: '', limit: 200 })
-const idemFilter = reactive({ merchantNo: '', limit: 200 })
-
-const taskPager = usePager(taskList)
-const eventPager = usePager(eventList)
-const idemPager = usePager(idemList)
-const { page: taskPage, size: taskSize, total: taskTotal, rows: taskRows } = taskPager
-const { page: eventPage, size: eventSize, total: eventTotal, rows: eventRows } = eventPager
-const { page: idemPage, size: idemSize, total: idemTotal, rows: idemRows } = idemPager
+const taskFilter = reactive({ state: '' })
+const eventFilter = reactive({ status: '' })
+const idemFilter = reactive({ merchantNo: '' })
 
 const detail = reactive({ open: false, title: '详情', subject: '', subtitle: '', status: null, fields: [] })
 
@@ -82,10 +83,11 @@ function showIdem(row) {
 async function loadTasks() {
   loading.value = true
   try {
-    const params = { limit: taskFilter.limit }
+    const params = { pageNum: taskPage.value, pageSize: taskSize.value }
     if (taskFilter.state) params.state = taskFilter.state
-    taskList.value = await notifyApi.tasks(params)
-    taskPager.page.value = 1
+    const res = await notifyApi.taskPage(params)
+    taskRows.value = res.list || []
+    taskTotal.value = Number(res.total || 0)
   } finally {
     loading.value = false
   }
@@ -94,10 +96,11 @@ async function loadTasks() {
 async function loadEvents() {
   loading.value = true
   try {
-    const params = { limit: eventFilter.limit }
+    const params = { pageNum: eventPage.value, pageSize: eventSize.value }
     if (eventFilter.status) params.status = eventFilter.status
-    eventList.value = await notifyApi.outbox(params)
-    eventPager.page.value = 1
+    const res = await notifyApi.outboxPage(params)
+    eventRows.value = res.list || []
+    eventTotal.value = Number(res.total || 0)
   } finally {
     loading.value = false
   }
@@ -106,20 +109,76 @@ async function loadEvents() {
 async function loadIdem() {
   loading.value = true
   try {
-    const params = { limit: idemFilter.limit }
+    const params = { pageNum: idemPage.value, pageSize: idemSize.value }
     if (idemFilter.merchantNo) params.merchantNo = idemFilter.merchantNo.trim()
-    idemList.value = await notifyApi.idem(params)
-    idemPager.page.value = 1
+    const res = await notifyApi.idemPage(params)
+    idemRows.value = res.list || []
+    idemTotal.value = Number(res.total || 0)
   } finally {
     loading.value = false
   }
 }
 
+/** 查询：条件变了回第一页 */
+function searchTasks() {
+  taskPage.value = 1
+  loadTasks()
+}
+
+function searchEvents() {
+  eventPage.value = 1
+  loadEvents()
+}
+
+function searchIdem() {
+  idemPage.value = 1
+  loadIdem()
+}
+
+function changeTaskPage(p) {
+  taskPage.value = p
+  loadTasks()
+}
+
+function changeTaskSize(s) {
+  taskSize.value = s
+  taskPage.value = 1
+  loadTasks()
+}
+
+function changeEventPage(p) {
+  eventPage.value = p
+  loadEvents()
+}
+
+function changeEventSize(s) {
+  eventSize.value = s
+  eventPage.value = 1
+  loadEvents()
+}
+
+function changeIdemPage(p) {
+  idemPage.value = p
+  loadIdem()
+}
+
+function changeIdemSize(s) {
+  idemSize.value = s
+  idemPage.value = 1
+  loadIdem()
+}
+
 function resetFilter() {
-  if (tab.value === 'tasks') taskFilter.state = ''
-  else if (tab.value === 'outbox') eventFilter.status = ''
-  else idemFilter.merchantNo = ''
-  load()
+  if (tab.value === 'tasks') {
+    taskFilter.state = ''
+    searchTasks()
+  } else if (tab.value === 'outbox') {
+    eventFilter.status = ''
+    searchEvents()
+  } else {
+    idemFilter.merchantNo = ''
+    searchIdem()
+  }
 }
 
 async function load() {
@@ -165,20 +224,20 @@ onMounted(load)
       <div class="query-row">
         <el-form :inline="true" @submit.prevent>
           <el-form-item v-if="tab === 'tasks'" label="状态">
-            <el-select v-model="taskFilter.state" clearable placeholder="全部状态" style="width: 160px" @change="loadTasks">
+            <el-select v-model="taskFilter.state" clearable placeholder="全部状态" style="width: 160px" @change="searchTasks">
               <el-option label="待投递" value="PENDING" />
               <el-option label="已成功" value="SUCCESS" />
               <el-option label="已失败" value="FAILED" />
             </el-select>
           </el-form-item>
           <el-form-item v-else-if="tab === 'outbox'" label="状态">
-            <el-select v-model="eventFilter.status" clearable placeholder="全部状态" style="width: 160px" @change="loadEvents">
+            <el-select v-model="eventFilter.status" clearable placeholder="全部状态" style="width: 160px" @change="searchEvents">
               <el-option label="待投递" value="PENDING" />
               <el-option label="已投递" value="SENT" />
             </el-select>
           </el-form-item>
           <el-form-item v-else label="商户号">
-            <el-input v-model="idemFilter.merchantNo" clearable style="width: 220px" @keyup.enter="loadIdem" />
+            <el-input v-model="idemFilter.merchantNo" clearable style="width: 220px" @keyup.enter="searchIdem" />
           </el-form-item>
           <el-form-item>
             <el-button type="primary" :loading="loading" @click="load">查询</el-button>
@@ -190,7 +249,7 @@ onMounted(load)
 
     <el-card class="table-card tabs-card" shadow="never">
       <el-tabs v-model="tab" @tab-change="onTabChange">
-        <el-tab-pane :label="`通知任务（${taskList.length}）`" name="tasks">
+        <el-tab-pane :label="`通知任务（${taskTotal}）`" name="tasks">
           <el-table v-loading="loading" :data="taskRows" size="small" stripe>
             <el-table-column prop="id" label="任务ID" width="90" />
             <el-table-column class-name="font-mono no-cell" prop="tradeNo" label="网关交易号" min-width="220" />
@@ -215,18 +274,17 @@ onMounted(load)
             </el-table-column>
           </el-table>
           <div class="list-footer">
-            <el-pagination
-              v-model:current-page="taskPage"
-              v-model:page-size="taskSize"
-              :page-sizes="PAGE_SIZES"
+            <ListPager
+              :current-page="taskPage"
+              :page-size="taskSize"
               :total="taskTotal"
-              background
-              layout="total, sizes, prev, pager, next, jumper"
+              @current-change="changeTaskPage"
+              @size-change="changeTaskSize"
             />
           </div>
         </el-tab-pane>
 
-        <el-tab-pane :label="`事件投递（${eventList.length}）`" name="outbox">
+        <el-tab-pane :label="`事件投递（${eventTotal}）`" name="outbox">
           <el-table v-loading="loading" :data="eventRows" size="small" stripe>
             <el-table-column class-name="font-mono no-cell" prop="eventId" label="事件ID" min-width="220" />
             <el-table-column label="事件类型" width="180">
@@ -260,18 +318,17 @@ onMounted(load)
             </el-table-column>
           </el-table>
           <div class="list-footer">
-            <el-pagination
-              v-model:current-page="eventPage"
-              v-model:page-size="eventSize"
-              :page-sizes="PAGE_SIZES"
+            <ListPager
+              :current-page="eventPage"
+              :page-size="eventSize"
               :total="eventTotal"
-              background
-              layout="total, sizes, prev, pager, next, jumper"
+              @current-change="changeEventPage"
+              @size-change="changeEventSize"
             />
           </div>
         </el-tab-pane>
 
-        <el-tab-pane :label="`幂等记录（${idemList.length}）`" name="idem">
+        <el-tab-pane :label="`幂等记录（${idemTotal}）`" name="idem">
           <el-table v-loading="loading" :data="idemRows" size="small" stripe>
             <el-table-column prop="merchantNo" label="商户号" width="150" />
             <el-table-column class-name="font-mono no-cell" prop="idemKey" label="幂等键" min-width="230" />
@@ -302,13 +359,12 @@ onMounted(load)
             </el-table-column>
           </el-table>
           <div class="list-footer">
-            <el-pagination
-              v-model:current-page="idemPage"
-              v-model:page-size="idemSize"
-              :page-sizes="PAGE_SIZES"
+            <ListPager
+              :current-page="idemPage"
+              :page-size="idemSize"
               :total="idemTotal"
-              background
-              layout="total, sizes, prev, pager, next, jumper"
+              @current-change="changeIdemPage"
+              @size-change="changeIdemSize"
             />
           </div>
         </el-tab-pane>

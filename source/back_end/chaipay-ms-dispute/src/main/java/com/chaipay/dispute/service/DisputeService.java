@@ -166,6 +166,32 @@ public class DisputeService {
         return repository.findAllByOrderByIdDesc();
     }
 
+    /**
+     * 案件分页。
+     *
+     * @param status   状态，可空
+     * @param keyword  关键字，可空
+     * @param pageNum  页码
+     * @param pageSize 每页条数
+     * @return 分页结果
+     */
+    public com.chaipay.common.base.PageResult<Dispute> page(String status, String keyword,
+                                                            int pageNum, int pageSize) {
+        com.chaipay.common.enums.Enums.DisputeStatus parsed = null;
+        if (status != null && !status.isBlank()) {
+            try {
+                parsed = com.chaipay.common.enums.Enums.DisputeStatus.valueOf(status.trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                return new com.chaipay.common.base.PageResult<>(List.of(), 0, pageNum, pageSize, 0);
+            }
+        }
+        int size = Math.max(1, Math.min(200, pageSize));
+        int no = Math.max(1, pageNum);
+        com.baomidou.mybatisplus.extension.plugins.pagination.Page<Dispute> page =
+                new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(no, size);
+        return com.chaipay.common.base.PageResult.of(repository.page(parsed, keyword, page));
+    }
+
     /** 按案件号取案件，不存在抛 404。 */
     private Dispute require(String disputeNo) {
         return repository.findByDisputeNo(disputeNo)

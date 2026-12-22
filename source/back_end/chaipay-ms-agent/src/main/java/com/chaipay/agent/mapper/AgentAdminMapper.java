@@ -30,7 +30,7 @@ public interface AgentAdminMapper {
             """)
     List<Map<String, Object>> listAgents();
 
-    /** 名下商户：按绑定关系分页，带商户名/地区/状态与代理名。 */
+    /** 名下商户：按绑定关系分页，带商户名/地区/状态与代理名。分页交给 MyBatis-Plus 插件生成 LIMIT 与 COUNT。 */
     @Select("""
             <script>
             SELECT r.agent_no AS agentNo, a.agent_name AS agentName, r.merchant_no AS merchantNo,
@@ -45,29 +45,14 @@ public interface AgentAdminMapper {
               AND (m.merchant_no LIKE #{keyword} OR m.name LIKE #{keyword})
             </if>
             ORDER BY r.bind_at DESC, r.id DESC
-            LIMIT #{offset}, #{size}
             </script>
             """)
-    List<Map<String, Object>> pageMerchants(@Param("agentNo") String agentNo,
-                                            @Param("keyword") String keyword,
-                                            @Param("offset") int offset,
-                                            @Param("size") int size);
+    com.baomidou.mybatisplus.core.metadata.IPage<Map<String, Object>> pageMerchants(
+            com.baomidou.mybatisplus.core.metadata.IPage<Map<String, Object>> page,
+            @Param("agentNo") String agentNo,
+            @Param("keyword") String keyword);
 
-    /** 名下商户总数。 */
-    @Select("""
-            <script>
-            SELECT COUNT(*) FROM agent_merchant_rel r
-            LEFT JOIN merchant m ON m.merchant_no = r.merchant_no
-            WHERE r.status = 'ACTIVE'
-            <if test="agentNo != null and agentNo != ''">AND r.agent_no = #{agentNo}</if>
-            <if test="keyword != null and keyword != ''">
-              AND (m.merchant_no LIKE #{keyword} OR m.name LIKE #{keyword})
-            </if>
-            </script>
-            """)
-    long countMerchants(@Param("agentNo") String agentNo, @Param("keyword") String keyword);
-
-    /** 分佣明细：按业务日期倒序，带商户名与代理名。 */
+    /** 分佣明细：按业务日期倒序，带商户名与代理名。分页交给 MyBatis-Plus 插件。 */
     @Select("""
             <script>
             SELECT c.agent_no AS agentNo, a.agent_name AS agentName, c.commission_no AS commissionNo,
@@ -82,29 +67,15 @@ public interface AgentAdminMapper {
             <if test="status != null and status != ''">AND c.status = #{status}</if>
             <if test="merchantNo != null and merchantNo != ''">AND c.merchant_no = #{merchantNo}</if>
             ORDER BY c.biz_date DESC, c.id DESC
-            LIMIT #{offset}, #{size}
             </script>
             """)
-    List<Map<String, Object>> pageCommissions(@Param("agentNo") String agentNo,
-                                              @Param("status") String status,
-                                              @Param("merchantNo") String merchantNo,
-                                              @Param("offset") int offset,
-                                              @Param("size") int size);
+    com.baomidou.mybatisplus.core.metadata.IPage<Map<String, Object>> pageCommissions(
+            com.baomidou.mybatisplus.core.metadata.IPage<Map<String, Object>> page,
+            @Param("agentNo") String agentNo,
+            @Param("status") String status,
+            @Param("merchantNo") String merchantNo);
 
-    /** 分佣明细总数。 */
-    @Select("""
-            <script>
-            SELECT COUNT(*) FROM agent_commission c WHERE 1 = 1
-            <if test="agentNo != null and agentNo != ''">AND c.agent_no = #{agentNo}</if>
-            <if test="status != null and status != ''">AND c.status = #{status}</if>
-            <if test="merchantNo != null and merchantNo != ''">AND c.merchant_no = #{merchantNo}</if>
-            </script>
-            """)
-    long countCommissions(@Param("agentNo") String agentNo,
-                          @Param("status") String status,
-                          @Param("merchantNo") String merchantNo);
-
-    /** 代理结算单：按周期倒序。 */
+    /** 代理结算单：按周期倒序。分页交给 MyBatis-Plus 插件。 */
     @Select("""
             <script>
             SELECT s.agent_no AS agentNo, a.agent_name AS agentName, s.settle_no AS settleNo,
@@ -116,21 +87,10 @@ public interface AgentAdminMapper {
             <if test="agentNo != null and agentNo != ''">AND s.agent_no = #{agentNo}</if>
             <if test="status != null and status != ''">AND s.status = #{status}</if>
             ORDER BY s.period_end DESC, s.id DESC
-            LIMIT #{offset}, #{size}
             </script>
             """)
-    List<Map<String, Object>> pageSettles(@Param("agentNo") String agentNo,
-                                          @Param("status") String status,
-                                          @Param("offset") int offset,
-                                          @Param("size") int size);
-
-    /** 代理结算单总数。 */
-    @Select("""
-            <script>
-            SELECT COUNT(*) FROM agent_settle s WHERE 1 = 1
-            <if test="agentNo != null and agentNo != ''">AND s.agent_no = #{agentNo}</if>
-            <if test="status != null and status != ''">AND s.status = #{status}</if>
-            </script>
-            """)
-    long countSettles(@Param("agentNo") String agentNo, @Param("status") String status);
+    com.baomidou.mybatisplus.core.metadata.IPage<Map<String, Object>> pageSettles(
+            com.baomidou.mybatisplus.core.metadata.IPage<Map<String, Object>> page,
+            @Param("agentNo") String agentNo,
+            @Param("status") String status);
 }

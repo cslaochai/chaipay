@@ -2,7 +2,6 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import riskRuleApi from '@/api/riskRule'
-import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
 import { hasPerm } from '@/lib/auth'
 import { riskActionText, riskActionType, riskRuleGroupText, time } from '@/lib/format'
@@ -213,13 +212,10 @@ onMounted(load)
         </el-table-column>
       </el-table>
       <div class="list-footer">
-        <el-pagination
+        <ListPager
           v-model:current-page="page"
           v-model:page-size="size"
-          :page-sizes="PAGE_SIZES"
           :total="total"
-          background
-          layout="total, sizes, prev, pager, next, jumper"
         />
       </div>
     </el-card>

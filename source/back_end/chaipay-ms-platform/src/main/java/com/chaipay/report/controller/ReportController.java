@@ -59,6 +59,21 @@ public class ReportController {
     }
 
     /**
+     * 下载中心分页。
+     *
+     * @param pageNum  页码
+     * @param pageSize 每页条数
+     * @return 分页结果
+     */
+    @GetMapping("/instances/page")
+    @PreAuthorize("hasAuthority('report:view')")
+    public ApiResult<com.chaipay.common.base.PageResult<ReportInstance>> instancesPage(
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        return ApiResult.ok(service.instancesPage(pageNum, pageSize));
+    }
+
+    /**
      * 生成报表：按模板与日期区间出 CSV。
      *
      * @param templateNo 模板号

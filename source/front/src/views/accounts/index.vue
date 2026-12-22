@@ -5,6 +5,9 @@ import accountApi from '@/api/account'
 import { amount, decimals, statusText, statusType, time, rechargeChannelText, currencyFull, currencyText } from '@/lib/format'
 
 const accounts = ref([])
+const accountTotal = ref(0)
+const accountPage = ref(1)
+const accountSize = ref(20)
 const selected = ref(null)
 const accountKeyword = ref('')
 const accountSummary = reactive({ cnt: 0, available: 0, frozen: 0 })
@@ -38,7 +41,13 @@ const TxnBiz = {
 async function loadAccounts() {
   loading.accounts = true
   try {
-    accounts.value = await accountApi.accounts({ keyword: accountKeyword.value || undefined, limit: 100 })
+    const res = await accountApi.accountsPage({
+      keyword: accountKeyword.value || undefined,
+      pageNum: accountPage.value,
+      pageSize: accountSize.value
+    })
+    accounts.value = res.list || []
+    accountTotal.value = Number(res.total || 0)
     if (!selected.value && accounts.value.length) {
       await pick(accounts.value[0])
     } else if (selected.value) {
@@ -47,6 +56,22 @@ async function loadAccounts() {
   } finally {
     loading.accounts = false
   }
+}
+
+function searchAccounts() {
+  accountPage.value = 1
+  loadAccounts()
+}
+
+function changeAccountPage(p) {
+  accountPage.value = p
+  loadAccounts()
+}
+
+function changeAccountSize(s) {
+  accountSize.value = s
+  accountPage.value = 1
+  loadAccounts()
 }
 
 /** 总量与余额合计走汇总接口：列表只下发一屏，统计口径仍要全量 */
@@ -243,15 +268,15 @@ onMounted(async () => {
                 clearable
                 placeholder="账户号 / 商户号 / 主体名"
                 style="width: 180px"
-                @keyup.enter="loadAccounts"
-                @clear="loadAccounts"
+                @keyup.enter="searchAccounts"
+                @clear="searchAccounts"
               />
-              <el-button size="small" :loading="loading.accounts" @click="loadAccounts">查询</el-button>
+              <el-button size="small" :loading="loading.accounts" @click="searchAccounts">查询</el-button>
             </div>
           </div>
           <p class="hint" style="margin: 0 0 8px">
-            共 {{ accountSummary.cnt }} 户，余额合计
-            {{ amount(accountSummary.available + accountSummary.frozen, 'CNY') }} 元 · 列表显示前
+            共 {{ accountTotal }} 户，余额合计
+            {{ amount(accountSummary.available + accountSummary.frozen, 'CNY') }} 元 · 当前页
             {{ accounts.length }} 户
           </p>
           <el-table :data="accounts" size="small" height="520" highlight-current-row>
@@ -284,6 +309,15 @@ onMounted(async () => {
               </template>
             </el-table-column>
           </el-table>
+          <div class="list-footer">
+            <ListPager
+              :current-page="accountPage"
+              :page-size="accountSize"
+              :total="accountTotal"
+              @current-change="changeAccountPage"
+              @size-change="changeAccountSize"
+            />
+          </div>
         </div>
       </el-col>
 

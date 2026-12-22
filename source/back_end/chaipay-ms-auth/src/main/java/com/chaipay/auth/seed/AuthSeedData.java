@@ -52,7 +52,8 @@ public class AuthSeedData implements CommandLineRunner {
                      new Perm("payment:operate", "交易操作（请款/撤销）", "BUTTON", "payment", 31),
             new Perm("payment:retry", "通道重试/换道", "BUTTON", "payment", 32),
             new Perm("refund:view", "退款查询", "MENU", "refund", 40),
-            new Perm("refund:create", "发起退款", "BUTTON", "refund", 41),
+            new Perm("refund:create", "发起退款（代客，挂客服工单）", "BUTTON", "refund", 41),
+            new Perm("refund:approve", "大额退款复核", "BUTTON", "refund", 42),
             new Perm("anomaly:view", "异常交易", "MENU", "anomaly", 50),
             new Perm("anomaly:handle", "异常补单/冲正", "BUTTON", "anomaly", 51),
             new Perm("chaipay:view", "财付宝交易", "MENU", "chaipay", 60),
@@ -277,9 +278,10 @@ public class AuthSeedData implements CommandLineRunner {
                 "menu:trade", "menu:merchant"
         ));
         // 10006 资金复核：复核中心的出款复核与保证金释放两个入口，只查不发起打款
+        // 大额代客退款（超过复核线）也落到这里，发起与复核必须两张手
         ROLE_PERMS.put("10006", List.of(
                 "dashboard:view", "payment:view", "merchant:view", "settlement:view", "settlement:approve",
-                "settlement:return", "account:view", "account:freeze",
+                "settlement:return", "account:view", "account:freeze", "refund:view", "refund:approve",
                 "recon:view", "recon:resolve", "ledger:view", "report:view", "report:export",
                 "accounting:view", "accounting:approve", "fee:view", "approval:view",
                 "menu:review-payout", "menu:review-reserve", "menu:approve-ticket"

@@ -225,6 +225,37 @@ public class MchPortalService {
     }
 
     /**
+     * 交易分页：本商户窗口内按条件切页，不再遍历内存截断。
+     *
+     * @param merchantNo 商户号
+     * @param status     状态，可空
+     * @param keyword    单号关键字，可空
+     * @param days       回看天数
+     * @param pageNum    页码
+     * @param pageSize   每页条数
+     * @return 分页结果
+     */
+    public com.chaipay.common.base.PageResult<PaymentIntent> paymentsPage(String merchantNo, String status,
+                                                                          String keyword, int days,
+                                                                          int pageNum, int pageSize) {
+        Enums.PaymentStatus wanted = null;
+        if (status != null && !status.isBlank()) {
+            try {
+                wanted = Enums.PaymentStatus.valueOf(status);
+            } catch (IllegalArgumentException ex) {
+                throw new BizException(HttpStatus.BAD_REQUEST, "未知的交易状态：" + status);
+            }
+        }
+        LocalDateTime since = LocalDate.now().minusDays(Math.max(days, 1)).atStartOfDay();
+        int size = Math.max(1, Math.min(200, pageSize));
+        int no = Math.max(1, pageNum);
+        com.baomidou.mybatisplus.extension.plugins.pagination.Page<PaymentIntent> page =
+                new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(no, size);
+        return com.chaipay.common.base.PageResult.of(
+                intents.searchPage(merchantNo, wanted, since, keyword, page));
+    }
+
+    /**
      * 交易列表：只返回本商户的单，支持状态、关键字与时间窗口过滤。
      */
     public List<PaymentIntent> payments(String merchantNo, String status, String keyword, int days, int limit) {

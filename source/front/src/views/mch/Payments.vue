@@ -34,29 +34,46 @@ const STATUS_OPTIONS = [
   { value: 'VOIDED', label: '已撤销' }
 ]
 
-const paged = computed(() => rows.value.slice((page.value - 1) * size.value, page.value * size.value))
+const paged = computed(() => rows.value)
 
 async function load() {
   loading.value = true
   try {
-    rows.value = await mchApi.payments({
+    const res = await mchApi.paymentsPage({
       keyword: query.keyword || undefined,
       status: query.status || undefined,
       days: query.days,
-      limit: 500
+      pageNum: page.value,
+      pageSize: size.value
     })
-    total.value = rows.value.length
-    page.value = 1
+    rows.value = res.list || []
+    total.value = Number(res.total || 0)
   } finally {
     loading.value = false
   }
+}
+
+function search() {
+  page.value = 1
+  load()
+}
+
+function changePage(p) {
+  page.value = p
+  load()
+}
+
+function changeSize(s) {
+  size.value = s
+  page.value = 1
+  load()
 }
 
 function reset() {
   query.keyword = ''
   query.status = ''
   query.days = 30
-  load()
+  search()
 }
 
 /* ---------- 详情 ---------- */
@@ -97,16 +114,16 @@ onMounted(load)
               clearable
               placeholder="平台单号 / 商户订单号"
               style="width: 220px"
-              @keyup.enter="load"
+              @keyup.enter="search"
             />
           </el-form-item>
           <el-form-item label="状态">
-            <el-select v-model="query.status" clearable placeholder="全部" style="width: 130px">
+            <el-select v-model="query.status" clearable placeholder="全部" style="width: 130px" @change="search">
               <el-option v-for="s in STATUS_OPTIONS" :key="s.value" :label="s.label" :value="s.value" />
             </el-select>
           </el-form-item>
           <el-form-item label="时间">
-            <el-select v-model="query.days" style="width: 120px">
+            <el-select v-model="query.days" style="width: 120px" @change="search">
               <el-option :value="7" label="近 7 天" />
               <el-option :value="30" label="近 30 天" />
               <el-option :value="90" label="近 90 天" />
@@ -116,7 +133,7 @@ onMounted(load)
         </el-form>
         <div class="query-actions">
           <el-button @click="reset">重置</el-button>
-          <el-button type="primary" @click="load">查询</el-button>
+          <el-button type="primary" :loading="loading" @click="search">查询</el-button>
         </div>
       </div>
     </el-card>
@@ -126,7 +143,7 @@ onMounted(load)
         <h3>交易流水</h3>
         <span class="hint">共 {{ total }} 笔</span>
       </div>
-      <el-table v-loading="loading" :data="paged" stripe>
+      <el-table v-loading="loading" :data="rows" stripe>
         <el-table-column label="交易时间" width="165">
           <template #default="{ row }"><span class="nowrap">{{ time(row.createdAt) }}</span></template>
         </el-table-column>
@@ -160,13 +177,12 @@ onMounted(load)
         </el-table-column>
       </el-table>
       <div class="list-footer">
-        <el-pagination
-          v-model:current-page="page"
-          v-model:page-size="size"
-          :page-sizes="[20, 50, 100]"
+        <ListPager
+          :current-page="page"
+          :page-size="size"
           :total="total"
-          background
-          layout="total, sizes, prev, pager, next"
+          @current-change="changePage"
+          @size-change="changeSize"
         />
       </div>
     </el-card>

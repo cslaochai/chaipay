@@ -7,10 +7,9 @@ export default {
   /** 日对账单：按币种汇总 + 商户前 50 + 当日明细 */
   bill: (date) => request.get('/payments/bill', { params: { date } }),
   detail: (intentNo) => request.get(`/payments/${intentNo}`),
-  anomalies: (hours, type) => request.get('/payments/anomalies', { params: { hours, type } }),
+  anomalies: (params) => request.get('/payments/anomalies', { params }),
   capture: (intentNo) => request.post(`/payments/${intentNo}/capture`, {}),
   cancel: (intentNo) => request.post(`/payments/${intentNo}/cancel`, {}),
-  refund: (intentNo, body) => request.post(`/payments/${intentNo}/refund`, body),
   retry: (intentNo, strategy) => request.post(`/payments/${intentNo}/retry`, { strategy }),
   /** 3DS 口令回填：收银台拿到持卡人 OTP 后调它，用原授权号完成挑战 */
   complete3ds: (intentNo, otp) => request.post(`/payments/${intentNo}/3ds/complete`, { otp }),

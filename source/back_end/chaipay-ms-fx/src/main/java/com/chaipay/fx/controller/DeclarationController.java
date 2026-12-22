@@ -33,11 +33,39 @@ public class DeclarationController {
         return ApiResult.ok(declarations.recent(limit));
     }
 
+    /**
+     * 申报列表分页：服务端切页，total 是库里符合条件的总条数。
+     *
+     * @param status   状态，可空
+     * @param pageNum  页码
+     * @param pageSize 每页条数
+     * @return 分页结果
+     */
+    @GetMapping("/page")
+    @PreAuthorize("hasAuthority('declaration:view')")
+    public ApiResult<com.chaipay.common.base.PageResult<Declaration>> page(
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        return ApiResult.ok(declarations.page(status, pageNum, pageSize));
+    }
+
     /** 待报送队列。 */
     @GetMapping("/pending")
     @PreAuthorize("hasAuthority('declaration:view')")
     public ApiResult<List<Declaration>> pending(@RequestParam(defaultValue = "50") int limit) {
         return ApiResult.ok(declarations.pending(limit));
+    }
+
+    /**
+     * 头部指标：各状态全量条数。
+     *
+     * @return 状态 -> 条数
+     */
+    @GetMapping("/stats")
+    @PreAuthorize("hasAuthority('declaration:view')")
+    public ApiResult<java.util.Map<String, Long>> stats() {
+        return ApiResult.ok(declarations.counts());
     }
 
     /** 报送一张申报单，拿回执号。 */

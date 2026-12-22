@@ -2,8 +2,10 @@ import request from './request'
 
 export default {
   list: () => request.get('/recon'),
+  page: (params) => request.get('/recon/page', { params }),
   run: () => request.post('/recon/run', {}),
   exceptions: () => request.get('/recon/exceptions'),
+  exceptionPage: (params) => request.get('/recon/exceptions/page', { params }),
   resolve: (reconId, remark) => request.post(`/recon/${reconId}/resolve`, { remark }),
 
   // 银行日终对账文件

@@ -10,6 +10,7 @@ export default {
   profile: () => request.get('/mch/profile'),
   overview: () => request.get('/mch/overview'),
   payments: params => request.get('/mch/payments', { params }),
+  paymentsPage: params => request.get('/mch/payments/page', { params }),
   payment: intentNo => request.get(`/mch/payments/${encodeURIComponent(intentNo)}`),
   refunds: params => request.get('/mch/refunds', { params }),
   statements: () => request.get('/mch/statements'),

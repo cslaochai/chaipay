@@ -45,6 +45,21 @@ public interface DeclarationRepository extends BaseRepository<Declaration> {
                 .last("LIMIT " + size));
     }
 
+    /**
+     * 申报列表分页：两万多条申报，不能只取前 100。
+     *
+     * @param status 状态，null 则全部
+     * @param page   分页对象
+     * @return 分页结果
+     */
+    default com.baomidou.mybatisplus.core.metadata.IPage<Declaration> page(
+            com.chaipay.common.enums.Enums.DeclarationStatus status,
+            com.baomidou.mybatisplus.extension.plugins.pagination.Page<Declaration> page) {
+        return selectPage(page, Wrappers.<Declaration>lambdaQuery()
+                .eq(status != null, Declaration::getStatus, status)
+                .orderByDesc(Declaration::getId));
+    }
+
     /** 按状态取，等待报送的批次用。 */
     default List<Declaration> findByStatus(com.chaipay.common.enums.Enums.DeclarationStatus status, int limit) {
         int size = Math.min(Math.max(limit, 1), 500);
@@ -52,5 +67,16 @@ public interface DeclarationRepository extends BaseRepository<Declaration> {
                 .eq(Declaration::getStatus, status)
                 .orderByAsc(Declaration::getId)
                 .last("LIMIT " + size));
+    }
+
+    /**
+     * 按状态计数：头部指标必须来自全表，不能拿当前页的 10 条去凑。
+     *
+     * @param status 状态，null 则全量
+     * @return 条数
+     */
+    default long countByStatus(com.chaipay.common.enums.Enums.DeclarationStatus status) {
+        return selectCount(Wrappers.<Declaration>lambdaQuery()
+                .eq(status != null, Declaration::getStatus, status));
     }
 }

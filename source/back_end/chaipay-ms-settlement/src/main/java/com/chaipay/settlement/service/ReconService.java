@@ -177,6 +177,33 @@ public class ReconService {
     }
 
     /**
+     * 对账记录分页。
+     *
+     * @param date     对账日，可空
+     * @param status   结果，可空
+     * @param keyword  关键字，可空
+     * @param pageNum  页码
+     * @param pageSize 每页条数
+     * @return 分页结果
+     */
+    public com.chaipay.common.base.PageResult<ReconRecord> page(LocalDate date, String status, String keyword,
+                                                                int pageNum, int pageSize) {
+        Enums.ReconStatus parsed = null;
+        if (status != null && !status.isBlank()) {
+            try {
+                parsed = Enums.ReconStatus.valueOf(status.trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                return new com.chaipay.common.base.PageResult<>(List.of(), 0, pageNum, pageSize, 0);
+            }
+        }
+        int size = Math.max(1, Math.min(200, pageSize));
+        int no = Math.max(1, pageNum);
+        com.baomidou.mybatisplus.extension.plugins.pagination.Page<ReconRecord> page =
+                new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(no, size);
+        return com.chaipay.common.base.PageResult.of(records.page(date, parsed, keyword, page));
+    }
+
+    /**
      * 某天的对账记录。
      */
     public List<ReconRecord> list(LocalDate date) {
@@ -190,6 +217,22 @@ public class ReconService {
         return records.findAllByOrderByIdDesc().stream()
                 .filter(r -> r.getStatus() != Enums.ReconStatus.MATCHED && r.getStatus() != Enums.ReconStatus.RESOLVED)
                 .toList();
+    }
+
+    /**
+     * 差错单分页：不把整表捞进内存过滤。
+     *
+     * @param keyword  交易单号/对账号，可空
+     * @param pageNum  页码
+     * @param pageSize 每页条数
+     * @return 分页结果
+     */
+    public com.chaipay.common.base.PageResult<ReconRecord> pageExceptions(String keyword, int pageNum, int pageSize) {
+        int size = Math.max(1, Math.min(200, pageSize));
+        int no = Math.max(1, pageNum);
+        com.baomidou.mybatisplus.extension.plugins.pagination.Page<ReconRecord> page =
+                new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(no, size);
+        return com.chaipay.common.base.PageResult.of(records.pageExceptions(keyword, page));
     }
 
     /**

@@ -64,6 +64,35 @@ public class TicketService {
     }
 
     /**
+     * 工单分页：条件与总数都下推。
+     *
+     * @param status   状态，可空
+     * @param keyword  关键字，可空
+     * @param pageNum  页码
+     * @param pageSize 每页条数
+     * @return 分页结果
+     */
+    public com.chaipay.common.base.PageResult<SupportTicket> page(String status, String keyword,
+                                                                  int pageNum, int pageSize) {
+        var query = Wrappers.<SupportTicket>lambdaQuery();
+        if (status != null && !status.isBlank()) {
+            query.eq(SupportTicket::getStatus, parseStatus(status));
+        }
+        if (keyword != null && !keyword.isBlank()) {
+            String key = keyword.trim();
+            query.and(w -> w.like(SupportTicket::getTicketNo, key)
+                    .or().like(SupportTicket::getTitle, key)
+                    .or().like(SupportTicket::getMerchantNo, key));
+        }
+        query.orderByDesc(SupportTicket::getId);
+        int size = Math.max(1, Math.min(200, pageSize));
+        int no = Math.max(1, pageNum);
+        com.baomidou.mybatisplus.extension.plugins.pagination.Page<SupportTicket> page =
+                new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(no, size);
+        return com.chaipay.common.base.PageResult.of(tickets.selectPage(page, query));
+    }
+
+    /**
      * 工单详情：工单头 + 完整消息流。
      *
      * @param ticketNo 工单号
@@ -207,6 +236,16 @@ public class TicketService {
         tickets.updateById(ticket);
         log.info("ticket closed no={} by={}", ticketNo, operator);
         return ticket;
+    }
+
+    /**
+     * 按工单号取工单，取不到直接 404。代客退款要拿它核对「这单是不是这家商户的」。
+     *
+     * @param ticketNo 工单号
+     * @return 工单
+     */
+    public SupportTicket find(String ticketNo) {
+        return require(ticketNo);
     }
 
     /* ---------------- 内部 ---------------- */

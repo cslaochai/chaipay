@@ -3,15 +3,16 @@ import { onMounted, reactive, ref } from 'vue'
 import riskApi from '@/api/risk'
 import DetailDialog from '@/components/DetailDialog.vue'
 import PaymentDetailDialog from '@/components/PaymentDetailDialog.vue'
-import { PAGE_SIZES } from '@/lib/pagination'
-import { usePager } from '@/lib/usePager'
 import { statusText, statusType, time } from '@/lib/format'
 
+/** 风控事件列表：服务端分页，total 是库里命中总数，不再只取前 N 条再前端切页 */
 const loading = ref(false)
 const list = ref([])
+const page = ref(1)
+const size = ref(20)
+const total = ref(0)
 const summary = reactive({ total: 0, stepUp: 0, reject: 0 })
-const filter = reactive({ merchantNo: '', decision: '', limit: 200 })
-const { page, size, total, rows } = usePager(list)
+const filter = reactive({ merchantNo: '', decision: '' })
 
 const detail = reactive({ open: false, subject: '', subtitle: '', status: null, fields: [], intentNo: '' })
 const payDialog = reactive({ open: false, intentNo: '' })
@@ -35,10 +36,12 @@ function showDetail(row) {
 async function load() {
   loading.value = true
   try {
-    const params = { limit: filter.limit }
+    const params = { pageNum: page.value, pageSize: size.value }
     if (filter.merchantNo) params.merchantNo = filter.merchantNo.trim()
     if (filter.decision) params.decision = filter.decision
-    list.value = await riskApi.events(params)
+    const res = await riskApi.eventPage(params)
+    list.value = res.list || []
+    total.value = Number(res.total || 0)
     Object.assign(summary, await riskApi.summary())
   } finally {
     loading.value = false
@@ -54,6 +57,17 @@ function reset() {
   filter.merchantNo = ''
   filter.decision = ''
   search()
+}
+
+function changePage(p) {
+  page.value = p
+  load()
+}
+
+function changeSize(s) {
+  size.value = s
+  page.value = 1
+  load()
 }
 
 function openPayment(intentNo) {
@@ -113,7 +127,7 @@ onMounted(load)
         <h3>命中记录</h3>
         <span class="hint">共 {{ total }} 条</span>
       </div>
-      <el-table v-loading="loading" :data="rows" size="small" stripe>
+      <el-table v-loading="loading" :data="list" size="small" stripe>
         <el-table-column label="触发时间" width="160">
           <template #default="{ row }"><span class="muted">{{ time(row.createdAt) }}</span></template>
         </el-table-column>
@@ -138,13 +152,12 @@ onMounted(load)
         </el-table-column>
       </el-table>
       <div class="list-footer">
-        <el-pagination
-          v-model:current-page="page"
-          v-model:page-size="size"
-          :page-sizes="PAGE_SIZES"
+        <ListPager
+          :current-page="page"
+          :page-size="size"
           :total="total"
-          background
-          layout="total, sizes, prev, pager, next, jumper"
+          @current-change="changePage"
+          @size-change="changeSize"
         />
       </div>
     </el-card>

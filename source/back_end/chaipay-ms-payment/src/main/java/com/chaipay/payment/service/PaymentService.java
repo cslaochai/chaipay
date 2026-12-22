@@ -623,6 +623,8 @@ public class PaymentService {
     /**
      * 退款：按比例冲回手续费与渠道成本，写反向分录并落退款单。
      *
+     * <p>商户经开放平台、钱包产品内部调用的退款走这个签名——没有客服工单，也不需要双人复核。
+     *
      * @param intentNo    支付意图号
      * @param amountMinor 退款金额，交易币种最小单位
      * @param reason      退款原因
@@ -630,15 +632,146 @@ public class PaymentService {
      */
     @Transactional
     public PaymentDetailVO refund(String intentNo, long amountMinor, String reason) {
+        return refund(intentNo, amountMinor, reason, null, null);
+    }
+
+    /**
+     * 直接执行的退款：校验通过后立刻出账，用于免复核额度内的代客退款。
+     *
+     * @param intentNo    支付意图号
+     * @param amountMinor 退款金额
+     * @param reason      退款原因
+     * @param ticketNo    关联客服工单号，代客退款必填
+     * @param operator    操作人
+     * @return 支付详情
+     */
+    @Transactional
+    public PaymentDetailVO refund(String intentNo, long amountMinor, String reason,
+                                  String ticketNo, String operator) {
         PaymentIntent intent = requireIntent(intentNo);
+        Refund refund = newRefund(intent, amountMinor, reason, ticketNo, operator);
+        return settle(refund);
+    }
+
+    /**
+     * 先落一张 CREATED 的退款单挂起，等资金复核审批通过再执行。
+     *
+     * <p>单据先写、动作后做：退款单上的金额、原因、工单号在申请那一刻就定了，
+     * 审批人看到的是申请时的原样，不会出现「批的和执行的不是一码事」。
+     *
+     * @param intentNo    支付意图号
+     * @param amountMinor 退款金额
+     * @param reason      退款原因
+     * @param ticketNo    关联客服工单号
+     * @param operator    操作人
+     * @return 待执行的退款单
+     */
+    @Transactional
+    public Refund createPendingRefund(String intentNo, long amountMinor, String reason,
+                                      String ticketNo, String operator) {
+        if (ticketNo == null || ticketNo.isBlank()) {
+            throw new BizException(HttpStatus.BAD_REQUEST, "代客退款必须关联客服工单号");
+        }
+        if (reason == null || reason.isBlank()) {
+            throw new BizException(HttpStatus.BAD_REQUEST, "退款原因不能为空");
+        }
+        PaymentIntent intent = requireIntent(intentNo);
+        Refund refund = newRefund(intent, amountMinor, reason.trim(), ticketNo.trim(), operator);
+        requireRefundable(intent, amountMinor, refund.getRefundNo());
+        refund.setStatus(Enums.RefundStatus.CREATED);
+        refunds.save(refund);
+        return refund;
+    }
+
+    /**
+     * 审批通过后执行挂起的退款单。
+     *
+     * @param refundNo 退款单号
+     * @param approver 审批人
+     * @return 支付详情
+     */
+    @Transactional
+    public PaymentDetailVO executePendingRefund(String refundNo, String approver) {
+        Refund refund = requireRefund(refundNo);
+        if (refund.getStatus() != Enums.RefundStatus.CREATED) {
+            throw new BizException(HttpStatus.CONFLICT, "该退款单不在待执行状态：" + refund.getStatus());
+        }
+        if (approver != null && !approver.isBlank()) {
+            refund.setOperator(refund.getOperator() == null ? approver
+                    : refund.getOperator() + " / 复核 " + approver);
+        }
+        return settle(refund);
+    }
+
+    /**
+     * 审批驳回或申请人撤回：挂起的退款单作废，钱一分没动。
+     *
+     * @param refundNo 退款单号
+     * @param why      作废原因
+     */
+    @Transactional
+    public void abortPendingRefund(String refundNo, String why) {
+        Refund refund = requireRefund(refundNo);
+        if (refund.getStatus() != Enums.RefundStatus.CREATED) {
+            return;
+        }
+        refund.setStatus(Enums.RefundStatus.FAILED);
+        String base = refund.getReason() == null ? "" : refund.getReason();
+        refund.setReason(cut(base + "（" + (why == null || why.isBlank() ? "未通过复核" : why) + "）"));
+        refunds.save(refund);
+    }
+
+    /**
+     * 组装一张退款单，金额与币种取原交易，状态由调用方决定。
+     */
+    private Refund newRefund(PaymentIntent intent, long amountMinor, String reason,
+                             String ticketNo, String operator) {
+        Refund refund = new Refund();
+        refund.setRefundNo(IdGen.next("RFN"));
+        refund.setIntentNo(intent.getIntentNo());
+        refund.setMerchantNo(intent.getMerchantNo());
+        refund.setAmountMinor(amountMinor);
+        refund.setCurrency(intent.getCurrency());
+        refund.setReason(cut(reason));
+        refund.setTicketNo(ticketNo);
+        refund.setOperator(operator);
+        refund.setStatus(Enums.RefundStatus.CREATED);
+        refund.setCreatedAt(LocalDateTime.now());
+        return refund;
+    }
+
+    /**
+     * 校验可退余额：已退 + 已挂起（CREATED）都要占额度。
+     *
+     * <p>只按 refundedAmountMinor 算会让同一个客服连开两张待审批单，把一笔交易退成两倍。
+     */
+    private void requireRefundable(PaymentIntent intent, long amountMinor, String selfRefundNo) {
         if (intent.getStatus() != Enums.PaymentStatus.CAPTURED
                 && intent.getStatus() != Enums.PaymentStatus.PARTIALLY_REFUNDED) {
             throw new BizException(HttpStatus.CONFLICT, "当前状态不可退款：" + intent.getStatus());
         }
-        long remaining = intent.getAmountMinor() - intent.getRefundedAmountMinor();
+        long pending = refunds.findByIntentNoOrderByIdAsc(intent.getIntentNo()).stream()
+                .filter(r -> r.getStatus() == Enums.RefundStatus.CREATED)
+                .filter(r -> selfRefundNo == null || !selfRefundNo.equals(r.getRefundNo()))
+                .mapToLong(Refund::getAmountMinor)
+                .sum();
+        long remaining = intent.getAmountMinor() - intent.getRefundedAmountMinor() - pending;
         if (amountMinor <= 0 || amountMinor > remaining) {
             throw new BizException("退款金额非法：可退 " + remaining + " " + intent.getCurrency());
         }
+    }
+
+    /**
+     * 真正出账：按比例冲回手续费与渠道成本、写反向分录、把退款单置成功。
+     *
+     * @param refund 已定金额的退款单，CREATED 或新建未落库
+     * @return 支付详情
+     */
+    private PaymentDetailVO settle(Refund refund) {
+        String intentNo = refund.getIntentNo();
+        PaymentIntent intent = requireIntent(intentNo);
+        long amountMinor = refund.getAmountMinor();
+        requireRefundable(intent, amountMinor, refund.getRefundNo());
 
         BigDecimal ratio = BigDecimal.valueOf(amountMinor)
                 .divide(BigDecimal.valueOf(intent.getAmountMinor()), 12, RoundingMode.DOWN);
@@ -664,16 +797,9 @@ public class PaymentService {
         // 手续费按比例冲回，不能整笔冲，否则部分退款场景账会漂
         ledgerService.post(Enums.LedgerBizType.REFUND, intentNo, postings);
 
-        Refund refund = new Refund();
-        refund.setRefundNo(IdGen.next("RFN"));
-        refund.setIntentNo(intentNo);
-        refund.setMerchantNo(intent.getMerchantNo());
-        refund.setAmountMinor(amountMinor);
-        refund.setCurrency(intent.getCurrency());
         refund.setSettleAmountMinor(settleRefund);
         refund.setFeeMinor(feeRefund);
         refund.setStatus(Enums.RefundStatus.SUCCEEDED);
-        refund.setReason(reason);
         refunds.save(refund);
 
         intent.setRefundedAmountMinor(intent.getRefundedAmountMinor() + amountMinor);
@@ -683,6 +809,23 @@ public class PaymentService {
         intents.save(intent);
         outbox.publish("refund.succeeded", intentNo, payload(intent));
         return detail(intentNo);
+    }
+
+    /** 按退款单号取单，取不到直接 404。 */
+    private Refund requireRefund(String refundNo) {
+        Refund refund = refunds.findByRefundNo(refundNo);
+        if (refund == null) {
+            throw new BizException(HttpStatus.NOT_FOUND, "退款单不存在：" + refundNo);
+        }
+        return refund;
+    }
+
+    /** reason 列是 varchar(200)，超长截断而不是让整笔退款失败。 */
+    private static String cut(String text) {
+        if (text == null) {
+            return null;
+        }
+        return text.length() <= 200 ? text : text.substring(0, 200);
     }
 
     /**
@@ -1047,7 +1190,7 @@ public class PaymentService {
      * 后者会把窗口调大反而变少，和运营的直觉正好相反。
      * 各类型另有最小滞留门槛（3DS 30 分钟、未请款 1 小时），刚发生的不算异常。
      */
-    public AnomalyView anomalies(int hours, String type) {
+    public AnomalyView anomalies(int hours, String type, int pageNum, int pageSize) {
         int window = Math.max(1, Math.min(24 * 90, hours));
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime cut = now.minusHours(window);
@@ -1108,8 +1251,13 @@ public class PaymentService {
         List<AnomalyRow> scoped = allTypes
                 ? rows
                 : rows.stream().filter(row -> row.type().equalsIgnoreCase(type.trim())).toList();
-        List<AnomalyRow> limited = scoped.size() > 200 ? scoped.subList(0, 200) : scoped;
-        return new AnomalyView(scoped.size(), counts, List.copyOf(limited));
+        // 服务端切页：前端拿到的是这一页，total 是全量条数，不再靠前端对 200 条假分页
+        int size = Math.max(1, Math.min(200, pageSize));
+        int page = Math.max(1, pageNum);
+        int from = Math.min(scoped.size(), (page - 1) * size);
+        int to = Math.min(scoped.size(), from + size);
+        List<AnomalyRow> pageRows = scoped.subList(from, to);
+        return new AnomalyView(scoped.size(), counts, List.copyOf(pageRows));
     }
 
     private AnomalyRow anomaly(String type, PaymentIntent intent, LocalDateTime since,

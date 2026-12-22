@@ -66,6 +66,27 @@ public interface PayAccountRepository extends BaseRepository<PayAccount> {
                 .last("LIMIT " + limit));
     }
 
+    /**
+     * 账户列表分页：四万多个账户，条件与总数都在库里算。
+     *
+     * @param ownerType 主体类型，可空
+     * @param keyword   账户号/主体号/主体名，可空
+     * @param page      分页对象
+     * @return 分页结果
+     */
+    default com.baomidou.mybatisplus.core.metadata.IPage<PayAccount> page(
+            String ownerType, String keyword,
+            com.baomidou.mybatisplus.extension.plugins.pagination.Page<PayAccount> page) {
+        boolean hasKeyword = keyword != null && !keyword.isBlank();
+        String kw = hasKeyword ? keyword.trim() : null;
+        return selectPage(page, Wrappers.<PayAccount>lambdaQuery()
+                .eq(ownerType != null && !ownerType.isBlank(), PayAccount::getOwnerType, ownerType)
+                .and(hasKeyword, w -> w.like(PayAccount::getAccountNo, kw)
+                        .or().like(PayAccount::getOwnerId, kw)
+                        .or().like(PayAccount::getOwnerName, kw))
+                .orderByDesc(PayAccount::getId));
+    }
+
     /** 账户总量与余额合计，页面头部展示用。 */
     @Select("SELECT COUNT(*) AS cnt, COALESCE(SUM(available_minor), 0) AS available, "
             + "COALESCE(SUM(frozen_minor), 0) AS frozen FROM pay_account")

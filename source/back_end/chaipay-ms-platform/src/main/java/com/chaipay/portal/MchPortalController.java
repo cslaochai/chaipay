@@ -85,6 +85,28 @@ public class MchPortalController {
     }
 
     /**
+     * 商户交易分页：窗口内按条件切页，total 是本商户真实笔数。
+     *
+     * @param status   交易状态，可空
+     * @param keyword  平台单号或商户订单号，可空
+     * @param days     回看天数，默认 30
+     * @param pageNum  页码
+     * @param pageSize 每页条数
+     * @return 分页结果
+     */
+    @GetMapping("/payments/page")
+    @PreAuthorize("hasAuthority('mch:trade:view')")
+    public ApiResult<com.chaipay.common.base.PageResult<com.chaipay.payment.entity.PaymentIntent>> paymentsPage(
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "30") @Min(value = 1, message = "回看天数至少 1 天")
+            @Max(value = 365, message = "回看天数最多 365 天") int days,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        return ApiResult.ok(portal.paymentsPage(MchContext.merchantNo(), status, keyword, days, pageNum, pageSize));
+    }
+
+    /**
      * 到账播报：本商户最近已收款的交易，商户中心轮询后语音提示「收款到账」。
      *
      * @param days  回看天数，默认 1（今天）

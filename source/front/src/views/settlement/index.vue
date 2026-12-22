@@ -4,8 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '@/api'
 import DetailDialog from '@/components/DetailDialog.vue'
-import { PAGE_SIZES, DEFAULT_PAGE_SIZE } from '@/lib/pagination'
-import { usePager } from '@/lib/usePager'
+import { DEFAULT_PAGE_SIZE } from '@/lib/pagination'
 import { amount, money, statusText, statusType, time, currencyText, currencyFull, channelName } from '@/lib/format'
 
 const route = useRoute()
@@ -137,16 +136,8 @@ function showPayout(row) {
   detail.open = true
 }
 
-const statementView = computed(() => {
-  const kw = stmtMerchant.value.trim()
-  if (!kw) return statements.value
-  return statements.value.filter(s => s.merchantNo.includes(kw) || (s.merchantName || '').includes(kw))
-})
-
-const statementPager = usePager(statementView)
-const payoutPager = usePager(payouts)
-const { page: statementPage, size: statementSize, total: statementTotal, rows: statementRows } = statementPager
-const { page: payoutPage, size: payoutSize, total: payoutTotal, rows: payoutRows } = payoutPager
+const statementState = reactive({ page: 1, size: 20, total: 0, rows: [] })
+const payoutState = reactive({ page: 1, size: 20, total: 0, rows: [] })
 const batchRows = computed(() => batches.value)
 const payableRows = computed(() => payables.value)
 
@@ -170,13 +161,49 @@ watch([batchPage, batchSize], loadBatches)
 watch([payablePage, payableSize], loadPayables)
 
 async function loadStatements() {
-  statements.value = await api.settlementStatements()
-  statementPage.value = 1
+  const res = await api.settlementStatementsPage({
+    keyword: stmtMerchant.value.trim() || undefined,
+    pageNum: statementState.page,
+    pageSize: statementState.size
+  })
+  statementState.rows = res.list || []
+  statementState.total = Number(res.total || 0)
 }
 
 async function loadPayouts() {
-  payouts.value = await api.settlementPayouts()
-  payoutPage.value = 1
+  const res = await api.settlementPayoutsPage({
+    pageNum: payoutState.page,
+    pageSize: payoutState.size
+  })
+  payoutState.rows = res.list || []
+  payoutState.total = Number(res.total || 0)
+}
+
+function searchStatements() {
+  statementState.page = 1
+  loadStatements()
+}
+
+function changeStatementPage(p) {
+  statementState.page = p
+  loadStatements()
+}
+
+function changeStatementSize(s) {
+  statementState.size = s
+  statementState.page = 1
+  loadStatements()
+}
+
+function changePayoutPage(p) {
+  payoutState.page = p
+  loadPayouts()
+}
+
+function changePayoutSize(s) {
+  payoutState.size = s
+  payoutState.page = 1
+  loadPayouts()
 }
 
 /** 待打款按关键字查：页码收回第一页，页码变化由 watch 触发加载 */
@@ -525,13 +552,10 @@ function tabVisible(name) {
             </el-table-column>
           </el-table>
           <div class="list-footer">
-            <el-pagination
+            <ListPager
               v-model:current-page="batchPage"
               v-model:page-size="batchSize"
-              :page-sizes="PAGE_SIZES"
               :total="batchTotal"
-              background
-              layout="total, sizes, prev, pager, next, jumper"
             />
           </div>
         </el-tab-pane>
@@ -576,22 +600,27 @@ function tabVisible(name) {
             </el-table-column>
           </el-table>
           <div class="list-footer">
-            <el-pagination
+            <ListPager
               v-model:current-page="payablePage"
               v-model:page-size="payableSize"
-              :page-sizes="PAGE_SIZES"
               :total="payableTotal"
-              background
-              layout="total, sizes, prev, pager, next, jumper"
             />
           </div>
         </el-tab-pane>
 
-        <el-tab-pane v-if="tabVisible('statements')" :label="`结算单（${statementTotal}）`" name="statements">
+        <el-tab-pane v-if="tabVisible('statements')" :label="`结算单（${statementState.total}）`" name="statements">
           <div class="pane-toolbar">
-            <el-input v-model="stmtMerchant" clearable placeholder="商户号或名称" style="width: 240px" />
+            <el-input
+              v-model="stmtMerchant"
+              clearable
+              placeholder="商户号或名称"
+              style="width: 240px"
+              @keyup.enter="searchStatements"
+              @clear="searchStatements"
+            />
+            <el-button :loading="loading" @click="searchStatements">查询</el-button>
           </div>
-          <el-table v-loading="loading" :data="statementRows" size="small" stripe>
+          <el-table v-loading="loading" :data="statementState.rows" size="small" stripe>
             <el-table-column class-name="font-mono" prop="batchNo" label="批次号" min-width="220" />
             <el-table-column prop="settleDate" label="结算日" width="110" />
             <el-table-column label="商户" min-width="190">
@@ -626,13 +655,12 @@ function tabVisible(name) {
             </el-table-column>
           </el-table>
           <div class="list-footer">
-            <el-pagination
-              v-model:current-page="statementPage"
-              v-model:page-size="statementSize"
-              :page-sizes="PAGE_SIZES"
-              :total="statementTotal"
-              background
-              layout="total, sizes, prev, pager, next, jumper"
+            <ListPager
+              :current-page="statementState.page"
+              :page-size="statementState.size"
+              :total="statementState.total"
+              @current-change="changeStatementPage"
+              @size-change="changeStatementSize"
             />
           </div>
         </el-tab-pane>
@@ -769,8 +797,8 @@ function tabVisible(name) {
           </el-table>
         </el-tab-pane>
 
-        <el-tab-pane v-if="tabVisible('payouts')" :label="`打款记录（${payoutTotal}）`" name="payouts">
-          <el-table v-loading="loading" :data="payoutRows" size="small" stripe>
+        <el-tab-pane v-if="tabVisible('payouts')" :label="`打款记录（${payoutState.total}）`" name="payouts">
+          <el-table v-loading="loading" :data="payoutState.rows" size="small" stripe>
             <el-table-column class-name="font-mono" prop="payoutNo" label="打款单号" min-width="190" />
             <el-table-column label="商户" min-width="180">
               <template #default="{ row }">
@@ -793,13 +821,12 @@ function tabVisible(name) {
             </el-table-column>
           </el-table>
           <div class="list-footer">
-            <el-pagination
-              v-model:current-page="payoutPage"
-              v-model:page-size="payoutSize"
-              :page-sizes="PAGE_SIZES"
-              :total="payoutTotal"
-              background
-              layout="total, sizes, prev, pager, next, jumper"
+            <ListPager
+              :current-page="payoutState.page"
+              :page-size="payoutState.size"
+              :total="payoutState.total"
+              @current-change="changePayoutPage"
+              @size-change="changePayoutSize"
             />
           </div>
         </el-tab-pane>
@@ -1149,5 +1176,6 @@ function tabVisible(name) {
   flex-wrap: wrap;
 }
 </style>
+
 
 

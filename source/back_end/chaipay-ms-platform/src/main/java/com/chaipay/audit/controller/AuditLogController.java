@@ -41,4 +41,27 @@ public class AuditLogController {
                                           @RequestParam(required = false) String keyword) {
         return ApiResult.ok(auditLogService.list(operator, module, result, keyword));
     }
+
+    /**
+     * 审计分页：服务端切页，total 是符合条件的全量条数。
+     *
+     * @param operator 操作人账号，模糊
+     * @param module   模块
+     * @param result   SUCCESS / FAILED
+     * @param keyword  关键字
+     * @param pageNum  页码
+     * @param pageSize 每页条数
+     * @return 分页结果
+     */
+    @GetMapping("/page")
+    @PreAuthorize("hasAuthority('audit:view')")
+    public ApiResult<com.chaipay.common.base.PageResult<AuditLog>> page(
+            @RequestParam(required = false) String operator,
+            @RequestParam(required = false) String module,
+            @RequestParam(required = false) String result,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        return ApiResult.ok(auditLogService.page(operator, module, result, keyword, pageNum, pageSize));
+    }
 }

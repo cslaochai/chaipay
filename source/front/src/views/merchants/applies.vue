@@ -290,13 +290,10 @@ onMounted(load)
         </el-table-column>
       </el-table>
       <div class="list-footer">
-        <el-pagination
+        <ListPager
           :current-page="page"
           :page-size="size"
-          :page-sizes="[20, 50, 100]"
           :total="total"
-          background
-          layout="total, sizes, prev, pager, next, jumper"
           @current-change="changePage"
           @size-change="changeSize"
         />

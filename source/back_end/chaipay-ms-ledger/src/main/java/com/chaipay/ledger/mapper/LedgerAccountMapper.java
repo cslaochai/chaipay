@@ -42,35 +42,33 @@ public interface LedgerAccountMapper extends BaseMapper<LedgerAccount> {
     List<Map<String, Object>> payableByCurrency();
 
     /**
-     * 待结算分页：关键字、排序、LIMIT 全在库里做，`COUNT(*) OVER ()` 顺带带回总数，
-     * 省掉一次重复聚合。金额大的排前面，运营先处理大额。
+     * 待结算分页：关键字、排序在库里做，分页交给 MyBatis-Plus 插件统一生成 LIMIT 与 COUNT。
+     * 金额大的排前面，运营先处理大额。
      *
+     * @param page    分页参数
      * @param keyword 已拼成 %kw% 的关键字，可空；匹配商户名或账户号
-     * @param offset  偏移
-     * @param limit   条数
-     * @return 每行含 accountNo / accountName / currency / payableMinor / total
+     * @return 每行含 accountNo / accountName / currency / payableMinor
      */
     @Select("""
             <script>
-            SELECT t.* , COUNT(*) OVER () AS total FROM (
+            SELECT t.accountNo, t.accountName, t.currency, t.payableMinor FROM (
               SELECT a.account_no AS accountNo, a.name AS accountName, a.currency AS currency,
                      p.payableMinor AS payableMinor
               FROM (SELECT account_no,
                            SUM(CASE WHEN direction = 'CREDIT' THEN amount_minor ELSE -amount_minor END) AS payableMinor
                     FROM ledger_entry WHERE account_no LIKE 'L-PAYABLE:%'
-                    GROUP BY account_no HAVING payableMinor > 0) p
+                    GROUP BY account_no HAVING payableMinor &gt; 0) p
               JOIN ledger_account a ON a.account_no = p.account_no
               <where>
                 <if test="keyword != null">a.name LIKE #{keyword} OR a.account_no LIKE #{keyword}</if>
               </where>
             ) t
             ORDER BY t.payableMinor DESC, t.accountNo ASC
-            LIMIT #{offset}, #{limit}
             </script>
             """)
-    List<Map<String, Object>> payableAccountsPage(@Param("keyword") String keyword,
-                                                  @Param("offset") int offset,
-                                                  @Param("limit") int limit);
+    com.baomidou.mybatisplus.core.metadata.IPage<Map<String, Object>> payableAccountsPage(
+            com.baomidou.mybatisplus.core.metadata.IPage<Map<String, Object>> page,
+            @Param("keyword") String keyword);
 
     /**
      * 单个商户的待结算科目：按商户号前缀直查，不再把全部科目捞出来再过滤。

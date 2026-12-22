@@ -7,11 +7,14 @@ import './styles.css'
 import App from './App.vue'
 import router from './router/index'
 import { setupPermission } from './lib/directive'
+import ListPager from './components/ListPager.vue'
 
 const app = createApp(App)
 setupPermission(app)
 app.use(ElementPlus, { locale: zhCn })
 app.use(router)
+// 列表分页全站统一，页面直接用 <ListPager>，不再各自引 el-pagination
+app.component('ListPager', ListPager)
 
 /**
  * 首屏等路由把「令牌 → 用户 / 菜单」解析完再挂载。

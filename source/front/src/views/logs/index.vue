@@ -2,8 +2,6 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import auditApi from '@/api/audit'
 import systemApi from '@/api/system'
-import { PAGE_SIZES } from '@/lib/pagination'
-import { usePager } from '@/lib/usePager'
 import { hasPerm } from '@/lib/auth'
 import { auditActionText, auditActionType, auditModuleText, time } from '@/lib/format'
 
@@ -16,39 +14,51 @@ const canLogin = computed(() => hasPerm('system:log:view'))
 const canAudit = computed(() => hasPerm('audit:view'))
 const tab = ref('login')
 
-/* ---------- 登录日志 ---------- */
+/* ---------- 登录日志：服务端分页 ---------- */
 const loginLoading = ref(false)
-const loginList = ref([])
+const loginRows = ref([])
+const loginPage = ref(1)
+const loginSize = ref(20)
+const loginTotal = ref(0)
 const loginFilter = reactive({ username: '', result: '' })
-const { page: loginPage, size: loginSize, total: loginTotal, rows: loginRows } = usePager(loginList)
 
 async function loadLogin() {
   loginLoading.value = true
   try {
-    loginList.value = await systemApi.loginLogs({
+    const res = await systemApi.loginLogPage({
       username: loginFilter.username.trim() || undefined,
-      result: loginFilter.result || undefined
+      result: loginFilter.result || undefined,
+      pageNum: loginPage.value,
+      pageSize: loginSize.value
     })
+    loginRows.value = res.list || []
+    loginTotal.value = Number(res.total || 0)
   } finally {
     loginLoading.value = false
   }
 }
 
-/* ---------- 操作审计 ---------- */
+/* ---------- 操作审计：服务端分页 ---------- */
 const auditLoading = ref(false)
-const auditList = ref([])
+const auditRows = ref([])
+const auditPage = ref(1)
+const auditSize = ref(20)
+const auditTotal = ref(0)
 const auditFilter = reactive({ operator: '', module: '', result: '', keyword: '' })
-const { page: auditPage, size: auditSize, total: auditTotal, rows: auditRows } = usePager(auditList)
 
 async function loadAudit() {
   auditLoading.value = true
   try {
-    auditList.value = await auditApi.logs({
+    const res = await auditApi.logPage({
       operator: auditFilter.operator.trim() || undefined,
       module: auditFilter.module || undefined,
       result: auditFilter.result || undefined,
-      keyword: auditFilter.keyword.trim() || undefined
+      keyword: auditFilter.keyword.trim() || undefined,
+      pageNum: auditPage.value,
+      pageSize: auditSize.value
     })
+    auditRows.value = res.list || []
+    auditTotal.value = Number(res.total || 0)
   } finally {
     auditLoading.value = false
   }
@@ -63,6 +73,28 @@ function search() {
   if (tab.value === 'login') loginPage.value = 1
   else auditPage.value = 1
   load()
+}
+
+function changeLoginPage(p) {
+  loginPage.value = p
+  loadLogin()
+}
+
+function changeLoginSize(s) {
+  loginSize.value = s
+  loginPage.value = 1
+  loadLogin()
+}
+
+function changeAuditPage(p) {
+  auditPage.value = p
+  loadAudit()
+}
+
+function changeAuditSize(s) {
+  auditSize.value = s
+  auditPage.value = 1
+  loadAudit()
 }
 
 function reset() {
@@ -171,13 +203,12 @@ onMounted(() => {
           </el-table>
 
           <div class="list-footer">
-            <el-pagination
-              v-model:current-page="loginPage"
-              v-model:page-size="loginSize"
-              :page-sizes="PAGE_SIZES"
+            <ListPager
+              :current-page="loginPage"
+              :page-size="loginSize"
               :total="loginTotal"
-              background
-              layout="total, sizes, prev, pager, next, jumper"
+              @current-change="changeLoginPage"
+              @size-change="changeLoginSize"
             />
           </div>
         </el-tab-pane>
@@ -228,13 +259,12 @@ onMounted(() => {
           </el-table>
 
           <div class="list-footer">
-            <el-pagination
-              v-model:current-page="auditPage"
-              v-model:page-size="auditSize"
-              :page-sizes="PAGE_SIZES"
+            <ListPager
+              :current-page="auditPage"
+              :page-size="auditSize"
               :total="auditTotal"
-              background
-              layout="total, sizes, prev, pager, next, jumper"
+              @current-change="changeAuditPage"
+              @size-change="changeAuditSize"
             />
           </div>
         </el-tab-pane>

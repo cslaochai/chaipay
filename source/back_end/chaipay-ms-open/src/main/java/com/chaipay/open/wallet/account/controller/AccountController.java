@@ -67,6 +67,25 @@ public class AccountController {
     }
 
     /**
+     * 账户列表分页：运营台列表走这里，total 是库里真实户数。
+     *
+     * @param ownerType 主体类型：BUYER / MERCHANT / PLATFORM，可空
+     * @param keyword   账户号或主体名，可空
+     * @param pageNum   页码
+     * @param pageSize  每页条数
+     * @return 分页结果
+     */
+    @GetMapping("/page")
+    @PreAuthorize("hasAuthority('account:view')")
+    public ApiResult<com.chaipay.common.base.PageResult<PayAccount>> page(
+            @RequestParam(required = false) String ownerType,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        return ApiResult.ok(accountService.page(ownerType, keyword, pageNum, pageSize));
+    }
+
+    /**
      * 账户详情，含可用余额与冻结余额。
      *
      * @param accountNo 账户号

@@ -72,6 +72,58 @@ public class ReserveService {
      * @param status     HOLDING / RELEASED，可空
      * @return 暂扣行
      */
+    /**
+     * 暂扣分页：条件与总数下推，商户名按当前页批量补。
+     *
+     * @param merchantNo 商户号，可空
+     * @param status     状态，可空
+     * @param pageNum    页码
+     * @param pageSize   每页条数
+     * @return 分页结果
+     */
+    public com.chaipay.common.base.PageResult<HoldRow> holdsPage(String merchantNo, String status,
+                                                                 int pageNum, int pageSize) {
+        boolean byMerchant = merchantNo != null && !merchantNo.isBlank();
+        Enums.HoldStatus target = parseStatus(status);
+        var query = Wrappers.<SettlementHold>lambdaQuery();
+        if (byMerchant) {
+            query.eq(SettlementHold::getMerchantNo, merchantNo.trim());
+        }
+        if (target != null) {
+            query.eq(SettlementHold::getStatus, target);
+        }
+        int size = Math.max(1, Math.min(200, pageSize));
+        int no = Math.max(1, pageNum);
+        com.baomidou.mybatisplus.extension.plugins.pagination.Page<SettlementHold> page =
+                new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(no, size);
+        var result = holds.selectPage(page, query.orderByDesc(SettlementHold::getId));
+        Map<String, String> names = merchantNames(result.getRecords());
+        return com.chaipay.common.base.PageResult.of(result,
+                h -> row(h, names.get(h.getMerchantNo())));
+    }
+
+    /**
+     * 释放流水分页。
+     *
+     * @param holdNo   暂扣号，可空
+     * @param pageNum  页码
+     * @param pageSize 每页条数
+     * @return 分页结果
+     */
+    public com.chaipay.common.base.PageResult<SettlementRelease> releasesPage(String holdNo,
+                                                                              int pageNum, int pageSize) {
+        var query = Wrappers.<SettlementRelease>lambdaQuery();
+        if (holdNo != null && !holdNo.isBlank()) {
+            query.eq(SettlementRelease::getHoldNo, holdNo.trim());
+        }
+        int size = Math.max(1, Math.min(200, pageSize));
+        int no = Math.max(1, pageNum);
+        com.baomidou.mybatisplus.extension.plugins.pagination.Page<SettlementRelease> page =
+                new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(no, size);
+        return com.chaipay.common.base.PageResult.of(
+                releases.selectPage(page, query.orderByDesc(SettlementRelease::getId)));
+    }
+
     public List<HoldRow> holds(String merchantNo, String status) {
         boolean byMerchant = merchantNo != null && !merchantNo.isBlank();
         Enums.HoldStatus target = parseStatus(status);

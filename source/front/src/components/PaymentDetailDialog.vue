@@ -1,11 +1,12 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
+import { ElMessage } from 'element-plus'
 import paymentApi from '@/api/payment'
 import refundApi from '@/api/refund'
 import api from '@/api'
 import { hasPerm } from '@/lib/auth'
 import {
-  amount, statusText, statusType, time, channelName, currencyText,
+  amount, decimals, statusText, statusType, time, channelName, currencyText,
   accountName, accountHint, bizTypeText, reasonText, orderText, refText
 } from '@/lib/format'
 
@@ -51,6 +52,67 @@ const canSeeBatch = computed(() => hasPerm('settlement:view'))
 const canSeeRecon = computed(() => hasPerm('recon:view'))
 const canSeeDispute = computed(() => hasPerm('dispute:view'))
 const canSeeRefund = computed(() => hasPerm('refund:view'))
+/** 代客退款：客服与运营才有这个按钮，财务与平台管理员都没有 */
+const canRefund = computed(() => hasPerm('refund:create'))
+
+/**
+ * 可退余额 = 交易金额 - 已退 - 待复核。
+ * 待复核的退款单已经占了额度，不扣掉会让同一笔交易被退成两倍。
+ */
+const refundableMinor = computed(() => {
+  const it = intent.value
+  if (!it) return 0
+  const pending = (detail.value?.refunds || [])
+    .filter(r => r.status === 'CREATED')
+    .reduce((sum, r) => sum + Number(r.amountMinor || 0), 0)
+  return Math.max(0, Number(it.amountMinor || 0) - Number(it.refundedAmountMinor || 0) - pending)
+})
+
+const refundDlg = reactive({ open: false, submitting: false, amount: '', reason: '', ticketNo: '' })
+
+function openRefund() {
+  const it = intent.value
+  if (!it) return
+  refundDlg.amount = amount(refundableMinor.value, it.currency).replace(/,/g, '')
+  refundDlg.reason = ''
+  refundDlg.ticketNo = ''
+  refundDlg.open = true
+}
+
+async function submitRefund() {
+  const it = intent.value
+  if (!it) return
+  if (!refundDlg.ticketNo.trim()) {
+    ElMessage.warning('请填写关联的客服工单号')
+    return
+  }
+  if (!refundDlg.reason.trim()) {
+    ElMessage.warning('请填写退款原因')
+    return
+  }
+  const minor = Math.round(Number(refundDlg.amount) * Math.pow(10, decimals(it.currency)))
+  if (!minor || minor <= 0 || minor > refundableMinor.value) {
+    ElMessage.warning('退款金额需大于 0 且不超过可退余额')
+    return
+  }
+  refundDlg.submitting = true
+  try {
+    const res = await refundApi.apply({
+      intentNo: it.intentNo,
+      amountMinor: minor,
+      reason: refundDlg.reason.trim(),
+      ticketNo: refundDlg.ticketNo.trim()
+    })
+    ElMessage.success(res?.message || '退款已提交')
+    refundDlg.open = false
+    await load()
+    emit('changed', it.intentNo)
+  } catch (e) {
+    // 拦截器已提示
+  } finally {
+    refundDlg.submitting = false
+  }
+}
 
 function timelineType(s) {
   if (s === 'SUCCEEDED') return 'success'
@@ -229,6 +291,9 @@ watch(
             :loading="busy" @click="act('resolve')">查证未知结果</el-button>
           <el-button v-if="intent && intent.status === 'FAILED'" v-perm="'payment:retry'" type="primary" size="small"
             :loading="busy" @click="act('retry')">换道重试</el-button>
+          <el-button v-if="intent && canRefund && refundableMinor > 0
+              && (intent.status === 'CAPTURED' || intent.status === 'PARTIALLY_REFUNDED')"
+            v-perm="'refund:create'" type="warning" size="small" @click="openRefund">代客退款</el-button>
           <el-button size="small" @click="open = false">关闭</el-button>
         </div>
       </div>
@@ -291,9 +356,17 @@ watch(
         <el-table-column label="金额" width="140" align="right">
           <template #default="{ row }"><span class="num">{{ amount(row.amountMinor, row.currency) }}</span></template>
         </el-table-column>
+        <el-table-column label="客服工单" min-width="160">
+          <template #default="{ row }">
+            <span v-if="row.ticketNo" class="font-mono">{{ row.ticketNo }}</span>
+            <span v-else class="muted">商户发起</span>
+          </template>
+        </el-table-column>
         <el-table-column label="状态" width="110">
           <template #default="{ row }">
-            <el-tag size="small" :type="statusType(row.status)">{{ statusText(row.status) }}</el-tag>
+            <el-tag size="small" :type="statusType(row.status)">
+              {{ row.status === 'CREATED' ? '待审批' : statusText(row.status) }}
+            </el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="reason" label="原因" min-width="150" show-overflow-tooltip />
@@ -304,6 +377,36 @@ watch(
       <el-empty v-if="!sub.loading && !sub.rows.length" description="没有关联单据" :image-size="72" />
       <template #footer>
         <el-button size="small" @click="sub.open = false">关闭</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="refundDlg.open" title="代客退款" width="520px" top="10vh" append-to-body>
+      <el-form label-width="96px" size="small">
+        <el-form-item label="原交易">
+          <span class="font-mono">{{ intent?.intentNo }}</span>
+        </el-form-item>
+        <el-form-item label="可退余额">
+          <span class="num strong">{{ amount(refundableMinor, intent?.currency) }}</span>
+          <span class="unit">{{ currencyText(intent?.currency) }}</span>
+        </el-form-item>
+        <el-form-item label="退款金额">
+          <el-input v-model="refundDlg.amount" type="number" min="0.01">
+            <template #append>{{ intent?.currency }}</template>
+          </el-input>
+        </el-form-item>
+        <el-form-item label="客服工单号">
+          <el-input v-model="refundDlg.ticketNo" placeholder="退款的依据，填客服工单号" maxlength="40" />
+        </el-form-item>
+        <el-form-item label="退款原因">
+          <el-input v-model="refundDlg.reason" placeholder="如 未发货、客户取消" maxlength="120" />
+        </el-form-item>
+      </el-form>
+      <div class="refund-note">
+        退款从该商户待结算余额扣回；超过复核线的单子转资金复核，复核通过后出账。
+      </div>
+      <template #footer>
+        <el-button size="small" @click="refundDlg.open = false">取消</el-button>
+        <el-button size="small" type="primary" :loading="refundDlg.submitting" @click="submitRefund">确认退款</el-button>
       </template>
     </el-dialog>
   </el-dialog>
@@ -386,5 +489,12 @@ watch(
 
 .dlg-footer-main {
   min-width: 0;
+}
+
+.refund-note {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
 }
 </style>

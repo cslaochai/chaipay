@@ -49,6 +49,15 @@ public class Refund {
 
     private String reason;
 
+    /**
+     * 关联的客服工单号。运营台代客退款必须有依据，这张单子就是把「为什么退」钉在工单上，
+     * 商户自己经开放平台发起的退款没有工单，此列为空。
+     */
+    private String ticketNo;
+
+    /** 操作人：谁点的这笔退款。审批通过的单子记审批人，便于倒查。 */
+    private String operator;
+
     private String channelRef;
 
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")

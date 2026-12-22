@@ -6,7 +6,6 @@ import merchantApi from '@/api/merchant'
 import api from '@/api'
 import refundApi from '@/api/refund'
 import PaymentDetailDialog from '@/components/PaymentDetailDialog.vue'
-import { PAGE_SIZES } from '@/lib/pagination'
 import { hasPerm } from '@/lib/auth'
 import {
   money, statusText, statusType, time, decimals, riskText, riskType, mccText,
@@ -430,13 +429,10 @@ onMounted(async () => {
         </el-table-column>
       </el-table>
       <div class="list-footer">
-        <el-pagination
+        <ListPager
           v-model:current-page="pageNum"
           :page-size="pageSize"
-          :page-sizes="PAGE_SIZES"
           :total="total"
-          background
-          layout="total, sizes, prev, pager, next, jumper"
           @current-change="load"
           @size-change="onSizeChange"
         />
@@ -620,14 +616,12 @@ onMounted(async () => {
               </el-table-column>
             </el-table>
             <div class="list-footer" v-if="drawerRatePage.total > drawerRatePage.pageSize">
-              <el-pagination
+              <ListPager
                 v-model:current-page="drawerRatePage.pageNum"
                 :page-size="drawerRatePage.pageSize"
                 :total="drawerRatePage.total"
-                small
-                background
-                layout="prev, pager, next"
                 @current-change="loadDrawerRates"
+                :sizes="[]"
               />
             </div>
           </el-tab-pane>
@@ -761,13 +755,12 @@ onMounted(async () => {
         </el-table-column>
       </el-table>
       <div class="list-footer">
-        <el-pagination
+        <ListPager
           v-model:current-page="review.pageNum"
           :page-size="review.pageSize"
           :total="review.total"
-          background
-          layout="total, prev, pager, next"
           @current-change="loadReview"
+          :sizes="[]"
         />
       </div>
     </el-drawer>

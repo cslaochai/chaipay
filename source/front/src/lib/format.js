@@ -541,7 +541,16 @@ export function ticketStatusType(v) {
 }
 
 /** 工单分类 */
-export const TICKET_CATEGORY = { SETTLE: '结算', TRADE: '交易', TECH: '技术', COMPLIANCE: '合规' }
+export const TICKET_CATEGORY = {
+  SETTLE: '结算',
+  TRADE: '交易',
+  TECH: '技术',
+  COMPLIANCE: '合规',
+  REFUND: '退款',
+  FEE: '手续费',
+  RISK: '风控',
+  KYC: '实名认证'
+}
 
 export function ticketCategoryText(v) {
   return TICKET_CATEGORY[v] || v || '-'

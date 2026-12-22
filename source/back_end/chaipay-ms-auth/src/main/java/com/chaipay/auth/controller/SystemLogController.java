@@ -37,4 +37,23 @@ public class SystemLogController {
                                             @RequestParam(required = false) String result) {
         return ApiResult.ok(loginLogService.list(username, result));
     }
+
+    /**
+     * 登录日志分页：服务端切页，total 是库里符合条件的总条数。
+     *
+     * @param username 账号，可空
+     * @param result   登录结果（SUCCESS / FAIL），可空
+     * @param pageNum  页码
+     * @param pageSize 每页条数
+     * @return 分页结果
+     */
+    @GetMapping("/page")
+    @PreAuthorize("hasAuthority('system:log:view')")
+    public ApiResult<com.chaipay.common.base.PageResult<LoginLogVO>> page(
+            @RequestParam(required = false) String username,
+            @RequestParam(required = false) String result,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        return ApiResult.ok(loginLogService.page(username, result, pageNum, pageSize));
+    }
 }

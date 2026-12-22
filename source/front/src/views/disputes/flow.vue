@@ -7,7 +7,11 @@ import { hasPerm } from '@/lib/auth'
 import { money, time, statusType, statusText, intentTail } from '@/lib/format'
 
 const disputes = ref([])
+const total = ref(0)
+const page = ref(1)
+const size = ref(20)
 const current = ref('')
+const detailRow = ref(null)
 const stages = ref([])
 const reps = ref([])
 const arbs = ref([])
@@ -20,17 +24,31 @@ const STAGE_NAME = {
   CLOSED: '结案'
 }
 
-const detail = computed(() => disputes.value.find(d => d.disputeNo === current.value) || null)
+const detail = computed(() => detailRow.value)
 
 async function loadList() {
-  disputes.value = await disputeApi.list()
+  const res = await disputeApi.page({ pageNum: page.value, pageSize: size.value })
+  disputes.value = res.list || []
+  total.value = Number(res.total || 0)
   if (!current.value && disputes.value.length) {
     await select(disputes.value[0].disputeNo)
   }
 }
 
+function changePage(p) {
+  page.value = p
+  loadList()
+}
+
+function changeSize(s) {
+  size.value = s
+  page.value = 1
+  loadList()
+}
+
 async function select(disputeNo) {
   current.value = disputeNo
+  detailRow.value = disputes.value.find(d => d.disputeNo === disputeNo) || detailRow.value
   await refresh()
 }
 
@@ -115,6 +133,15 @@ onMounted(loadList)
           <template #default="{ row }">{{ time(row.openedAt) }}</template>
         </el-table-column>
       </el-table>
+      <div class="list-footer">
+        <ListPager
+          :current-page="page"
+          :page-size="size"
+          :total="total"
+          @current-change="changePage"
+          @size-change="changeSize"
+        />
+      </div>
     </el-card>
 
     <el-card v-if="detail" shadow="never">

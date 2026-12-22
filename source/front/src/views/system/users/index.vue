@@ -2,7 +2,6 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import systemApi from '@/api/system'
-import { PAGE_SIZES } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
 
 const loading = ref(false)
@@ -265,13 +264,10 @@ onMounted(async () => {
       </el-table>
 
       <div class="list-footer">
-        <el-pagination
+        <ListPager
           v-model:current-page="page"
           v-model:page-size="size"
-          :page-sizes="PAGE_SIZES"
           :total="total"
-          background
-          layout="total, sizes, prev, pager, next, jumper"
         />
       </div>
     </el-card>

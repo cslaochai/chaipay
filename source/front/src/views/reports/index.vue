@@ -2,8 +2,6 @@
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import reportApi from '@/api/report'
-import { PAGE_SIZES } from '@/lib/pagination'
-import { usePager } from '@/lib/usePager'
 import { reportCategoryText, statusText, statusType, time } from '@/lib/format'
 
 const templates = ref([])
@@ -13,7 +11,10 @@ const range = ref([])
 const generating = ref(false)
 const loading = ref(false)
 
-const { page, size, total, rows } = usePager(instances)
+const total = ref(0)
+const page = ref(1)
+const size = ref(20)
+const rows = ref([])
 
 function templateName(no) {
   const hit = templates.value.find(t => t.templateNo === no)
@@ -30,10 +31,23 @@ async function loadTemplates() {
 async function loadInstances() {
   loading.value = true
   try {
-    instances.value = await reportApi.instances()
+    const res = await reportApi.instancesPage({ pageNum: page.value, pageSize: size.value })
+    rows.value = res.list || []
+    total.value = Number(res.total || 0)
   } finally {
     loading.value = false
   }
+}
+
+function changePage(p) {
+  page.value = p
+  loadInstances()
+}
+
+function changeSize(s) {
+  size.value = s
+  page.value = 1
+  loadInstances()
 }
 
 async function generate() {
@@ -160,13 +174,12 @@ onMounted(async () => {
         </el-table-column>
       </el-table>
       <div class="list-footer">
-        <el-pagination
+        <ListPager
           v-model:current-page="page"
           v-model:page-size="size"
-          :page-sizes="PAGE_SIZES"
           :total="total"
-          background
-          layout="total, sizes, prev, pager, next, jumper"
+          @current-change="changePage"
+          @size-change="changeSize"
         />
       </div>
     </el-card>

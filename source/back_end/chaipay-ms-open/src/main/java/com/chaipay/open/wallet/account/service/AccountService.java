@@ -86,6 +86,24 @@ public class AccountService {
         return accounts.search(ownerType, keyword, Math.max(1, Math.min(500, limit)));
     }
 
+    /**
+     * 账户列表分页：不再只给前 100 个户。
+     *
+     * @param ownerType 主体类型，可空
+     * @param keyword   关键字，可空
+     * @param pageNum   页码
+     * @param pageSize  每页条数
+     * @return 分页结果
+     */
+    public com.chaipay.common.base.PageResult<PayAccount> page(String ownerType, String keyword,
+                                                               int pageNum, int pageSize) {
+        int size = Math.max(1, Math.min(200, pageSize));
+        int no = Math.max(1, pageNum);
+        com.baomidou.mybatisplus.extension.plugins.pagination.Page<PayAccount> page =
+                new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(no, size);
+        return com.chaipay.common.base.PageResult.of(accounts.page(ownerType, keyword, page));
+    }
+
     /** 账户总量与余额合计。 */
     public java.util.Map<String, Object> summary() {
         return accounts.summary();

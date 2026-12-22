@@ -7,6 +7,10 @@ import { hasPerm } from '@/lib/auth'
 import { money, time, statusType, statusText, channelName } from '@/lib/format'
 
 const rows = ref([])
+const total = ref(0)
+const page = ref(1)
+const size = ref(20)
+const keyword = ref('')
 const loading = ref(false)
 const active = ref(null)
 const replies = ref([])
@@ -15,10 +19,38 @@ const draft = ref('')
 async function load() {
   loading.value = true
   try {
-    rows.value = await reconApi.exceptions()
+    const res = await reconApi.exceptionPage({
+      pageNum: page.value,
+      pageSize: size.value,
+      keyword: keyword.value.trim() || undefined
+    })
+    rows.value = res.list || []
+    total.value = Number(res.total || 0)
   } finally {
     loading.value = false
   }
+}
+
+function search() {
+  page.value = 1
+  load()
+}
+
+function reset() {
+  keyword.value = ''
+  page.value = 1
+  load()
+}
+
+function changePage(p) {
+  page.value = p
+  load()
+}
+
+function changeSize(s) {
+  size.value = s
+  page.value = 1
+  load()
 }
 
 async function openCase(row) {
@@ -60,8 +92,17 @@ onMounted(load)
 
     <el-card shadow="never" class="mb-3">
       <div class="card-head">
-        <span class="hint">未处理的差错一共 {{ rows.length }} 笔</span>
+        <span class="hint">未处理的差错共 {{ total }} 笔</span>
       </div>
+      <el-form :inline="true" class="mb-3" @submit.prevent>
+        <el-form-item label="通道流水号">
+          <el-input v-model="keyword" clearable placeholder="通道流水号" style="width: 220px" @keyup.enter="search" />
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" :loading="loading" @click="search">查询</el-button>
+          <el-button @click="reset">重置</el-button>
+        </el-form-item>
+      </el-form>
       <el-table v-loading="loading" :data="rows" size="small" stripe highlight-current-row @row-click="openCase">
         <el-table-column prop="reconDate" label="对账日" width="110" />
         <el-table-column label="通道" min-width="170">
@@ -89,6 +130,15 @@ onMounted(load)
           </template>
         </el-table-column>
       </el-table>
+      <div class="list-footer">
+        <ListPager
+          :current-page="page"
+          :page-size="size"
+          :total="total"
+          @current-change="changePage"
+          @size-change="changeSize"
+        />
+      </div>
     </el-card>
 
     <el-card v-if="active" shadow="never">

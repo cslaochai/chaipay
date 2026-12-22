@@ -9,6 +9,7 @@ const rows = (page) => (Array.isArray(page) ? page : (page?.list || []))
  */
 export default {
   accounts: (params) => request.get('/chaipay/accounts', { params }),
+  accountsPage: (params) => request.get('/chaipay/accounts/page', { params }),
   summary: () => request.get('/chaipay/account-tools/summary'),
   open: (body) => request.post('/chaipay/accounts', body),
   detail: (accountNo) => request.get(`/chaipay/accounts/${accountNo}`),

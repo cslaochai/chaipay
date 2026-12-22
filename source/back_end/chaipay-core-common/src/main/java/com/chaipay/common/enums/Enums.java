@@ -267,6 +267,8 @@ public final class Enums {
 
     /** 需要双人复核的业务类型，一种类型对应一个执行器。 */
     public enum ApprovalBizType {
+        /** 代客退款超过资金复核阈值：客服/运营发起，资金复核岗批，批了才真正出账。 */
+        REFUND,
         RESERVE_RELEASE, MERCHANT_FREEZE, MERCHANT_UNFREEZE
     }
 
@@ -322,7 +324,7 @@ public final class Enums {
 
     /** 工单分类：结算、交易、技术、合规。 */
     public enum TicketCategory {
-        SETTLE, TRADE, TECH, COMPLIANCE
+        SETTLE, TRADE, TECH, COMPLIANCE, REFUND, FEE, RISK, KYC
     }
 
     /** 工单优先级：P1 紧急、P2 正常、P3 一般。 */

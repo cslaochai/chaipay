@@ -69,6 +69,41 @@ public class AuditLogService {
         return logs.selectList(query);
     }
 
+    /**
+     * 审计分页：条件与总数都下推，不再固定截 500 条。
+     *
+     * @param operator 操作人账号，模糊
+     * @param module   模块
+     * @param result   SUCCESS / FAILED
+     * @param keyword  关键字，匹配对象号或摘要
+     * @param pageNum  页码
+     * @param pageSize 每页条数
+     * @return 分页结果
+     */
+    public com.chaipay.common.base.PageResult<AuditLog> page(String operator, String module, String result,
+                                                             String keyword, int pageNum, int pageSize) {
+        var query = Wrappers.<AuditLog>lambdaQuery();
+        if (hasText(operator)) {
+            query.like(AuditLog::getOperator, operator.trim());
+        }
+        if (hasText(module)) {
+            query.eq(AuditLog::getModule, module.trim().toUpperCase());
+        }
+        if (hasText(result)) {
+            query.eq(AuditLog::getResult, result.trim().toUpperCase());
+        }
+        if (hasText(keyword)) {
+            String key = keyword.trim();
+            query.and(w -> w.like(AuditLog::getTargetNo, key).or().like(AuditLog::getAfterDigest, key));
+        }
+        query.orderByDesc(AuditLog::getId);
+        int size = Math.max(1, Math.min(200, pageSize));
+        int no = Math.max(1, pageNum);
+        com.baomidou.mybatisplus.extension.plugins.pagination.Page<AuditLog> page =
+                new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(no, size);
+        return com.chaipay.common.base.PageResult.of(logs.selectPage(page, query));
+    }
+
     private boolean hasText(String value) {
         return value != null && !value.isBlank();
     }

@@ -30,4 +30,17 @@ public interface ApprovalExecutor {
      * @param approver 审批人
      */
     void execute(ApprovalTicket ticket, String approver);
+
+    /**
+     * 工单被驳回或申请人撤回时的收尾动作，默认什么都不做。
+     *
+     * <p>需要「单据先落库、批了才执行」的业务要在这里把挂起的单据作废，
+     * 否则那张单会一直挂在待执行状态，占着额度又永远不会出账。
+     *
+     * @param ticket 工单
+     * @param why    驳回原因或撤回说明
+     */
+    default void onAbort(ApprovalTicket ticket, String why) {
+        // 默认无挂起单据，无需收尾
+    }
 }

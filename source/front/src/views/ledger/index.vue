@@ -2,7 +2,7 @@
 import { ref, reactive, onMounted, watch } from 'vue'
 import api from '@/api'
 import DetailDialog from '@/components/DetailDialog.vue'
-import { PAGE_SIZES, DEFAULT_PAGE_SIZE } from '@/lib/pagination'
+import { DEFAULT_PAGE_SIZE } from '@/lib/pagination'
 import { usePager } from '@/lib/usePager'
 import { amount, time, accountLabel, currencyText, currencyFull } from '@/lib/format'
 
@@ -245,13 +245,10 @@ onMounted(load)
         </el-table-column>
       </el-table>
       <div class="list-footer">
-        <el-pagination
+        <ListPager
           v-model:current-page="accPage"
           v-model:page-size="accSize"
-          :page-sizes="PAGE_SIZES"
           :total="accTotal"
-          background
-          layout="total, sizes, prev, pager, next, jumper"
         />
       </div>
     </el-card>
@@ -305,13 +302,10 @@ onMounted(load)
         </el-table-column>
       </el-table>
       <div class="list-footer">
-        <el-pagination
+        <ListPager
           v-model:current-page="entPage"
           v-model:page-size="entSize"
-          :page-sizes="PAGE_SIZES"
           :total="entTotal"
-          background
-          layout="total, sizes, prev, pager, next, jumper"
         />
       </div>
     </el-card>

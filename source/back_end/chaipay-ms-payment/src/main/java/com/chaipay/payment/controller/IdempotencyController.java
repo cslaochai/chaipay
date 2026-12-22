@@ -49,4 +49,35 @@ public class IdempotencyController {
         }
         return ApiResult.ok(repository.findRecent(merchantNo, parsed, Math.max(1, Math.min(500, limit))));
     }
+
+    /**
+     * 幂等记录分页：服务端切页，total 是符合条件的全量条数。
+     *
+     * @param merchantNo 商户号，可空
+     * @param status     幂等状态，可空
+     * @param pageNum    页码
+     * @param pageSize   每页条数
+     * @return 分页结果
+     */
+    @GetMapping("/records/page")
+    @PreAuthorize("hasAuthority('payment:view')")
+    public ApiResult<com.chaipay.common.base.PageResult<IdempotencyRecord>> recordPage(
+            @RequestParam(required = false) String merchantNo,
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        Enums.IdempotencyStatus parsed = null;
+        if (status != null && !status.isBlank()) {
+            try {
+                parsed = Enums.IdempotencyStatus.valueOf(status.trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                return ApiResult.ok(new com.chaipay.common.base.PageResult<>(List.of(), 0, pageNum, pageSize, 0));
+            }
+        }
+        int size = Math.max(1, Math.min(200, pageSize));
+        int no = Math.max(1, pageNum);
+        com.baomidou.mybatisplus.extension.plugins.pagination.Page<IdempotencyRecord> page =
+                new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(no, size);
+        return ApiResult.ok(com.chaipay.common.base.PageResult.of(repository.page(merchantNo, parsed, page)));
+    }
 }

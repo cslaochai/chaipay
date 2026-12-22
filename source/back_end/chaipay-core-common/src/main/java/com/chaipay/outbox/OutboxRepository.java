@@ -45,6 +45,21 @@ public interface OutboxRepository extends BaseRepository<OutboxEvent> {
                 .last("LIMIT 50"));
     }
 
+    /**
+     * 后台列表分页：事件表随交易一直增长，不能固定只取 50 条。
+     *
+     * @param status 事件状态，可空
+     * @param page   分页对象
+     * @return 分页结果
+     */
+    default com.baomidou.mybatisplus.core.metadata.IPage<OutboxEvent> page(
+            Enums.OutboxStatus status,
+            com.baomidou.mybatisplus.extension.plugins.pagination.Page<OutboxEvent> page) {
+        return selectPage(page, Wrappers.<OutboxEvent>lambdaQuery()
+                .eq(status != null, OutboxEvent::getStatus, status)
+                .orderByDesc(OutboxEvent::getId));
+    }
+
     /** 按事件号查询，用于人工重投。 */
     default Optional<OutboxEvent> findByEventId(String eventId) {
         return Optional.ofNullable(selectOne(Wrappers.<OutboxEvent>lambdaQuery()

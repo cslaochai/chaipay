@@ -4,8 +4,6 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import approvalApi from '@/api/approval'
 import { money, time } from '@/lib/format'
 import { auth, hasPerm } from '@/lib/auth'
-import { PAGE_SIZES } from '@/lib/pagination'
-import { usePager } from '@/lib/usePager'
 
 /**
  * 审批待办：所有需要双人复核的动作都汇到这里。
@@ -13,11 +11,14 @@ import { usePager } from '@/lib/usePager'
  */
 const loading = ref(false)
 const rows = ref([])
+const total = ref(0)
+const page = ref(1)
+const size = ref(20)
 const query = reactive({ status: 'WAIT_APPROVAL', bizType: '' })
-
-const { page, size, total, rows: pageRows } = usePager(rows)
+const stats = reactive({ waiting: 0, mineWaiting: 0, approved: 0, rejected: 0 })
 
 const BIZ_TEXT = {
+  REFUND: '代客退款',
   RESERVE_RELEASE: '保证金释放',
   MERCHANT_FREEZE: '商户冻结',
   MERCHANT_UNFREEZE: '商户解冻'
@@ -42,9 +43,8 @@ const canApprove = computed(() => hasPerm('approval:approve') || hasPerm('risk:a
 
 const me = computed(() => auth.user?.username || '')
 
-const waitingCount = computed(() => rows.value.filter(r => r.status === 'WAIT_APPROVAL').length)
-const mineWaiting = computed(() => rows.value.filter(
-  r => r.status === 'WAIT_APPROVAL' && r.applicant === me.value).length)
+const waitingCount = computed(() => stats.waiting)
+const mineWaiting = computed(() => stats.mineWaiting)
 
 function canAct(row) {
   return row.status === 'WAIT_APPROVAL' && row.applicant !== me.value
@@ -60,13 +60,39 @@ function canCancel(row) {
 async function load() {
   loading.value = true
   try {
-    rows.value = await approvalApi.list({
-      status: query.status || undefined,
-      bizType: query.bizType || undefined
-    })
+    const params = { pageNum: page.value, pageSize: size.value }
+    if (query.status) params.status = query.status
+    if (query.bizType) params.bizType = query.bizType
+    const res = await approvalApi.page(params)
+    rows.value = res.list || []
+    total.value = Number(res.total || 0)
   } finally {
     loading.value = false
   }
+}
+
+async function loadStats() {
+  try {
+    const res = await approvalApi.stats()
+    stats.waiting = Number(res.waiting || 0)
+    stats.mineWaiting = Number(res.mineWaiting || 0)
+    stats.approved = Number(res.approved || 0)
+    stats.rejected = Number(res.rejected || 0)
+  } catch {
+    stats.waiting = 0
+    stats.mineWaiting = 0
+  }
+}
+
+function changePage(p) {
+  page.value = p
+  load()
+}
+
+function changeSize(s) {
+  size.value = s
+  page.value = 1
+  load()
 }
 
 function changeStatus(value) {
@@ -101,6 +127,7 @@ async function approve(row) {
   ElMessage.success('已通过，业务动作已执行')
   detailOpen.value = false
   await load()
+  await loadStats()
 }
 
 async function reject(row) {
@@ -119,6 +146,7 @@ async function reject(row) {
   ElMessage.success('已驳回')
   detailOpen.value = false
   await load()
+  await loadStats()
 }
 
 async function cancel(row) {
@@ -129,9 +157,13 @@ async function cancel(row) {
   ElMessage.success('已撤回')
   detailOpen.value = false
   await load()
+  await loadStats()
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  loadStats()
+})
 </script>
 
 <template>
@@ -171,7 +203,7 @@ onMounted(load)
         <span class="muted">共 {{ total }} 条</span>
       </div>
 
-      <el-table v-loading="loading" :data="pageRows" size="small" stripe>
+      <el-table v-loading="loading" :data="rows" size="small" stripe>
         <el-table-column label="工单号" width="180">
           <template #default="{ row }"><span class="font-mono">{{ row.ticketNo }}</span></template>
         </el-table-column>
@@ -224,13 +256,12 @@ onMounted(load)
       </el-table>
 
       <div class="list-footer">
-        <el-pagination
-          v-model:current-page="page"
-          v-model:page-size="size"
-          :page-sizes="PAGE_SIZES"
+        <ListPager
+          :current-page="page"
+          :page-size="size"
           :total="total"
-          background
-          layout="total, sizes, prev, pager, next"
+          @current-change="changePage"
+          @size-change="changeSize"
         />
       </div>
     </el-card>
@@ -349,3 +380,4 @@ onMounted(load)
   margin: 6px 0 18px;
 }
 </style>
+

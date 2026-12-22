@@ -59,6 +59,44 @@ public class ReconController {
     }
 
     /**
+     * 对账记录分页：日常列表走这里，total 是全量条数。
+     *
+     * @param date     对账日，可空
+     * @param status   结果，可空
+     * @param keyword  对账号/渠道流水号/支付单号，可空
+     * @param pageNum  页码
+     * @param pageSize 每页条数
+     * @return 分页结果
+     */
+    @GetMapping("/page")
+    @PreAuthorize("hasAuthority('recon:view')")
+    public ApiResult<com.chaipay.common.base.PageResult<ReconRecord>> page(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        return ApiResult.ok(service.page(date, status, keyword, pageNum, pageSize));
+    }
+
+    /**
+     * 差错单分页：未处理且非一致的对账记录。
+     *
+     * @param keyword  交易单号/对账号，可空
+     * @param pageNum  页码
+     * @param pageSize 每页条数
+     * @return 分页结果
+     */
+    @GetMapping("/exceptions/page")
+    @PreAuthorize("hasAuthority('recon:view')")
+    public ApiResult<com.chaipay.common.base.PageResult<ReconRecord>> exceptionPage(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        return ApiResult.ok(service.pageExceptions(keyword, pageNum, pageSize));
+    }
+
+    /**
      * 差错单列表：本地有渠道无、渠道有本地无、金额不一致这几类。
      *
      * @return 差错记录

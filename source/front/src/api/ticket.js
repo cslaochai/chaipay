@@ -4,6 +4,9 @@ export default {
   list(params) {
     return request.get('/tickets', { params })
   },
+  page(params) {
+    return request.get('/tickets/page', { params })
+  },
   detail(ticketNo) {
     return request.get(`/tickets/${ticketNo}`)
   },

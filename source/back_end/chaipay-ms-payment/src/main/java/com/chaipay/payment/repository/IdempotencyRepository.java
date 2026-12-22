@@ -48,4 +48,21 @@ public interface IdempotencyRepository extends BaseRepository<IdempotencyRecord>
                 .orderByDesc(IdempotencyRecord::getId)
                 .last("LIMIT " + limit));
     }
+
+    /**
+     * 后台列表分页：五十多万条记录，只取当前页，总数由库统计。
+     *
+     * @param merchantNo 商户号，空则不过滤
+     * @param status     状态，null 则不过滤
+     * @param page       分页对象
+     * @return 分页结果
+     */
+    default com.baomidou.mybatisplus.core.metadata.IPage<IdempotencyRecord> page(
+            String merchantNo, Enums.IdempotencyStatus status,
+            com.baomidou.mybatisplus.extension.plugins.pagination.Page<IdempotencyRecord> page) {
+        return selectPage(page, Wrappers.<IdempotencyRecord>lambdaQuery()
+                .eq(merchantNo != null && !merchantNo.isBlank(), IdempotencyRecord::getMerchantNo, merchantNo)
+                .eq(status != null, IdempotencyRecord::getStatus, status)
+                .orderByDesc(IdempotencyRecord::getId));
+    }
 }

@@ -47,6 +47,25 @@ public class TicketController {
     }
 
     /**
+     * 工单分页：服务端切页，total 是库里符合条件的总条数。
+     *
+     * @param status   状态，可空
+     * @param keyword  工单号/标题/商户号，可空
+     * @param pageNum  页码
+     * @param pageSize 每页条数
+     * @return 分页结果
+     */
+    @GetMapping("/page")
+    @PreAuthorize("hasAuthority('ticket:view')")
+    public ApiResult<com.chaipay.common.base.PageResult<SupportTicket>> page(
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        return ApiResult.ok(ticketService.page(status, keyword, pageNum, pageSize));
+    }
+
+    /**
      * 工单详情，含消息流。
      *
      * @param ticketNo 工单号

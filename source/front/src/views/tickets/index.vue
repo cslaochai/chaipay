@@ -2,8 +2,6 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import ticketApi from '@/api/ticket'
-import { PAGE_SIZES } from '@/lib/pagination'
-import { usePager } from '@/lib/usePager'
 import {
   ticketCategoryText, ticketPriorityText, ticketPriorityType, ticketStatusText, ticketStatusType, time
 } from '@/lib/format'
@@ -28,22 +26,39 @@ const PRIORITIES = [
 
 const loading = ref(false)
 const list = ref([])
+const total = ref(0)
+const page = ref(1)
+const size = ref(20)
 const filter = reactive({ status: '', keyword: '' })
-const { page, size, total, rows } = usePager(list)
 
 async function load() {
   loading.value = true
   try {
-    list.value = await ticketApi.list({
+    const res = await ticketApi.page({
       status: filter.status || undefined,
-      keyword: filter.keyword.trim() || undefined
+      keyword: filter.keyword.trim() || undefined,
+      pageNum: page.value,
+      pageSize: size.value
     })
+    list.value = res.list || []
+    total.value = Number(res.total || 0)
   } finally {
     loading.value = false
   }
 }
 
 function search() {
+  page.value = 1
+  load()
+}
+
+function changePage(p) {
+  page.value = p
+  load()
+}
+
+function changeSize(s) {
+  size.value = s
   page.value = 1
   load()
 }
@@ -188,7 +203,7 @@ onMounted(load)
         <h3>工单列表</h3>
         <span class="hint">共 {{ total }} 条</span>
       </div>
-      <el-table v-loading="loading" :data="rows" size="small" stripe>
+      <el-table v-loading="loading" :data="list" size="small" stripe>
         <el-table-column label="工单号" width="180">
           <template #default="{ row }"><span class="font-mono">{{ row.ticketNo }}</span></template>
         </el-table-column>
@@ -222,13 +237,12 @@ onMounted(load)
         </el-table-column>
       </el-table>
       <div class="list-footer">
-        <el-pagination
-          v-model:current-page="page"
-          v-model:page-size="size"
-          :page-sizes="PAGE_SIZES"
+        <ListPager
+          :current-page="page"
+          :page-size="size"
           :total="total"
-          background
-          layout="total, sizes, prev, pager, next, jumper"
+          @current-change="changePage"
+          @size-change="changeSize"
         />
       </div>
     </el-card>

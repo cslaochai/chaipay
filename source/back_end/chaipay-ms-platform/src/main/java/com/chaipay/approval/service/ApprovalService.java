@@ -120,6 +120,7 @@ public class ApprovalService {
         ticket.setApproveRemark(remark.trim());
         ticket.setApprovedAt(LocalDateTime.now());
         tickets.updateById(ticket);
+        executor(ticket.getBizType()).onAbort(ticket, remark.trim());
         log.info("approval rejected no={} approver={} remark={}", ticketNo, approver, remark.trim());
         return ticket;
     }
@@ -141,6 +142,7 @@ public class ApprovalService {
         ticket.setApproveRemark("申请人撤回");
         ticket.setApprovedAt(LocalDateTime.now());
         tickets.updateById(ticket);
+        executor(ticket.getBizType()).onAbort(ticket, "申请人撤回");
         return ticket;
     }
 
@@ -167,9 +169,37 @@ public class ApprovalService {
         return result;
     }
 
+    /**
+     * 审批工单分页：待审批仍在最前（库里按状态权重排），总数由库统计。
+     *
+     * @param status   状态，可空
+     * @param bizType  业务类型，可空
+     * @param pageNum  页码
+     * @param pageSize 每页条数
+     * @return 分页结果
+     */
+    public com.chaipay.common.base.PageResult<ApprovalTicket> page(String status, String bizType,
+                                                                   int pageNum, int pageSize) {
+        com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<ApprovalTicket> query =
+                Wrappers.query();
+        Enums.ApprovalStatus target = parseStatus(status);
+        if (target != null) {
+            query.eq("status", target.name());
+        }
+        if (bizType != null && !bizType.isBlank()) {
+            query.eq("biz_type", parseBizType(bizType).name());
+        }
+        query.orderByAsc("FIELD(status,'WAIT_APPROVAL','REJECTED','APPROVED','CANCELED')")
+                .orderByDesc("id");
+        int size = Math.max(1, Math.min(200, pageSize));
+        int no = Math.max(1, pageNum);
+        com.baomidou.mybatisplus.extension.plugins.pagination.Page<ApprovalTicket> page =
+                new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(no, size);
+        return com.chaipay.common.base.PageResult.of(tickets.selectPage(page, query));
+    }
+
     /** 列表排序权重：待审批 0、驳回 1、通过 2、撤回 3。 */
-    private static int weight(Enums.ApprovalStatus status) {
-        return switch (status) {
+    private static int weight(Enums.ApprovalStatus status) {        return switch (status) {
             case WAIT_APPROVAL -> 0;
             case REJECTED -> 1;
             case APPROVED -> 2;
@@ -180,6 +210,26 @@ public class ApprovalService {
     /** 待审批数量。 */
     public long waitingCount() {
         return tickets.countWaiting();
+    }
+
+    /**
+     * 头部指标：全量口径，不拿当前页凑数。
+     *
+     * @param applicant 当前登录人，用于统计「我提交的待批」
+     * @return waiting / mineWaiting / approved / rejected
+     */
+    public java.util.Map<String, Long> stats(String applicant) {
+        java.util.Map<String, Long> m = new java.util.LinkedHashMap<>();
+        m.put("waiting", tickets.countWaiting());
+        m.put("mineWaiting", applicant == null || applicant.isBlank() ? 0L
+                : tickets.selectCount(Wrappers.<ApprovalTicket>lambdaQuery()
+                        .eq(ApprovalTicket::getStatus, Enums.ApprovalStatus.WAIT_APPROVAL)
+                        .eq(ApprovalTicket::getApplicant, applicant)));
+        m.put("approved", tickets.selectCount(Wrappers.<ApprovalTicket>lambdaQuery()
+                .eq(ApprovalTicket::getStatus, Enums.ApprovalStatus.APPROVED)));
+        m.put("rejected", tickets.selectCount(Wrappers.<ApprovalTicket>lambdaQuery()
+                .eq(ApprovalTicket::getStatus, Enums.ApprovalStatus.REJECTED)));
+        return m;
     }
 
     /**

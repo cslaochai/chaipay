@@ -51,14 +51,14 @@ public class AgentAdminService {
      */
     public PageResult<MerchantRow> merchants(String agentNo, String keyword, PageParam param) {
         String kw = like(keyword);
-        int offset = (param.getPageNum() - 1) * param.getPageSize();
-        List<MerchantRow> rows = mapper.pageMerchants(blank(agentNo), kw, offset, param.getPageSize()).stream()
+        com.baomidou.mybatisplus.core.metadata.IPage<Map<String, Object>> result =
+                mapper.pageMerchants(queryOf(param), blank(agentNo), kw);
+        List<MerchantRow> rows = result.getRecords().stream()
                 .map(row -> new MerchantRow(text(row, "agentNo"), text(row, "agentName"),
                         text(row, "merchantNo"), text(row, "merchantName"), text(row, "country"),
                         text(row, "merchantStatus"), time(row, "bindAt")))
                 .toList();
-        long total = mapper.countMerchants(blank(agentNo), kw);
-        return page(rows, total, param);
+        return page(rows, result.getTotal(), param);
     }
 
     /**
@@ -72,16 +72,15 @@ public class AgentAdminService {
      */
     public PageResult<CommissionRow> commissions(String agentNo, String status, String merchantNo,
                                                  PageParam param) {
-        int offset = (param.getPageNum() - 1) * param.getPageSize();
-        List<CommissionRow> rows = mapper.pageCommissions(blank(agentNo), blank(status), blank(merchantNo),
-                        offset, param.getPageSize()).stream()
+        com.baomidou.mybatisplus.core.metadata.IPage<Map<String, Object>> result =
+                mapper.pageCommissions(queryOf(param), blank(agentNo), blank(status), blank(merchantNo));
+        List<CommissionRow> rows = result.getRecords().stream()
                 .map(row -> new CommissionRow(text(row, "commissionNo"), text(row, "agentNo"),
                         text(row, "agentName"), text(row, "merchantNo"), text(row, "merchantName"),
                         date(row, "bizDate"), number(row, "baseMinor"), number(row, "commissionMinor"),
                         text(row, "currency"), text(row, "status"), time(row, "createdAt")))
                 .toList();
-        long total = mapper.countCommissions(blank(agentNo), blank(status), blank(merchantNo));
-        return page(rows, total, param);
+        return page(rows, result.getTotal(), param);
     }
 
     /**
@@ -93,15 +92,24 @@ public class AgentAdminService {
      * @return 分页结果
      */
     public PageResult<SettleRow> settles(String agentNo, String status, PageParam param) {
-        int offset = (param.getPageNum() - 1) * param.getPageSize();
-        List<SettleRow> rows = mapper.pageSettles(blank(agentNo), blank(status), offset, param.getPageSize())
-                .stream()
+        com.baomidou.mybatisplus.core.metadata.IPage<Map<String, Object>> result =
+                mapper.pageSettles(queryOf(param), blank(agentNo), blank(status));
+        List<SettleRow> rows = result.getRecords().stream()
                 .map(row -> new SettleRow(text(row, "settleNo"), text(row, "agentNo"), text(row, "agentName"),
                         date(row, "periodStart"), date(row, "periodEnd"), number(row, "amountMinor"),
                         text(row, "status"), time(row, "paidAt")))
                 .toList();
-        long total = mapper.countSettles(blank(agentNo), blank(status));
-        return page(rows, total, param);
+        return page(rows, result.getTotal(), param);
+    }
+
+    /** 分页对象交给 MyBatis-Plus 插件生成 LIMIT 与 COUNT；联表复杂，关掉 count 列优化更稳。 */
+    private static com.baomidou.mybatisplus.extension.plugins.pagination.Page<Map<String, Object>>
+            queryOf(PageParam param) {
+        com.baomidou.mybatisplus.extension.plugins.pagination.Page<Map<String, Object>> query =
+                new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(
+                        Math.max(1, param.getPageNum()), Math.max(1, param.getPageSize()));
+        query.setOptimizeCountSql(false);
+        return query;
     }
 
     private <T> PageResult<T> page(List<T> rows, long total, PageParam param) {
