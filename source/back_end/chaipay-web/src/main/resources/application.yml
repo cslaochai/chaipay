@@ -116,7 +116,7 @@ chaibank:
   # 本平台客户端证书（CA 签发的一行 PEM）：银行开了证书接入时随 X-Client-Cert 发出，不配则走公钥模式
   client-cert-pem: ""
   # 客户端密钥库（PKCS12，含私钥与证书）：配了就优先用它，证书与私钥成对，适合行方 CA 签发的国密证书
-  client-keystore: ${CHAIBANK_CLIENT_KEYSTORE:E:\work_source\his_cslk\chaipay\certs\chaipay-client.p12}
+  client-keystore: ${CHAIBANK_CLIENT_KEYSTORE:E:\work_source\his_cslk\chaipay\source\certs\chaipay-client.p12}
   client-keystore-password: ${CHAIBANK_CLIENT_KEYSTORE_PASSWORD:chai123}
   client-keystore-type: PKCS12
   client-keystore-alias: "chaipay"
