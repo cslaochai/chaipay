@@ -1,12 +1,16 @@
 package com.chaipay.payment.dto;
 
 import com.chaipay.common.base.PageParam;
+import org.springframework.format.annotation.DateTimeFormat;
+
+import java.time.LocalDate;
 
 /**
- * 交易列表分页查询条件。
+ * 交易列表查询条件。
  *
- * <p>时间范围以小时表达：24 表示最近 24 小时、168 表示最近 7 天，0 或空表示不限时间。
- * 前端传「全部」时不再扫全表做截断，仍由分页插件在库里 LIMIT。
+ * <p>时间用起止日期表达：from 当天零点起、to 次日零点止，精确到天。
+ * 不再用「最近 N 小时」——运营核对的是「12 月 20 号到 22 号这几笔」，
+ * 相对时间窗口对不上账，也没法把条件照抄给财务。
  */
 public class PaymentPageQuery extends PageParam {
 
@@ -16,8 +20,13 @@ public class PaymentPageQuery extends PageParam {
     /** 支付状态，可空 */
     private String status;
 
-    /** 最近多少小时，0 表示全部 */
-    private Integer hours;
+    /** 起始日（含），可空；与 to 都空按今天 */
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+    private LocalDate from;
+
+    /** 截止日（含），可空；只给一头按单日查 */
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+    private LocalDate to;
 
     /** 交易单号 / 平台单号关键字，可空 */
     private String keyword;
@@ -38,12 +47,20 @@ public class PaymentPageQuery extends PageParam {
         this.status = status;
     }
 
-    public Integer getHours() {
-        return hours;
+    public LocalDate getFrom() {
+        return from;
     }
 
-    public void setHours(Integer hours) {
-        this.hours = hours;
+    public void setFrom(LocalDate from) {
+        this.from = from;
+    }
+
+    public LocalDate getTo() {
+        return to;
+    }
+
+    public void setTo(LocalDate to) {
+        this.to = to;
     }
 
     public String getKeyword() {

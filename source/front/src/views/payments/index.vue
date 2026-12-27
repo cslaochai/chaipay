@@ -17,7 +17,7 @@ const size = ref(20)
 const merchants = ref([])
 const merchantLoading = ref(false)
 const loading = ref(false)
-const filter = reactive({ merchantNo: '', status: '', hours: 720 })
+const filter = reactive({ merchantNo: '', status: '', range: [day(), day()] })
 
 const detail = reactive({ open: false, intentNo: '' })
 /** 链路就地看：一笔单从受理到通知的每一段都在弹框里，不切页面 */
@@ -25,18 +25,30 @@ const trace = reactive({ open: false, intentNo: '' })
 
 const statuses = ['CREATED', 'AUTHORIZING', 'AUTHORIZED', 'CAPTURED', 'PARTIALLY_REFUNDED', 'REFUNDED', 'FAILED', 'VOIDED']
 
-/** 时间范围按小时下推，0 表示全部；默认近 30 天，跨月对账不用改条件 */
-const RANGES = [
-  { value: 24, label: '最近 24 小时' },
-  { value: 168, label: '最近 7 天' },
-  { value: 720, label: '最近 30 天' },
-  { value: 0, label: '全部' }
+/** 本地日期，不走 UTC——晚上八点后 toISOString 会算成明天 */
+function day(offset = 0) {
+  const d = new Date()
+  d.setDate(d.getDate() + offset)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/** 交易一天六万多笔，默认只看今天；要核更早的账就按日期选区间，单次上限 31 天由后端把关 */
+const SHORTCUTS = [
+  { text: '今天', value: () => [day(), day()] },
+  { text: '昨天', value: () => [day(-1), day(-1)] },
+  { text: '近 7 天', value: () => [day(-6), day()] },
+  { text: '近 30 天', value: () => [day(-29), day()] }
 ]
 
 async function load() {
   loading.value = true
   try {
-    const params = { pageNum: page.value, pageSize: size.value, hours: filter.hours }
+    const params = {
+      pageNum: page.value,
+      pageSize: size.value,
+      from: filter.range?.[0],
+      to: filter.range?.[1]
+    }
     if (filter.merchantNo) params.merchantNo = filter.merchantNo
     if (filter.status) params.status = filter.status
     const res = await paymentApi.page(params)
@@ -55,7 +67,7 @@ function search() {
 function reset() {
   filter.merchantNo = ''
   filter.status = ''
-  filter.hours = 720
+  filter.range = [day(), day()]
   page.value = 1
   load()
 }
@@ -184,10 +196,11 @@ onMounted(async () => {
               <el-option v-for="s in statuses" :key="s" :label="statusText(s)" :value="s" />
             </el-select>
           </el-form-item>
-          <el-form-item label="时间范围">
-            <el-select v-model="filter.hours" style="width: 150px" @change="search">
-              <el-option v-for="r in RANGES" :key="r.value" :label="r.label" :value="r.value" />
-            </el-select>
+          <el-form-item label="时间">
+            <el-date-picker v-model="filter.range" type="daterange" value-format="YYYY-MM-DD"
+              :clearable="false" :shortcuts="SHORTCUTS" range-separator="至"
+              start-placeholder="起始日" end-placeholder="截止日"
+              style="width: 260px" @change="search" />
           </el-form-item>
           <el-form-item>
             <el-button type="primary" :loading="loading" @click="search">查询</el-button>

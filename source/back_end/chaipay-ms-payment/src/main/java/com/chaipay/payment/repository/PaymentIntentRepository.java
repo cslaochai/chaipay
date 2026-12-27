@@ -58,23 +58,28 @@ public interface PaymentIntentRepository extends BaseRepository<PaymentIntent> {
     /**
      * 运营台交易列表：分页、过滤、排序全部下推到数据库。
      *
-     * <p>交易已经十几万笔，不能再按「取最近 N 条再在前端翻页」那套走——
-     * 那样页码、总数都是假的。这里交给分页插件生成 LIMIT/OFFSET，总数由 COUNT 单独出。
+     * <p>交易已经上百万笔（一天六万多、三十天一百八十万），
+     * 既不能「取最近 N 条再在前端翻页」，也不能不带时间窗全表扫。
+     * 这里按「创建时间区间 + 主键倒序」出结果，配合 idx_intent_created(created_at, id)，
+     * 区间内的行本身就是按时间有序的，倒序扫不需要额外排序。
      *
      * @param merchantNo 商户号，可空
      * @param status     状态，null 不过滤
-     * @param since      创建时间下界，null 不过滤
+     * @param from       创建时间下界（含），可空
+     * @param to         创建时间上界（不含），可空
      * @param keyword    单号关键字（交易单号或平台单号），可空
      * @param page       分页参数
      * @return 分页结果
      */
     default IPage<PaymentIntent> searchPage(String merchantNo, Enums.PaymentStatus status,
-                                           LocalDateTime since, String keyword, Page<PaymentIntent> page) {
+                                           LocalDateTime from, LocalDateTime to,
+                                           String keyword, Page<PaymentIntent> page) {
         String kw = keyword == null || keyword.isBlank() ? null : keyword.trim();
         return selectPage(page, Wrappers.<PaymentIntent>lambdaQuery()
                 .eq(merchantNo != null && !merchantNo.isBlank(), PaymentIntent::getMerchantNo, merchantNo)
                 .eq(status != null, PaymentIntent::getStatus, status)
-                .ge(since != null, PaymentIntent::getCreatedAt, since)
+                .ge(from != null, PaymentIntent::getCreatedAt, from)
+                .lt(to != null, PaymentIntent::getCreatedAt, to)
                 .and(kw != null, w -> w.like(PaymentIntent::getOrderNo, kw).or().like(PaymentIntent::getIntentNo, kw))
                 .orderByDesc(PaymentIntent::getId));
     }

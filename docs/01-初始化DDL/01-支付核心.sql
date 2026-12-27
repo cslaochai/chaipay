@@ -38,7 +38,8 @@ CREATE TABLE `payment_intent` (
   UNIQUE KEY `uk_intent_no` (`intent_no`),
   KEY `idx_intent_merchant` (`merchant_no`),
   KEY `idx_intent_status` (`status`),
-  KEY `idx_intent_captured` (`status`, `captured_at`)
+  KEY `idx_intent_captured` (`status`, `captured_at`),
+  KEY `idx_intent_created` (`created_at`, `id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='支付意图';
 
 -- ----------------------------
@@ -93,7 +94,8 @@ CREATE TABLE `refund` (
   `created_at` datetime(6) NOT NULL COMMENT '创建时间',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_refund_no` (`refund_no`),
-  KEY `idx_refund_intent` (`intent_no`)
+  KEY `idx_refund_intent` (`intent_no`),
+  KEY `idx_refund_created` (`created_at`, `id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='退款单';
 
 -- ----------------------------

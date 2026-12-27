@@ -252,7 +252,7 @@ public class MchPortalService {
         com.baomidou.mybatisplus.extension.plugins.pagination.Page<PaymentIntent> page =
                 new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(no, size);
         return com.chaipay.common.base.PageResult.of(
-                intents.searchPage(merchantNo, wanted, since, keyword, page));
+                intents.searchPage(merchantNo, wanted, since, null, keyword, page));
     }
 
     /**

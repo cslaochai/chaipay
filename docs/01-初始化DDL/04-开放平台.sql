@@ -45,7 +45,8 @@ CREATE TABLE `chaipay_refund` (
   `created_at` datetime(6) NOT NULL COMMENT '创建时间',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_cp_out_refund_no` (`out_refund_no`),
-  KEY `idx_cp_refund_trade_no` (`trade_no`)
+  KEY `idx_cp_refund_trade_no` (`trade_no`),
+  KEY `idx_cp_refund_created` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='开放平台退款单';
 
 -- ----------------------------

@@ -6,6 +6,7 @@ import com.chaipay.channel.adapter.ChannelRequest;
 import com.chaipay.channel.adapter.ChannelResponse;
 import com.chaipay.channel.entity.Channel;
 import com.chaipay.channel.service.ChannelService;
+import com.chaipay.common.base.DateWindow;
 import com.chaipay.common.base.PageResult;
 import com.chaipay.common.enums.Enums;
 import com.chaipay.common.exception.BizException;
@@ -1068,10 +1069,13 @@ public class PaymentService {
     }
 
     /**
-     * 运营台交易列表：服务端分页。
+     * 运营台交易列表：服务端分页，必须带时间窗。
      *
-     * @param query 商户、状态、时间窗口、单号关键字与页码
-     * @return 分页结果，total 为满足条件的真实总笔数
+     * <p>一天六万多笔，不带时间范围就是全表扫；跨度与翻页深度由 {@link DateWindow} 收口，
+     * 前端日历只是入口，绕过页面直接调接口也过不去。
+     *
+     * @param query 商户、状态、起止日期、单号关键字与页码
+     * @return 分页结果，total 为窗口内满足条件的真实总笔数
      */
     public PageResult<PaymentIntent> page(PaymentPageQuery query) {
         Enums.PaymentStatus status = null;
@@ -1081,12 +1085,11 @@ public class PaymentService {
                 throw new BizException(HttpStatus.BAD_REQUEST, "非法支付状态：" + query.getStatus());
             }
         }
-        Integer hours = query.getHours();
-        LocalDateTime since = hours != null && hours > 0
-                ? LocalDateTime.now().minusHours(Math.min(hours, 24 * 90))
-                : null;
+        DateWindow window = DateWindow.of(query.getFrom(), query.getTo());
+        DateWindow.requireShallow(query.getPageNum(), query.getPageSize());
         String merchantNo = query.getMerchantNo() == null ? null : query.getMerchantNo().trim();
-        return PageResult.of(intents.searchPage(merchantNo, status, since, query.getKeyword(), query.toPage()));
+        return PageResult.of(intents.searchPage(merchantNo, status, window.start(), window.end(),
+                query.getKeyword(), query.toPage()));
     }
 
     /**

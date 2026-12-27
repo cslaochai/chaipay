@@ -147,6 +147,40 @@ public class ApprovalService {
     }
 
     /**
+     * 系统超时作废：一直没人批、申请人也没撤的单子，由定时任务收掉。
+     *
+     * <p>只给系统调度用，不校验操作人——它不代替任何人的审批权。
+     * 作废走执行器的 onAbort 钩子，业务单据跟着一起释放（如退款单置失败、退回可退额度）。
+     *
+     * @param ticketNo 工单号
+     * @param remark   作废原因，写进审批意见便于倒查
+     * @return 工单
+     */
+    @Transactional
+    public ApprovalTicket expire(String ticketNo, String remark) {
+        ApprovalTicket ticket = requireWaiting(ticketNo);
+        String why = remark == null || remark.isBlank() ? "超时未处理，系统作废" : remark.trim();
+        ticket.setStatus(Enums.ApprovalStatus.CANCELED);
+        ticket.setApproveRemark(why);
+        ticket.setApprovedAt(LocalDateTime.now());
+        tickets.updateById(ticket);
+        executor(ticket.getBizType()).onAbort(ticket, why);
+        log.info("approval expired no={} type={} biz={} why={}", ticketNo, ticket.getBizType(), ticket.getBizNo(), why);
+        return ticket;
+    }
+
+    /**
+     * 某张业务单据当前的待审批工单。
+     *
+     * @param bizType 业务类型
+     * @param bizNo   业务单号
+     * @return 工单，没有则 null
+     */
+    public ApprovalTicket findWaiting(Enums.ApprovalBizType bizType, String bizNo) {
+        return tickets.findWaiting(bizType, bizNo);
+    }
+
+    /**
      * 工单列表：待审批默认排最前，其次按时间倒序。
      *
      * @param status  状态，可空
