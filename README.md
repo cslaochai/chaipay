@@ -33,12 +33,14 @@ chaipay 是跨境支付编排与清算平台，覆盖收单、授权、请款、
 
 渠道适配层为内置实现，可替换为真实收单行与银行接口。项目同时以商户身份接入 HIS 收费台，作为第四个扫码支付渠道。
 
-| 维度 | 现状 |
+| 维度 | 当前代码基线（2026-12-28） |
 |---|---|
-| 后端 | 12 个 Maven 模块，单一可部署单元 |
-| 管理端 | 21 个页面：登录、运行总览、2 张资金流向图、14 个业务页、2 个系统管理页、1 个日志页（登录日志 / 操作审计双页签） |
-| 数据库 | MySQL 8，336 张表 / 29 个建表脚本，主键统一雪花号 |
-| 接口 | 认证、支付、退款、风控、账本、商户、汇率、通道、清结算、对账、拒付、通知、支付账户、资金流向、开放平台 |
+| 后端 | 14 个 Maven 模块，模块化单体、MyBatis-Plus，单一可部署单元 |
+| 运营台 | 45 个路由；另有独立商户中心（6 个页面） |
+| 数据库 | MySQL 8，42 个 DDL 脚本 / 353 张表；其中 89 张已接实体，264 张仅有表结构 |
+| 接口 | 认证、支付、退款、风控、账本、商户、代理、汇率、通道、计费、清结算、对账、拒付、通知、支付账户、开放平台 |
+
+> 当前唯一缺口清单与分期依据为 [CP-DOC-201 跨境与国内结算功能差距与扩展规划](docs/00-开发文档/23-跨境与国内结算功能差距与扩展规划.md)。6 册 Word 保留原始设计基线，不再作为代码现状的唯一依据。
 
 ## 功能模块
 
@@ -48,9 +50,11 @@ chaipay 是跨境支付编排与清算平台，覆盖收单、授权、请款、
 
 **账本与对账**：双分录只追加，余额由分录汇总，试算平衡校验借贷相等；内部流水、渠道回单、清算批次三方比对，差错只标记不抹平。
 
-**清结算与出款**：按日切出清算批次，支持补批与净额汇总，拒付资金反向冲回；结算单生成后由出款单据驱动打款。
+**清结算与出款**：按日切出清算批次，支持补批与净额汇总、出款审批、保证金与中间态管理，拒付资金反向冲回；结算单生成后由出款单据驱动打款。
 
 **开放平台**：预下单、查单、关单、退款、收银台、异步通知、CSV 对账单下载。appId + RSA2 签名接入，通知失败按退避重投，outbox 事件可单条补偿。
+
+**周边业务**：已具备订阅代扣、分账、商户进件与 KYC、名单筛查、涉外申报页面、结算保证金、代理分佣、差错工单和银行对账文件等实现；具体闭环程度以 CP-DOC-201 为准。
 
 **支付账户**：开户、充值单、提现单、冻结/解冻、余额支付，账户余额与流水、账本、单据、渠道四面对账。
 
@@ -66,8 +70,7 @@ chaipay 是跨境支付编排与清算平台，覆盖收单、授权、请款、
 |---|---|---|
 | Java | 21 | 运行时 |
 | Spring Boot | 3.3.6 | 容器与自动装配，端口 8099 |
-| Spring Data JPA | 随 Boot | 实体映射与查询，`ddl-auto=update` 只补列 |
-| Hibernate | 6.5 | 雪花主键走 `@IdGeneratorType`，枚举按 varchar 落库 |
+| MyBatis-Plus | 3.5.7 | 实体映射与查询，`BaseMapper` + `LambdaQueryWrapper`；雪花主键使用 `ASSIGN_ID` |
 | Spring Security + JJWT | 随 Boot | 登录鉴权，令牌放 `Authorization: Bearer` |
 | MySQL | 8 | 库 `chaipay`，与 HIS 同实例、独立 schema |
 | springdoc-openapi | 随 Boot | Swagger UI，`/swagger-ui.html` |
@@ -80,7 +83,7 @@ chaipay 是跨境支付编排与清算平台，覆盖收单、授权、请款、
 | Vue | 3.5 | 组合式 API + `<script setup>` |
 | Vite | 5.4 | 开发服务器 5176，按需编译 |
 | Element Plus | 2.9 | 表格、表单、弹窗、菜单 |
-| vue-router | 4.5 | hash 路由，21 个页面，含登录守卫与权限过滤 |
+| vue-router | 4.5 | hash 路由，运营台 45 个路由，含登录守卫与权限过滤 |
 | axios | 1.7 | 统一请求封装，自动带令牌，401 跳登录 |
 | ECharts | 6.1 | 资金流向地图与运行总览图表 |
 
@@ -88,7 +91,7 @@ chaipay 是跨境支付编排与清算平台，覆盖收单、授权、请款、
 
 | 项 | 口径 |
 |---|---|
-| 表数量 | 336 张 / 29 个脚本（01 → 14、20 → 34），按支付、商户、账务、清结算、对账、风控、合规、外汇、开放平台、运营、报表等领域分篇 |
+| 表数量 | 42 个 DDL 脚本 / 353 张表，按支付、商户、账务、清结算、对账、风控、合规、外汇、开放平台、运营、报表等领域分篇；实体覆盖度以 CP-DOC-201 附录 A 为准 |
 | 主键 | `bigint` 雪花号，应用侧生成，列上不带 `AUTO_INCREMENT` |
 | 金额 | `bigint` 分，不用小数；汇率 `decimal(18,6)` |
 | 枚举 | 落 `varchar`，不建 MySQL 原生 `ENUM` |
@@ -96,20 +99,23 @@ chaipay 是跨境支付编排与清算平台，覆盖收单、授权、请款、
 
 ## 系统架构
 
-后端是 12 个模块的模块化单体，单进程部署，模块之间只走接口、不共享表。
+后端是 14 个模块的模块化单体，单进程部署，按既有模块边界组织代码与数据访问。
 
 | 模块 | 职责 |
 |---|---|
 | core-common | 统一返回、异常处理、枚举、金额工具、outbox 事件、雪花发号器 |
 | core-spi | `PaymentProductPort`，产品模块调支付核心的端口 |
+| ms-auth | 登录认证、用户、角色与权限 |
+| ms-merchant / ms-agent | 商户、进件/KYC、费率、代理与分佣 |
 | ms-payment | intent / attempt / refund 状态机、幂等、路由、风控 |
-| ms-channel | 通道模型与适配层，四家内置通道 + Stripe 骨架 |
+| ms-channel | 通道模型、ChaiBank 与内置通道适配、Stripe 骨架 |
 | ms-ledger | 双分录账本、科目、试算平衡 |
-| ms-merchant / ms-fx | 商户费率、汇率报价与锁汇 |
+| ms-fx / ms-fee | 汇率报价与锁汇、计费与手续费 |
 | ms-open | 开放平台网关、商户客户端、产品编排、支付账户、通知重投 |
-| ms-settlement / ms-dispute | 清算补批、三方对账、拒付流程 |
-| ms-platform | 认证与权限、运行指标、资金流向地图、流量生成与铺底 |
-| web | 启动模块与配置 |
+| ms-settlement | 清算、对账、结算、出款、分账、保证金与差错 |
+| ms-dispute | 拒付、举证与争议流程 |
+| ms-platform | 运行指标、审计、资金流向、商户中心、流量生成与铺底 |
+| web | 启动模块、配置与全模块装配 |
 
 一笔钱走过的顺序：`payment` 建意图并做幂等与风控 → `channel` 路由并扣款 → `ledger` 记双分录 → `settlement` 日切出批次并三方对账 → `open` 回写商户通知。
 
@@ -118,7 +124,7 @@ chaipay 是跨境支付编排与清算平台，覆盖收单、授权、请款、
 ```
 chaipay/
 ├── source/
-│   ├── back_end/                Maven 聚合根，12 个模块
+│   ├── back_end/                Maven 聚合根，14 个模块
 │   │   ├── chaipay-core-common/
 │   │   ├── chaipay-core-spi/
 │   │   ├── chaipay-ms-*/
@@ -126,8 +132,8 @@ chaipay/
 │   ├── front/                   Vue 3 运营台，端口 5176
 │   └── merchant-front/          Vue 3 商户中心，端口 5177
 └── docs/
-    ├── 00-开发文档/             5 册 Word（详细设计 / 需求规格 / 业务架构设计 / 概要设计 / 用户需求）
-    ├── 01-初始化DDL/            建库 + 29 个建表脚本，336 张表
+    ├── 00-开发文档/             6 册 Word、补充专题文档与 CP-DOC-201 扩展规划
+    ├── 01-初始化DDL/            42 个 DDL 脚本，353 张表
     └── 02-铺底基础数据/         通道 15 条、商户 20001 家（含 HIS 接入的长沙市麓康医院）、商户通道账户 23920 条、账号 47 个（平台 29 / 商户 15 / 代理 3）、跨境主体 12 个、走廊 38 条、走廊规则 49 条
 ```
 
@@ -154,22 +160,37 @@ npm run dev
 | 后端 | http://localhost:8099 |
 | Swagger | http://localhost:8099/swagger-ui.html |
 
-空库首次启动时 `ddl-auto=update` 会补建缺失的表，`SeedData` 与 `AuthSeedData` 自动灌入商户、通道、科目与管理员账号，不必先手跑铺底 SQL；铺底脚本用于已有库对齐或手工初始化。
+持久层为 MyBatis-Plus，**不自动建表**：先执行 `docs/01-初始化DDL/00-建库.sql` 及其后各脚本建 schema 与表，再启动服务；`SeedData`、`AuthSeedData` 等初始化器在启动时灌入商户、通道、科目、费率与管理员账号。DDL 脚本用于首次建库与已有库对齐。
 
 ## 配置说明
 
-配置集中在 `source/back_end/chaipay-web/src/main/resources/application.yml`。
+主配置 `source/back_end/chaipay-web/src/main/resources/application.yml` 只放**非敏感项与环境变量占位**，仓库与构建产物中不含任何密钥、口令：
 
-| 配置项 | 值 | 说明 |
+- **本机开发**：把敏感值放在用户目录 `~/.chaipay/application-local.yml`，由 `spring.config.import` 在启动时引入。该文件已被 `.gitignore` 忽略，且不在 `resources/` 下，不会打进 jar。
+- **其他环境**：直接用下表同名环境变量注入，不需要 local 文件；local 文件优先级高于主配置占位。
+- **缺参即失败**：启动时 `RequiredConfigValidator` 会一次性列出所有缺失的必需配置键与修复提示，不使用兜底默认密钥。
+
+| 环境变量 | 对应配置键 | 说明 |
+|---|---|---|
+| `CHAIPAY_DB_URL` / `CHAIPAY_DB_USERNAME` / `CHAIPAY_DB_PASSWORD` | `spring.datasource.*` | MySQL 连接，必需 |
+| `CHAIPAY_JWT_SECRET` | `chaipay.auth.jwt-secret` | 至少 32 字节，必需 |
+| `CHAIPAY_APP_PRIVATE_KEY` | `chaipay.app-private-key` | 商户侧签名私钥（PKCS8 Base64），必需 |
+| `CHAIPAY_PUBLIC_KEY` | `chaipay.chaipay-public-key` | 商户侧验签用平台公钥，必需 |
+| `CHAIPAY_PLATFORM_PRIVATE_KEY` | `chaipay.platform-private-key` | 网关侧签名私钥，必需 |
+| `CHAIPAY_APP_PUBLIC_KEY` | `chaipay.app-public-key` | 网关侧验签用商户公钥，必需 |
+| `CHAIBANK_SIGN_PRIVATE_KEY` / `CHAIBANK_BANK_PUBLIC_KEY` / `CHAIBANK_CLIENT_*` | `chaibank.*` | 银行机机签名与证书，未上证书体系时可留空，不伪造成功 |
+| `CHAIPAY_SIM_ENABLED` / `CHAIPAY_MOCK_LATENCY` | `chaipay.sim` / `chaipay.mock` | 仿真节拍与上游时延，演示默认开，生产置 `false` |
+| `CHAIPAY_DEMO_LOGIN` / `CHAIPAY_CAPTCHA_REVEAL` / `CHAIPAY_DEMO_FULL_ACCESS` | `chaipay.auth.*` | 体验账号开关，上线前均置 `false` |
+| `CHAIPAY_OPENAPI_RPM` | `chaipay.openapi.rate-limit.per-minute` | 开放网关按 appId 限流，默认 600 |
+| `CHAIPAY_REFUND_APPROVE_CNY` / `CHAIPAY_REFUND_PENDING_EXPIRE_HOURS` | `chaipay.refund.*` | 代客退款复核线与待复核存活时限 |
+| `CHAIPAY_WORKER_ID` | `chaipay.snowflake.worker-id` | 雪花机器号，默认 0 |
+
+| 固定项 | 值 | 说明 |
 |---|---|---|
 | `server.port` | 8099 | 后端端口 |
-| `spring.datasource.url` | 内网 MySQL 实例的 `chaipay` 库 | 与 HIS 同实例、独立 schema，地址与账号见 `application.yml` |
-| `spring.jpa.hibernate.ddl-auto` | `update` | 只补列，不清表 |
-| `spring.jpa.properties.hibernate.type.prefer_native_enum_types` | `false` | 枚举落 varchar，新增取值不改表 |
 | `spring.jackson.time-zone` | `Asia/Shanghai` | 时间统一东八区 |
-| 雪花机器号 | 默认 0 | `-Dchaipay.snowflake.worker-id=N` 或环境变量 `CHAIPAY_WORKER_ID` |
-| `chaipay.auth.demo-login` | `true` | 体验账号一键登录（免图形验证码，口令照常校验） |
-| `chaipay.auth.demo-full-access` | `true` | 体验账号权限全通，角色只作标识；上线前置 `false` 回归角色授权 |
+| `mybatis-plus.global-config.db-config.id-type` | `assign_id` | 主键统一雪花号 |
+| `management.endpoints.web.exposure.include` | health,info,prometheus,metrics | 探针与指标端点 |
 
 前端开发代理见 `source/front/vite.config.js`，`/api` 与 `/openapi` 转发到 8099。
 
@@ -190,7 +211,7 @@ npm run dev
 - 开放平台只做扫码付，无 APP 调起与免密代扣
 - 支付账户无实名与限额分级，备付金不计息
 - 网关与商户共用同一库，靠写入边界区分角色；单机单库，未做分库分表
-- 336 张表中前两批 75 张已接实体与接口，第三批 261 张只有 DDL 与设计文档，实体按「计费 → 凭证 → 出款 → 清算 → 对账 → 申报」顺序接入
+- 353 张表中 89 张已接实体与接口，264 张只有 DDL 与设计文档，实体按「计费 → 凭证 → 出款 → 清算 → 对账 → 申报」顺序接入；差距清单以 [CP-DOC-201](docs/00-开发文档/23-跨境与国内结算功能差距与扩展规划.md) 为唯一事实来源
 - 表结构由 `docs/01-初始化DDL/_generator` 的规格文件生成，改字段须改 `spec_*.py` 后重跑 `gen.py`
 
 ## 联系与许可
