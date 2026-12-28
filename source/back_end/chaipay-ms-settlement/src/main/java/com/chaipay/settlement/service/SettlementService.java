@@ -53,13 +53,18 @@ public class SettlementService {
     private final PayoutScheduleRepository schedules;
     private final com.chaipay.channel.chaibank.ChaiBankService chaiBank;
     private final com.chaipay.channel.chaibank.ChaiBankProperties chaiBankProperties;
+    private final ClearingFileService clearingFiles;
+    private final SettlementStatementService statements;
+    private final SettlementCalendarService calendars;
 
     public SettlementService(PaymentAttemptRepository attempts, PaymentIntentRepository intents,
                              SettlementBatchRepository batches, SettlementItemRepository items,
                              LedgerService ledgerService, LedgerEntryMapper entries, OutboxService outbox,
                              PayoutScheduleRepository schedules,
                              com.chaipay.channel.chaibank.ChaiBankService chaiBank,
-                             com.chaipay.channel.chaibank.ChaiBankProperties chaiBankProperties) {
+                             com.chaipay.channel.chaibank.ChaiBankProperties chaiBankProperties,
+                             ClearingFileService clearingFiles, SettlementStatementService statements,
+                             SettlementCalendarService calendars) {
         this.attempts = attempts;
         this.intents = intents;
         this.batches = batches;
@@ -70,6 +75,9 @@ public class SettlementService {
         this.schedules = schedules;
         this.chaiBank = chaiBank;
         this.chaiBankProperties = chaiBankProperties;
+        this.clearingFiles = clearingFiles;
+        this.statements = statements;
+        this.calendars = calendars;
     }
 
     /**
@@ -83,10 +91,15 @@ public class SettlementService {
         }
 
         // 结算政策决定「哪些流水今天可结」：T+1 的通道，今天的交易要等到明天
-        int delayDays = schedules.findByScopeAndStatusOrderByIdDesc(
+        PayoutSchedule policy = schedules.findByScopeAndStatusOrderByIdDesc(
                         Enums.ScheduleScope.GLOBAL, Enums.ScheduleStatus.ENABLED).stream()
-                .findFirst().map(PayoutSchedule::settleDelayDays).orElse(0);
-        LocalDate cutoff = settleDate.minusDays(delayDays);
+                .findFirst().orElse(null);
+        int delayDays = policy == null ? 0 : policy.settleDelayDays();
+        // 节假日顺延：政策显式配置 holidayRule 时才生效；无政策保持 NONE，演示行为不变
+        Enums.HolidayRule rule = policy == null || policy.getHolidayRule() == null
+                ? Enums.HolidayRule.NONE : policy.getHolidayRule();
+        LocalDate effectiveSettleDate = calendars.settleDate(settleDate, rule);
+        LocalDate cutoff = effectiveSettleDate.minusDays(delayDays);
 
         // 按 渠道 + 结算币种 分组，这是真实清算的最小粒度
         Map<String, List<PaymentAttempt>> groups = new LinkedHashMap<>();
@@ -206,9 +219,11 @@ public class SettlementService {
      * @param batch 批次
      */
     private void creditBank(SettlementBatch batch) {
+        // 清算文件三段：批次确认净额即下发（SENT），文件号与批次号同名，银行侧可按同名指令号追溯
+        clearingFiles.dispatch(batch);
         if (!chaiBank.enabled()) {
             batch.setStatus(Enums.SettlementStatus.BANK_CREDITED);
-            batch.setFailReason("未启用银行对接，按单账模式清算");
+            batch.setFailReason("未启用银行对接，按单账模式清算（清算文件已下发，待银行回执）");
             batches.updateById(batch);
             return;
         }
@@ -219,6 +234,8 @@ public class SettlementService {
             log.warn("settlement bank credit pending batchNo={} net={}", batch.getBatchNo(), batch.getNetMinor());
             return;
         }
+        // 银行入账成功：补齐投递与回执两段，形成 SENT → ACKED 的证据链
+        clearingFiles.onBankCredited(batch, "BANK-" + batch.getBatchNo());
         batch.setStatus(Enums.SettlementStatus.BANK_CREDITED);
         batch.setBankCreditedAt(java.time.LocalDateTime.now());
         batch.setBankAccountNo(chaiBankProperties.settleAccount());
@@ -263,10 +280,31 @@ public class SettlementService {
         batch.setFailReason(null);
         batches.updateById(batch);
 
+        // 结算单落表冻结：批次记账完成后把「批次 × 商户」的净额口径固定下来，历史可复核
+        freezeStatements(batch);
+
         outbox.publish("settlement.paid", batch.getBatchNo(),
                 String.format("{\"batchNo\":\"%s\",\"net\":%d,\"currency\":\"%s\"}",
                         batch.getBatchNo(), net, currency));
         log.info("settlement paid batchNo={} net={} {}", batch.getBatchNo(), net, currency);
+    }
+
+    /** 按商户聚合本批次明细净额，逐商户冻结结算单；幂等键含批次号，重复推进不重复落单。 */
+    private void freezeStatements(SettlementBatch batch) {
+        Map<String, Long> byMerchant = new LinkedHashMap<>();
+        for (SettlementItem item : items.findByBatchNoOrderByIdAsc(batch.getBatchNo())) {
+            String merchantNo = intents.findByIntentNo(item.getIntentNo())
+                    .map(PaymentIntent::getMerchantNo).orElse(null);
+            if (merchantNo == null) {
+                continue;
+            }
+            byMerchant.merge(merchantNo, item.getNetMinor(), Long::sum);
+        }
+        for (Map.Entry<String, Long> e : byMerchant.entrySet()) {
+            String key = batch.getBatchNo() + ":" + e.getKey() + ":" + batch.getCurrency();
+            statements.freeze(key, e.getKey(), batch.getSettleDate(), batch.getSettleDate(),
+                    batch.getCurrency(), e.getValue());
+        }
     }
 
     /**

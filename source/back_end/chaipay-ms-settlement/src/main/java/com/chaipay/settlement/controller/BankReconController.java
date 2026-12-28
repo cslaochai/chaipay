@@ -34,16 +34,18 @@ public class BankReconController {
     }
 
     /**
-     * 拉取某日全部法人对账文件并自动勾对。
+     * 拉取某日对账文件并自动勾对，可只重跑单个法人；重跑保留已人工核销的差异结论。
      *
-     * @param date 业务日期，空取当天
+     * @param date  业务日期，空取当天
+     * @param orgNo 指定法人号，空表示全部法人
      * @return 文件登记
      */
     @PostMapping("/fetch")
     @PreAuthorize("hasAuthority('settlement:run')")
     public ApiResult<List<BankReconFile>> fetch(
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return ApiResult.ok(service.fetch(date));
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) String orgNo) {
+        return ApiResult.ok(service.fetch(date, orgNo));
     }
 
     /** 已拉取的文件。 */

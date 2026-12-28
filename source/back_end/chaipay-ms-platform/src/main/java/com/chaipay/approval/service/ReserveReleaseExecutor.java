@@ -46,6 +46,8 @@ public class ReserveReleaseExecutor implements ApprovalExecutor {
 
     @Override
     public void execute(ApprovalTicket ticket, String approver) {
-        reserveService.release(ticket.getBizNo());
+        String reason = ticket.getReason() == null || ticket.getReason().isBlank()
+                ? "释放审批通过（" + approver + "）" : ticket.getReason();
+        reserveService.release(ticket.getBizNo(), reason);
     }
 }

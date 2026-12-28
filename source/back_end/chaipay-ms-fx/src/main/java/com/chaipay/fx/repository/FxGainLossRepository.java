@@ -6,11 +6,20 @@ import com.chaipay.fx.entity.FxGainLoss;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * 汇兑损益仓储：按业务日期汇总当日损益。
  */
 public interface FxGainLossRepository extends BaseRepository<FxGainLoss> {
+
+    /** 按记账凭证号查损益，回溯点差收益与凭证的对应关系。 */
+    default Optional<FxGainLoss> findByVoucherNo(String voucherNo) {
+        return Optional.ofNullable(selectOne(Wrappers.<FxGainLoss>lambdaQuery()
+                .eq(FxGainLoss::getVoucherNo, voucherNo)
+                .orderByDesc(FxGainLoss::getId)
+                .last("LIMIT 1")));
+    }
 
     /** 某日全部损益记录。 */
     default List<FxGainLoss> findByBizDate(LocalDate date) {

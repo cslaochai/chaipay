@@ -33,6 +33,11 @@
         <groupId>com.chaipay</groupId>
         <artifactId>chaipay-ms-ledger</artifactId>
       </dependency>
+      <!-- 拒付开案需登记 settlement_hold（DISPUTE 型暂扣），供出款侧解释扣减 -->
+      <dependency>
+        <groupId>com.chaipay</groupId>
+        <artifactId>chaipay-ms-settlement</artifactId>
+      </dependency>
 
   </dependencies>
 

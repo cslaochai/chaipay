@@ -50,15 +50,18 @@ public class FxDealService {
     private final FxGainLossRepository gainLosses;
     private final FxService fxService;
     private final LedgerService ledger;
+    private final FxTraceService fxTrace;
 
     public FxDealService(FxQuoteRepository quotes, FxDealRepository deals, FxPositionRepository positions,
-                         FxGainLossRepository gainLosses, FxService fxService, LedgerService ledger) {
+                         FxGainLossRepository gainLosses, FxService fxService, LedgerService ledger,
+                         FxTraceService fxTrace) {
         this.quotes = quotes;
         this.deals = deals;
         this.positions = positions;
         this.gainLosses = gainLosses;
         this.fxService = fxService;
         this.ledger = ledger;
+        this.fxTrace = fxTrace;
     }
 
     /**
@@ -101,6 +104,9 @@ public class FxDealService {
         deal.setValueDate(today.plusDays(VALUE_DATE_DAYS));
         deal.setStatus(Enums.FxDealStatus.PENDING);
         FxDeal saved = deals.save(deal);
+
+        // 成交分摊：把成交挂到该报价用过的业务单上，供换汇回溯反查
+        fxTrace.allocateTradeForQuote(saved.getDealNo(), quoteNo);
 
         quote.setStatus(Enums.FxQuoteStatus.USED);
         quotes.save(quote);

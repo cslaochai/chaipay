@@ -264,7 +264,16 @@ public class ReserveService {
      */
     @Transactional
     public HoldRow release(String holdNo) {
-        SettlementHold hold = releaseOne(holdNo);
+        return release(holdNo, null);
+    }
+
+    /**
+     * 释放一笔暂扣并保留释放原因（审批原因或到期说明），原因追加到暂扣记录的 reason 上，
+     * 不新增表字段；重复释放由 releaseOne 的状态判断拒绝，保持幂等。
+     */
+    @Transactional
+    public HoldRow release(String holdNo, String reason) {
+        SettlementHold hold = releaseOne(holdNo, reason);
         return row(hold, merchantName(hold.getMerchantNo()));
     }
 
@@ -288,7 +297,7 @@ public class ReserveService {
             if (hold.getCreatedAt().plusDays(days).isAfter(now)) {
                 continue;
             }
-            released.add(row(releaseOne(hold.getHoldNo()),
+            released.add(row(releaseOne(hold.getHoldNo(), "观察期到期自动释放"),
                     merchant == null ? hold.getMerchantNo() : merchant.getName()));
         }
         if (released.isEmpty()) {
@@ -337,7 +346,7 @@ public class ReserveService {
         return hold;
     }
 
-    private SettlementHold releaseOne(String holdNo) {
+    private SettlementHold releaseOne(String holdNo, String reason) {
         SettlementHold hold = holds.selectOne(Wrappers.<SettlementHold>lambdaQuery()
                 .eq(SettlementHold::getHoldNo, holdNo));
         if (hold == null) {
@@ -349,12 +358,17 @@ public class ReserveService {
         long amount = hold.getAmountMinor();
         String releaseNo = IdGen.next("HRL");
 
-        List<PostingDTO> postings = new ArrayList<>();
-        postings.add(PostingDTO.debit(reserveAccount(hold.getMerchantNo(), hold.getCurrency()),
-                "商户保证金:" + hold.getMerchantNo(), Enums.AccountType.LIABILITY, amount, hold.getCurrency()));
-        postings.add(PostingDTO.credit(payableAccount(hold.getMerchantNo(), hold.getCurrency()),
-                "商户待结算:" + hold.getMerchantNo(), Enums.AccountType.LIABILITY, amount, hold.getCurrency()));
-        ledgerService.post(Enums.LedgerBizType.RESERVE_RELEASE, releaseNo, postings);
+        // DISPUTE 型暂扣由拒付开案登记，本金与处理费当时已直接借记 L-PAYABLE，
+        // 资金从未进入 L-RESERVE 科目；释放时只置状态与流水，不得再做 RESERVE_RELEASE 分录，
+        // 否则会凭空虚增商户待结算。其余类型（RESERVE/RISK/MANUAL）走 doAccrue 的账本转移，需冲回。
+        if (hold.getHoldType() != Enums.HoldType.DISPUTE) {
+            List<PostingDTO> postings = new ArrayList<>();
+            postings.add(PostingDTO.debit(reserveAccount(hold.getMerchantNo(), hold.getCurrency()),
+                    "商户保证金:" + hold.getMerchantNo(), Enums.AccountType.LIABILITY, amount, hold.getCurrency()));
+            postings.add(PostingDTO.credit(payableAccount(hold.getMerchantNo(), hold.getCurrency()),
+                    "商户待结算:" + hold.getMerchantNo(), Enums.AccountType.LIABILITY, amount, hold.getCurrency()));
+            ledgerService.post(Enums.LedgerBizType.RESERVE_RELEASE, releaseNo, postings);
+        }
 
         SettlementRelease release = new SettlementRelease();
         release.setReleaseNo(releaseNo);
@@ -364,6 +378,9 @@ public class ReserveService {
         releases.insert(release);
 
         hold.setStatus(Enums.HoldStatus.RELEASED);
+        String cause = reason == null || reason.isBlank() ? "释放审批通过" : reason.trim();
+        String base = hold.getReason() == null ? "" : hold.getReason();
+        hold.setReason((base + "｜释放 " + releaseNo + "：" + cause));
         holds.updateById(hold);
         outbox.publish("settlement.reserve.released", releaseNo,
                 String.format("{\"releaseNo\":\"%s\",\"holdNo\":\"%s\",\"amount\":%d,\"currency\":\"%s\"}",

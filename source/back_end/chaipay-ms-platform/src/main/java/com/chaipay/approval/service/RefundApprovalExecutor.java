@@ -6,6 +6,7 @@ import com.chaipay.common.exception.BizException;
 import com.chaipay.payment.entity.Refund;
 import com.chaipay.payment.repository.RefundRepository;
 import com.chaipay.payment.service.PaymentService;
+import com.chaipay.refund.service.RefundEligibilityGuard;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
@@ -20,10 +21,13 @@ public class RefundApprovalExecutor implements ApprovalExecutor {
 
     private final PaymentService payments;
     private final RefundRepository refunds;
+    private final RefundEligibilityGuard eligibility;
 
-    public RefundApprovalExecutor(PaymentService payments, RefundRepository refunds) {
+    public RefundApprovalExecutor(PaymentService payments, RefundRepository refunds,
+                                  RefundEligibilityGuard eligibility) {
         this.payments = payments;
         this.refunds = refunds;
+        this.eligibility = eligibility;
     }
 
     @Override
@@ -57,6 +61,12 @@ public class RefundApprovalExecutor implements ApprovalExecutor {
 
     @Override
     public void execute(ApprovalTicket ticket, String approver) {
+        // 复核期间可能新开拒付或产生分账，出账前再过一次同一守卫，避免申请时通过、批时绕过
+        Refund refund = refunds.findByRefundNo(ticket.getBizNo());
+        if (refund == null) {
+            throw new BizException(HttpStatus.NOT_FOUND, "退款单不存在：" + ticket.getBizNo());
+        }
+        eligibility.assertRefundable(refund.getIntentNo());
         payments.executePendingRefund(ticket.getBizNo(), approver);
     }
 

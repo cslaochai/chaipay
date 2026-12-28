@@ -1,15 +1,20 @@
 package com.chaipay.settlement.service;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chaipay.common.enums.Enums;
 import com.chaipay.common.exception.BizException;
 import com.chaipay.common.util.IdGen;
 import com.chaipay.ledger.dto.PostingDTO;
 import com.chaipay.ledger.service.LedgerService;
 import com.chaipay.outbox.OutboxService;
+import com.chaipay.settlement.entity.BankReturn;
 import com.chaipay.settlement.entity.PayoutApproval;
 import com.chaipay.settlement.entity.PayoutItem;
 import com.chaipay.settlement.entity.PayoutSchedule;
+import com.chaipay.settlement.entity.SettlementHold;
 import com.chaipay.settlement.entity.SettlementPayout;
+import com.chaipay.settlement.mapper.SettlementHoldMapper;
+import com.chaipay.settlement.repository.BankReturnRepository;
 import com.chaipay.settlement.repository.PayoutApprovalRepository;
 import com.chaipay.settlement.repository.PayoutItemRepository;
 import com.chaipay.settlement.repository.PayoutScheduleRepository;
@@ -43,14 +48,19 @@ public class PayoutService {
     private final SettlementItemRepository batchItems;
     private final LedgerService ledgerService;
     private final OutboxService outbox;
+    private final SettlementHoldMapper holds;
     private final com.chaipay.channel.chaibank.ChaiBankService chaiBank;
+    private final ReconPayoutGuard reconGuard;
+    private final BankReturnRepository returns;
 
     public PayoutService(SettlementPayoutRepository payouts, PayoutItemRepository payoutItems,
                          PayoutApprovalRepository approvalRepo,
                          PayoutScheduleRepository schedules,
                          SettlementItemRepository batchItems,
                          LedgerService ledgerService, OutboxService outbox,
-                         com.chaipay.channel.chaibank.ChaiBankService chaiBank) {
+                         SettlementHoldMapper holds,
+                         com.chaipay.channel.chaibank.ChaiBankService chaiBank,
+                         ReconPayoutGuard reconGuard, BankReturnRepository returns) {
         this.payouts = payouts;
         this.payoutItems = payoutItems;
         this.approvalRepo = approvalRepo;
@@ -58,7 +68,10 @@ public class PayoutService {
         this.batchItems = batchItems;
         this.ledgerService = ledgerService;
         this.outbox = outbox;
+        this.holds = holds;
         this.chaiBank = chaiBank;
+        this.reconGuard = reconGuard;
+        this.returns = returns;
     }
 
     /**
@@ -128,6 +141,22 @@ public class PayoutService {
         long netFromItems = gross - fee;
         long adjust = payable - netFromItems;
 
+        // 在扣暂扣已由 ReserveService / 拒付开案通过账本从 L-PAYABLE 转出，payable 里已扣过一次。
+        // 这里只把笼统的「账本差额」按暂扣号拆成可解释明细，绝不再扣一次钱，否则双重扣减。
+        List<SettlementHold> holding = holds.selectList(Wrappers.<SettlementHold>lambdaQuery()
+                .eq(SettlementHold::getMerchantNo, merchantNo)
+                .eq(SettlementHold::getCurrency, currency)
+                .eq(SettlementHold::getStatus, Enums.HoldStatus.HOLDING)
+                .orderByAsc(SettlementHold::getId));
+        long holdTotal = 0;
+        for (SettlementHold hold : holding) {
+            if (hold.getAmountMinor() != null && hold.getAmountMinor() > 0) {
+                holdTotal += hold.getAmountMinor();
+            }
+        }
+        // HOLD 明细记 -holdTotal，ADJUST 只需补剩下的差额，明细合计仍等于净额
+        long residualAdjust = adjust + holdTotal;
+
         SettlementPayout payout = new SettlementPayout();
         payout.setPayoutNo(IdGen.next("PYO"));
         payout.setMerchantNo(merchantNo);
@@ -141,7 +170,7 @@ public class PayoutService {
         payout.setChargebackMinor(0);
         payout.setFeeMinor(fee);
         payout.setFxCostMinor(0);
-        payout.setAdjustMinor(adjust);
+        payout.setAdjustMinor(residualAdjust);
         payout.setNetMinor(payable);
         payout.setStatus(Enums.PayoutStatus.CALCULATED);
         payouts.save(payout);
@@ -155,14 +184,26 @@ public class PayoutService {
             feeLine.setPayoutNo(payout.getPayoutNo());
             payoutItems.save(feeLine);
         }
-        if (adjust != 0) {
-            PayoutItem adjustLine = line(PayoutItem.ADJUST, "LEDGER-DIFF", payout.getPeriodEnd(), adjust, currency);
+        // 逐笔列出在扣暂扣：sourceNo 就是暂扣号，商户可直接追溯到拒付案或保证金批次
+        for (SettlementHold hold : holding) {
+            long amount = hold.getAmountMinor() == null ? 0 : hold.getAmountMinor();
+            if (amount <= 0) {
+                continue;
+            }
+            PayoutItem holdLine = line(PayoutItem.HOLD, hold.getHoldNo(),
+                    payout.getPeriodEnd(), -amount, currency);
+            holdLine.setPayoutNo(payout.getPayoutNo());
+            payoutItems.save(holdLine);
+        }
+        if (residualAdjust != 0) {
+            PayoutItem adjustLine = line(PayoutItem.ADJUST, "LEDGER-DIFF",
+                    payout.getPeriodEnd(), residualAdjust, currency);
             adjustLine.setPayoutNo(payout.getPayoutNo());
             payoutItems.save(adjustLine);
         }
 
-        log.info("payout created no={} merchant={} net={} items={} adjust={}",
-                 payout.getPayoutNo(), merchantNo, payable, count, adjust);
+        log.info("payout created no={} merchant={} net={} items={} adjust={} hold={}",
+                 payout.getPayoutNo(), merchantNo, payable, count, residualAdjust, holdTotal);
         return payout;
     }
 
@@ -197,6 +238,8 @@ public class PayoutService {
         if (apply != null && apply.getApprover() != null && apply.getApprover().equals(operator)) {
             throw new BizException(HttpStatus.BAD_REQUEST, "提交人不能复核自己提交的出款单");
         }
+        // 对账门禁：银行对账还有未决差异就不把钱打出去，且必须在记账/提交银行之前，任何入口无法绕过
+        reconGuard.assertPayoutAllowed(payout.getMerchantNo(), payout.getCurrency());
         long amount = payout.getNetMinor();
         List<PostingDTO> postings = new ArrayList<>();
         postings.add(PostingDTO.debit("L-PAYABLE:" + payout.getMerchantNo() + ":" + payout.getCurrency(),
@@ -314,11 +357,57 @@ public class PayoutService {
         ledgerService.post(Enums.LedgerBizType.MERCHANT_PAYOUT, payout.getPayoutNo() + "-REV", postings);
 
         payout.setStatus(targetStatus);
-        payout.setFailReason(reason == null || reason.isBlank() ? "银行退回，未说明原因" : reason);
+        String returnReason = reason == null || reason.isBlank() ? "银行退回，未说明原因" : reason;
+        payout.setFailReason(returnReason);
         payouts.save(payout);
+
+        // 登记银行退票凭证：改账户重出时要能回答「上一笔为什么被打回、退了多少」
+        if (targetStatus == Enums.PayoutStatus.RETURNED) {
+            BankReturn bankReturn = new BankReturn();
+            bankReturn.setReturnNo(IdGen.next("BRT"));
+            bankReturn.setPayoutNo(payout.getPayoutNo());
+            bankReturn.setReturnCode("BANK_RETURN");
+            bankReturn.setAmountMinor(amount);
+            bankReturn.setReturnReason(returnReason);
+            bankReturn.setReturnedAt(LocalDateTime.now());
+            returns.insert(bankReturn);
+        }
         outbox.publish("merchant.payout.reversed", payout.getPayoutNo(),
                 String.format("{\"payoutNo\":\"%s\",\"status\":\"%s\"}", payout.getPayoutNo(), targetStatus.name()));
         return payout;
+    }
+
+    /**
+     * 退票后改账户重出：原单保持 RETURNED 终态（留退票凭证），另起一张新出款单用新账户收。
+     *
+     * <p>不绕过任何守卫：新单仍须走 create 的起打额/未完成单校验，以及 approve 的对账门禁与复核。
+     *
+     * @param payoutNo      被退票的原出款单号
+     * @param newAccountNo  新的商户收款账号
+     * @return 新生成的出款单（CALCULATED）
+     */
+    @Transactional
+    public SettlementPayout reissue(String payoutNo, String newAccountNo) {
+        if (newAccountNo == null || newAccountNo.isBlank()) {
+            throw new BizException(HttpStatus.BAD_REQUEST, "重出必须提供新的收款账号");
+        }
+        SettlementPayout original = load(payoutNo);
+        if (original.getStatus() != Enums.PayoutStatus.RETURNED) {
+            throw new BizException(HttpStatus.BAD_REQUEST, "只有银行退票的单据可以重出，当前：" + original.getStatus());
+        }
+        if (returns.findByPayoutNo(payoutNo).isEmpty()) {
+            throw new BizException(HttpStatus.BAD_REQUEST, "缺少银行退票凭证，不能重出：" + payoutNo);
+        }
+        SettlementPayout fresh = create(original.getMerchantNo(), original.getCurrency());
+        fresh.setSettleAccountNo(newAccountNo);
+        payouts.save(fresh);
+        log.info("payout reissued from={} to={} account={}", payoutNo, fresh.getPayoutNo(), newAccountNo);
+        return fresh;
+    }
+
+    /** 某出款单的银行退票凭证。 */
+    public List<BankReturn> returnsOf(String payoutNo) {
+        return returns.findByPayoutNo(payoutNo);
     }
 
     /** 结算文件：财务导给 ERP / 银行的对账底稿 */

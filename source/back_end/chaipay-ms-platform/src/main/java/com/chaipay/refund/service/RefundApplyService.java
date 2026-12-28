@@ -41,17 +41,20 @@ public class RefundApplyService {
     private final TicketService tickets;
     private final ApprovalService approvals;
     private final FxRateProvider rates;
+    private final RefundEligibilityGuard eligibility;
 
     /** 单笔折人民币达到该金额（元）转资金复核；填 0 表示全部复核，填负数表示全部免复核。 */
     private final long approveCny;
 
     public RefundApplyService(PaymentService payments, TicketService tickets,
                               ApprovalService approvals, FxRateProvider rates,
+                              RefundEligibilityGuard eligibility,
                               @Value("${chaipay.refund.approve-cny:5000}") long approveCny) {
         this.payments = payments;
         this.tickets = tickets;
         this.approvals = approvals;
         this.rates = rates;
+        this.eligibility = eligibility;
         this.approveCny = approveCny;
     }
 
@@ -64,6 +67,8 @@ public class RefundApplyService {
      */
     @Transactional
     public RefundApplyVO apply(RefundApplyDTO form, String operator) {
+        // 资金边界：分账未回退、拒付在途都不放行，且必须在任何退款单落库前执行
+        eligibility.assertRefundable(form.intentNo());
         PaymentDetailVO detail = payments.detail(form.intentNo());
         PaymentIntent intent = detail.intent();
         requireRefundable(intent, detail, form.amountMinor());

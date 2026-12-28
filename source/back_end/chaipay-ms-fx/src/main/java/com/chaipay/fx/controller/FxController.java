@@ -11,8 +11,10 @@ import com.chaipay.fx.entity.FxPosition;
 import com.chaipay.fx.entity.FxQuote;
 import com.chaipay.fx.service.FxDealService;
 import com.chaipay.fx.service.FxService;
+import com.chaipay.fx.service.FxTraceService;
 import com.chaipay.fx.support.FxRateProvider;
 import com.chaipay.fx.vo.FxConvertResultVO;
+import com.chaipay.fx.vo.FxTraceVO;
 import com.chaipay.fx.vo.FxQuoteVO;
 import com.chaipay.fx.vo.FxRateVO;
 import jakarta.validation.Valid;
@@ -44,11 +46,14 @@ public class FxController {
     private final FxService fxService;
     private final FxDealService dealService;
     private final FxRateProvider rateProvider;
+    private final FxTraceService fxTrace;
 
-    public FxController(FxService fxService, FxDealService dealService, FxRateProvider rateProvider) {
+    public FxController(FxService fxService, FxDealService dealService, FxRateProvider rateProvider,
+                        FxTraceService fxTrace) {
         this.fxService = fxService;
         this.dealService = dealService;
         this.rateProvider = rateProvider;
+        this.fxTrace = fxTrace;
     }
 
     /**
@@ -132,6 +137,18 @@ public class FxController {
     @PreAuthorize("hasAuthority('fx:view')")
     public ApiResult<List<FxGainLoss>> gainLosses(@RequestParam(defaultValue = "20") int limit) {
         return ApiResult.ok(dealService.gainLosses(limit));
+    }
+
+    /**
+     * 换汇回溯：按业务单号给出报价、成交价、点差/透明服务费与对应凭证，一次举证完整毛利口径。
+     *
+     * @param refNo 业务单号（支付意图号 / 出款单号）
+     * @return 回溯结果
+     */
+    @GetMapping("/trace")
+    @PreAuthorize("hasAuthority('fx:view')")
+    public ApiResult<FxTraceVO> trace(@RequestParam @NotBlank(message = "业务单号不能为空") String refNo) {
+        return ApiResult.ok(fxTrace.trace(refNo));
     }
 
     private Enums.FxDealType parseDealType(String value) {

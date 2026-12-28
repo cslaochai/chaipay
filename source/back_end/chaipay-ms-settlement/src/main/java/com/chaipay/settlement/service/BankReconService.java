@@ -24,6 +24,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -64,12 +65,34 @@ public class BankReconService {
      */
     @Transactional
     public List<BankReconFile> fetch(LocalDate date) {
+        return fetch(date, null);
+    }
+
+    /**
+     * 拉取某日对账文件并完成勾对，可只重跑单个法人（按渠道/主体重跑）。
+     *
+     * <p>重跑同一份文件时，运营已人工核销的差异结论由 {@link ReconResolutionPreserver} 保留，
+     * 不会因为「先删后重建」被冲掉。
+     *
+     * @param date  业务日期，空取当天
+     * @param orgNo 指定法人号，空表示全部法人
+     * @return 文件登记
+     */
+    @Transactional
+    public List<BankReconFile> fetch(LocalDate date, String orgNo) {
         if (!chaiBank.enabled()) {
             throw new BizException("未启用银行对接，无法拉取对账文件");
         }
         LocalDate day = date == null ? LocalDate.now() : date;
+        List<ChaiBankDtos.BankOrg> orgs = new ArrayList<>(chaiBank.orgs());
+        if (orgNo != null && !orgNo.isBlank()) {
+            orgs.removeIf(o -> !orgNo.equals(o.orgNo()));
+            if (orgs.isEmpty()) {
+                throw new BizException("银行法人不存在：" + orgNo);
+            }
+        }
         List<BankReconFile> result = new ArrayList<>();
-        for (ChaiBankDtos.BankOrg org : chaiBank.orgs()) {
+        for (ChaiBankDtos.BankOrg org : orgs) {
             ChaiBankDtos.BankReconFile bankFile = chaiBank.generateReconFile(org.orgNo(), day);
             result.add(importFile(bankFile, day));
         }
@@ -124,43 +147,67 @@ public class BankReconService {
         file.setChecksumOk(parsed.ok);
         file.setFetchTime(LocalDateTime.now());
 
-        lines.deleteByFile(file.getFileNo());
-        diffs.deleteByFile(file.getFileNo());
-
         if (!parsed.ok) {
+            // 文件校验失败：不删旧明细与人工核销结论，只登记这次被拒，等运营重新下发正确文件
             file.setStatus("REJECTED");
-            file.setMatchedCount(0);
-            file.setDiffCount(0);
             persist(file);
-            log.warn("bank recon file rejected fileNo={} reason={}", file.getFileNo(), parsed.reason);
+            log.warn("bank recon file rejected fileNo={} reason={} (保留上一轮明细与核销结论)",
+                     file.getFileNo(), parsed.reason);
             return file;
         }
+
+        // 重跑保护：删旧差异前，先把已人工核销的结论按业务键留一份快照
+        Map<String, BankReconDiff> resolvedSnapshot =
+                ReconResolutionPreserver.indexResolved(diffs.listByFile(file.getFileNo()));
 
         file.setStatus("PARSED");
         persist(file);
 
-        Set<String> orgAccounts = accountsOf(file.getOrgNo());
-        Set<String> matchedRefs = new HashSet<>();
-        int matched = 0;
-        int diffCount = 0;
+        ImportContext ctx = new ImportContext(file.getFileNo(), accountsOf(file.getOrgNo()));
         for (BankReconLine line : parsed.lines) {
             line.setFileNo(file.getFileNo());
-            match(line, file.getFileNo(), matchedRefs);
+            match(line, ctx);
             if ("MATCHED".equals(line.getMatchStatus()) || "IGNORED".equals(line.getMatchStatus())) {
-                matched++;
+                ctx.matched++;
             } else {
-                diffCount++;
+                ctx.diffCount++;
             }
+        }
+        ctx.diffCount += platformOnly(ctx, day);
+
+        // 差异先在内存算完并恢复人工核销结论，再统一删旧、落新，避免「删了人工结论才发现文件有问题」
+        ReconResolutionPreserver.apply(resolvedSnapshot, ctx.pendingDiffs);
+        lines.deleteByFile(file.getFileNo());
+        diffs.deleteByFile(file.getFileNo());
+        for (BankReconLine line : parsed.lines) {
             lines.insert(line);
         }
-        diffCount += platformOnly(file.getFileNo(), day, matchedRefs, orgAccounts);
+        for (BankReconDiff diff : ctx.pendingDiffs) {
+            diffs.insert(diff);
+        }
 
-        file.setMatchedCount(matched);
-        file.setDiffCount(diffCount);
+        file.setMatchedCount(ctx.matched);
+        file.setDiffCount(ctx.diffCount);
         files.updateById(file);
-        log.info("bank recon done fileNo={} org={} lines={} matched={} diff={}",
-                 file.getFileNo(), file.getOrgNo(), file.getLineCount(), matched, diffCount);
+        log.info("bank recon done fileNo={} org={} lines={} matched={} diff={} preservedResolutions={}",
+                 file.getFileNo(), file.getOrgNo(), file.getLineCount(), ctx.matched, ctx.diffCount,
+                 resolvedSnapshot.size());
         return file;
+    }
+
+    /** 一次文件导入的「在内存算完再统一落库」上下文。 */
+    private static final class ImportContext {
+        private final String fileNo;
+        private final Set<String> orgAccounts;
+        private final Set<String> matchedRefs = new HashSet<>();
+        private final List<BankReconDiff> pendingDiffs = new ArrayList<>();
+        private int matched;
+        private int diffCount;
+
+        private ImportContext(String fileNo, Set<String> orgAccounts) {
+            this.fileNo = fileNo;
+            this.orgAccounts = orgAccounts;
+        }
     }
 
     private void persist(BankReconFile file) {
@@ -172,7 +219,7 @@ public class BankReconService {
     }
 
     /** 单笔勾对：批次优先（收款），其次出款单（付款）。 */
-    private void match(BankReconLine line, String fileNo, Set<String> matchedRefs) {
+    private void match(BankReconLine line, ImportContext ctx) {
         if ("OPENING".equals(line.getBizType())) {
             line.setMatchStatus("IGNORED");
             return;
@@ -180,58 +227,58 @@ public class BankReconService {
         String ref = line.getRefNo();
         if (ref == null || ref.isBlank()) {
             line.setMatchStatus("BANK_ONLY");
-            diff(fileNo, line, "BANK_ONLY", 0, "银行流水未带业务单号，无法自动勾对");
+            diff(ctx, line, "BANK_ONLY", 0, "银行流水未带业务单号，无法自动勾对");
             return;
         }
         var batch = batches.findByBatchNo(ref);
         if (batch.isPresent()) {
             SettlementBatch b = batch.get();
-            settle(line, fileNo, matchedRefs, ref, b.getNetMinor(), b.getStatus().name());
+            settle(line, ctx, ref, b.getNetMinor(), b.getStatus().name());
             return;
         }
         var payout = payouts.findByPayoutNo(ref);
         if (payout.isPresent()) {
             SettlementPayout p = payout.get();
-            settle(line, fileNo, matchedRefs, ref, p.getNetMinor(), p.getStatus().name());
+            settle(line, ctx, ref, p.getNetMinor(), p.getStatus().name());
             return;
         }
         line.setMatchStatus("BANK_ONLY");
-        diff(fileNo, line, "BANK_ONLY", 0, "银行有、平台无该业务单号");
+        diff(ctx, line, "BANK_ONLY", 0, "银行有、平台无该业务单号");
     }
 
-    private void settle(BankReconLine line, String fileNo, Set<String> matchedRefs, String ref,
+    private void settle(BankReconLine line, ImportContext ctx, String ref,
                         long internalMinor, String internalStatus) {
         line.setInternalRef(ref);
-        matchedRefs.add(ref);
+        ctx.matchedRefs.add(ref);
         long bankMinor = line.getAmountMinor() == null ? 0 : line.getAmountMinor();
         if (bankMinor == internalMinor) {
             line.setMatchStatus("MATCHED");
             return;
         }
         line.setMatchStatus("AMOUNT_DIFF");
-        diff(fileNo, line, "AMOUNT_DIFF", internalMinor,
+        diff(ctx, line, "AMOUNT_DIFF", internalMinor,
              "金额不符（平台单状态 " + internalStatus + "）");
     }
 
     /** 平台有、银行没有：按业务单号反查，且只看属于该法人账户的单据。 */
-    private int platformOnly(String fileNo, LocalDate day, Set<String> matchedRefs, Set<String> orgAccounts) {
+    private int platformOnly(ImportContext ctx, LocalDate day) {
         int count = 0;
         for (SettlementBatch b : batches.findBySettleDateOrderByIdDesc(day)) {
-            if (b.getBankCreditedAt() == null || matchedRefs.contains(b.getBatchNo())
-                    || !orgAccounts.contains(b.getBankAccountNo())) {
+            if (b.getBankCreditedAt() == null || ctx.matchedRefs.contains(b.getBatchNo())
+                    || !ctx.orgAccounts.contains(b.getBankAccountNo())) {
                 continue;
             }
-            diffs.insert(buildDiff(fileNo, null, b.getBatchNo(), "PLATFORM_ONLY", 0, b.getNetMinor(),
+            ctx.pendingDiffs.add(buildDiff(ctx.fileNo, null, b.getBatchNo(), "PLATFORM_ONLY", 0, b.getNetMinor(),
                     "平台已确认入账，银行文件无此笔"));
             count++;
         }
         for (SettlementPayout p : payouts.findAllByOrderByIdDesc()) {
             if (p.getCompletedAt() == null || !p.getCompletedAt().toLocalDate().equals(day)
-                    || matchedRefs.contains(p.getPayoutNo())
-                    || !orgAccounts.contains(p.getSettleAccountNo())) {
+                    || ctx.matchedRefs.contains(p.getPayoutNo())
+                    || !ctx.orgAccounts.contains(p.getSettleAccountNo())) {
                 continue;
             }
-            diffs.insert(buildDiff(fileNo, null, p.getPayoutNo(), "PLATFORM_ONLY", 0, p.getNetMinor(),
+            ctx.pendingDiffs.add(buildDiff(ctx.fileNo, null, p.getPayoutNo(), "PLATFORM_ONLY", 0, p.getNetMinor(),
                     "平台已出款成功，银行文件无此笔"));
             count++;
         }
@@ -249,9 +296,10 @@ public class BankReconService {
         return set;
     }
 
-    private void diff(String fileNo, BankReconLine line, String type, long internalMinor, String remark) {
+    private void diff(ImportContext ctx, BankReconLine line, String type, long internalMinor, String remark) {
         long bankMinor = line.getAmountMinor() == null ? 0 : line.getAmountMinor();
-        diffs.insert(buildDiff(fileNo, line.getSeq(), line.getRefNo(), type, bankMinor, internalMinor, remark));
+        ctx.pendingDiffs.add(buildDiff(ctx.fileNo, line.getSeq(), line.getRefNo(), type,
+                bankMinor, internalMinor, remark));
     }
 
     private BankReconDiff buildDiff(String fileNo, Integer seq, String refNo, String type,

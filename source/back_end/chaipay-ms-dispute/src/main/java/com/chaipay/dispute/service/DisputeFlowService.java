@@ -17,7 +17,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 拒付全流程：受理 → 举证 → 仲裁 → 结案。
@@ -30,23 +32,26 @@ public class DisputeFlowService {
 
     private static final Logger log = LoggerFactory.getLogger(DisputeFlowService.class);
 
-    /** 各阶段默认天数，按卡组织常见时限取值。 */
-    private static final int RETRIEVAL_DAYS = 7;
-    private static final int CHARGEBACK_DAYS = 7;
-    private static final int REPRESENTMENT_DAYS = 7;
-    private static final int ARBITRATION_DAYS = 30;
+    /** 在途案件：逾期自动败诉只作用于这些状态，已结案不改动。 */
+    private static final Set<Enums.DisputeStatus> IN_FLIGHT = EnumSet.of(
+            Enums.DisputeStatus.WARNING,
+            Enums.DisputeStatus.CHARGEBACK_OPENED,
+            Enums.DisputeStatus.EVIDENCE_SUBMITTED);
 
     private final DisputeRepository disputes;
     private final ChargebackLifecycleRepository lifecycles;
     private final RepresentmentRepository representments;
     private final ArbitrationRepository arbitrations;
+    private final DisputeTiming timing;
 
     public DisputeFlowService(DisputeRepository disputes, ChargebackLifecycleRepository lifecycles,
-                              RepresentmentRepository representments, ArbitrationRepository arbitrations) {
+                              RepresentmentRepository representments, ArbitrationRepository arbitrations,
+                              DisputeTiming timing) {
         this.disputes = disputes;
         this.lifecycles = lifecycles;
         this.representments = representments;
         this.arbitrations = arbitrations;
+        this.timing = timing;
     }
 
     /** 某拒付单的完整流程。 */
@@ -83,7 +88,7 @@ public class DisputeFlowService {
         if (open != null) {
             return open;
         }
-        ChargebackLifecycle stage = newStage(disputeNo, "RETRIEVAL", RETRIEVAL_DAYS, note);
+        ChargebackLifecycle stage = newStage(disputeNo, "RETRIEVAL", timing.getRetrievalDays(), note);
         lifecycles.save(stage);
         dispute.setStatus(Enums.DisputeStatus.WARNING);
         disputes.save(dispute);
@@ -101,7 +106,7 @@ public class DisputeFlowService {
     public ChargebackLifecycle escalateToChargeback(String disputeNo, String note) {
         Dispute dispute = require(disputeNo);
         closeOpen(disputeNo, "转入正式拒付");
-        ChargebackLifecycle stage = newStage(disputeNo, "CHARGEBACK", CHARGEBACK_DAYS, note);
+        ChargebackLifecycle stage = newStage(disputeNo, "CHARGEBACK", timing.getChargebackDays(), note);
         lifecycles.save(stage);
         dispute.setStatus(Enums.DisputeStatus.CHARGEBACK_OPENED);
         disputes.save(dispute);
@@ -127,7 +132,7 @@ public class DisputeFlowService {
             throw new BizException("当前状态 " + dispute.getStatus() + " 不允许举证");
         }
         if (lifecycles.findOpenStage(disputeNo).isEmpty()) {
-            lifecycles.save(newStage(disputeNo, "CHARGEBACK", CHARGEBACK_DAYS, "举证前自动建阶段"));
+            lifecycles.save(newStage(disputeNo, "CHARGEBACK", timing.getChargebackDays(), "举证前自动建阶段"));
         }
         closeOpen(disputeNo, "已提交举证");
 
@@ -140,9 +145,9 @@ public class DisputeFlowService {
         rep.setStatus("SUBMITTED");
         representments.save(rep);
 
-        lifecycles.save(newStage(disputeNo, "REPRESENTMENT", REPRESENTMENT_DAYS, "等待发卡行复核"));
+        lifecycles.save(newStage(disputeNo, "REPRESENTMENT", timing.getRepresentmentDays(), "等待发卡行复核"));
         dispute.setStatus(Enums.DisputeStatus.EVIDENCE_SUBMITTED);
-        dispute.setNote(evidenceSummary.trim());
+        dispute.setNote(DisputeBankRef.merge(dispute.getNote(), evidenceSummary.trim()));
         disputes.save(dispute);
         return rep;
     }
@@ -167,7 +172,7 @@ public class DisputeFlowService {
         arbitration.setScheme(scheme == null || scheme.isBlank() ? "VISA" : scheme);
         arbitrations.save(arbitration);
 
-        ChargebackLifecycle stage = newStage(disputeNo, "ARBITRATION", ARBITRATION_DAYS, "等待卡组织裁决");
+        ChargebackLifecycle stage = newStage(disputeNo, "ARBITRATION", timing.getArbitrationDays(), "等待卡组织裁决");
         stage.setLifecycleNo(arbitration.getArbitrationNo());
         lifecycles.save(stage);
         return arbitration;
@@ -204,7 +209,7 @@ public class DisputeFlowService {
         } else {
             // 各承担一半时按输处理资金，备注写清分摊比例，避免财务二次解释
             dispute.setStatus(Enums.DisputeStatus.LOST);
-            dispute.setNote("仲裁裁决 SPLIT，费用各承担一半" + (note == null ? "" : "；" + note));
+            dispute.setNote(DisputeBankRef.merge(dispute.getNote(), "仲裁裁决 SPLIT，费用各承担一半" + (note == null ? "" : "；" + note)));
         }
         dispute.setResolvedAt(LocalDateTime.now());
         disputes.save(dispute);
@@ -216,9 +221,13 @@ public class DisputeFlowService {
     }
 
     /**
-     * 扫描逾期阶段：过截止日仍在处理中的，标记为完成并写明逾期，避免永远挂着。
+     * 扫描逾期阶段：过截止日仍在处理中的，关闭阶段并让对应案件自动败诉结案。
      *
-     * @return 处理的条数
+     * <p>F-009「超期自动败诉」：卡组织不等人，举证/调单阶段过点未处理，资金上按商户败诉处理
+     * （本金已随首案扣回，不再发生退款），案件落到 LOST 并写 resolvedAt，备注留痕且不覆盖银行单号前缀。
+     * 已结案（WON / LOST / ACCEPTED）的案件不再改动，保证幂等。
+     *
+     * @return 处理的阶段条数
      */
     @Transactional
     public int expireOverdue() {
@@ -227,8 +236,23 @@ public class DisputeFlowService {
             stage.setCompletedAt(LocalDateTime.now());
             stage.setNote((stage.getNote() == null ? "" : stage.getNote() + "；") + "逾期自动关闭");
             lifecycles.save(stage);
+            autoLose(stage);
         }
         return expired.size();
+    }
+
+    /** 阶段逾期 → 案件自动判负结案（仅在途案件，已结案不动）。 */
+    private void autoLose(ChargebackLifecycle stage) {
+        disputes.findByDisputeNo(stage.getDisputeNo()).ifPresent(dispute -> {
+            Enums.DisputeStatus status = dispute.getStatus();
+            if (status == null || IN_FLIGHT.contains(status)) {
+                dispute.setStatus(Enums.DisputeStatus.LOST);
+                dispute.setResolvedAt(LocalDateTime.now());
+                dispute.setNote(DisputeBankRef.merge(dispute.getNote(),
+                        "举证阶段 " + stage.getStage() + " 逾期，自动败诉结案"));
+                disputes.save(dispute);
+            }
+        });
     }
 
     // ------------------------------------------------------------ 内部

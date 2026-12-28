@@ -15,6 +15,7 @@ import com.chaipay.common.util.Hashing;
 import com.chaipay.common.util.IdGen;
 import com.chaipay.fx.entity.FxQuote;
 import com.chaipay.fx.service.FxService;
+import com.chaipay.fx.service.FxTraceService;
 import com.chaipay.fx.support.CurrencyMeta;
 import com.chaipay.ledger.dto.PostingDTO;
 import com.chaipay.ledger.service.LedgerService;
@@ -32,6 +33,7 @@ import com.chaipay.payment.repository.PaymentIntentRepository;
 import com.chaipay.payment.repository.RefundRepository;
 import com.chaipay.payment.vo.DailyBillVO;
 import com.chaipay.payment.vo.PaymentDetailVO;
+import com.chaipay.spi.RefundEligibilityPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -77,12 +79,17 @@ public class PaymentService {
     private final OutboxService outbox;
     /** 跨境收款要逐笔申报：请款成功的那一刻就落申报单，避免事后补报 */
     private final com.chaipay.fx.service.DeclarationService declarations;
+    /** 分账 / 拒付状态由 platform 侧实现，通过 core-spi 端口注入，避免反向依赖。 */
+    private final RefundEligibilityPort eligibility;
+    /** 换汇回溯：锁汇时登记报价使用，让交易与报价、成交、点差、凭证可举证。 */
+    private final FxTraceService fxTrace;
 
     public PaymentService(MerchantService merchantService, FxService fxService, ChannelService channelService,
                           RouterService routerService, AdapterRegistry adapterRegistry, LedgerService ledgerService,
                           RiskService riskService, IdempotencyService idem, PaymentIntentRepository intents,
                           PaymentAttemptRepository attempts, RefundRepository refunds, OutboxService outbox,
-                          com.chaipay.fx.service.DeclarationService declarations) {
+                          com.chaipay.fx.service.DeclarationService declarations,
+                          RefundEligibilityPort eligibility, FxTraceService fxTrace) {
         this.merchantService = merchantService;
         this.fxService = fxService;
         this.channelService = channelService;
@@ -96,6 +103,8 @@ public class PaymentService {
         this.refunds = refunds;
         this.outbox = outbox;
         this.declarations = declarations;
+        this.eligibility = eligibility;
+        this.fxTrace = fxTrace;
     }
 
     /**
@@ -175,6 +184,8 @@ public class PaymentService {
             }
             intent.setFxQuoteNo(quote.getQuoteNo());
             intent.setFxRate(quote.getClientRate());
+            // 报价使用留痕：交易单号绑定锁汇报价，供换汇回溯与点差/服务费举证
+            fxTrace.recordUsage(quote.getQuoteNo(), intent.getIntentNo(), req.amountMinor());
         }
 
         // 风控要求升验：先不调渠道，挂 PENDING_3DS，等商户/收银台确认
@@ -479,6 +490,7 @@ public class PaymentService {
             FxQuote quote = fxService.quote(merchant.getMerchantNo(), txCurrency, intent.getSettleCurrency());
             intent.setFxQuoteNo(quote.getQuoteNo());
             intent.setFxRate(quote.getClientRate());
+            fxTrace.recordUsage(quote.getQuoteNo(), intent.getIntentNo(), amountMinor);
         }
 
         intent.setStatus(Enums.PaymentStatus.AUTHORIZING);
@@ -649,6 +661,8 @@ public class PaymentService {
     @Transactional
     public PaymentDetailVO refund(String intentNo, long amountMinor, String reason,
                                   String ticketNo, String operator) {
+        // 商户自主退款 / 开放网关退款的统一资金边界，任何入口都绕不过
+        eligibility.assertRefundable(intentNo);
         PaymentIntent intent = requireIntent(intentNo);
         Refund refund = newRefund(intent, amountMinor, reason, ticketNo, operator);
         return settle(refund);
@@ -670,6 +684,7 @@ public class PaymentService {
     @Transactional
     public Refund createPendingRefund(String intentNo, long amountMinor, String reason,
                                       String ticketNo, String operator) {
+        eligibility.assertRefundable(intentNo);
         if (ticketNo == null || ticketNo.isBlank()) {
             throw new BizException(HttpStatus.BAD_REQUEST, "代客退款必须关联客服工单号");
         }
@@ -697,6 +712,8 @@ public class PaymentService {
         if (refund.getStatus() != Enums.RefundStatus.CREATED) {
             throw new BizException(HttpStatus.CONFLICT, "该退款单不在待执行状态：" + refund.getStatus());
         }
+        // 复核期间可能新开拒付或产生分账，出账前再问一次
+        eligibility.assertRefundable(refund.getIntentNo());
         if (approver != null && !approver.isBlank()) {
             refund.setOperator(refund.getOperator() == null ? approver
                     : refund.getOperator() + " / 复核 " + approver);

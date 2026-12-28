@@ -31,6 +31,18 @@ public interface DisputeRepository extends BaseRepository<Dispute> {
     }
 
     /**
+     * 按银行拒付单号查平台案件：银行单号以结构化前缀存于 note，这里用 like 精确匹配前缀段。
+     *
+     * @param likePattern 由 {@code DisputeBankRef.likePattern} 生成
+     * @return 匹配的案件
+     */
+    default List<Dispute> findByBankRef(String likePattern) {
+        return selectList(Wrappers.<Dispute>lambdaQuery()
+                .likeRight(Dispute::getNote, likePattern.replace("%", ""))
+                .orderByAsc(Dispute::getId));
+    }
+
+    /**
      * 后台列表分页：按状态与关键字过滤，总数由库统计。
      *
      * @param status  状态，null 则全部

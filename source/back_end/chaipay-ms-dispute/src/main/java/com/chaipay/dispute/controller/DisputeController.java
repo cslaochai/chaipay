@@ -33,17 +33,31 @@ public class DisputeController {
     }
 
     /**
-     * 开立拒付案件：资金当场从商户待结算扣回。
+     * 开立拒付案件：资金当场从商户待结算扣回；带银行单号时幂等、同名不同号可开二次拒付关联案。
      *
      * @param intentNo   支付意图号
      * @param reasonCode 卡组织原因码，可空
-     * @return 新建的案件
+     * @param bankRefNo  银行/卡组织拒付单号，可空
+     * @return 新建或已存在的案件
      */
     @PostMapping
     @PreAuthorize("hasAuthority('dispute:operate')")
     public ApiResult<Dispute> open(@RequestParam @NotBlank(message = "支付单号不能为空") String intentNo,
-                                   @RequestParam(required = false) String reasonCode) {
-        return ApiResult.ok(service.open(intentNo, reasonCode));
+                                   @RequestParam(required = false) String reasonCode,
+                                   @RequestParam(required = false) String bankRefNo) {
+        return ApiResult.ok(service.open(intentNo, reasonCode, bankRefNo));
+    }
+
+    /**
+     * 按银行/卡组织拒付单号查平台案件，返回平台侧状态（单号互通）。
+     *
+     * @param bankRefNo 银行拒付单号
+     * @return 平台案件列表
+     */
+    @GetMapping("/by-bank-ref")
+    @PreAuthorize("hasAuthority('dispute:view')")
+    public ApiResult<List<Dispute>> byBankRef(@RequestParam @NotBlank(message = "银行单号不能为空") String bankRefNo) {
+        return ApiResult.ok(service.findByBankRef(bankRefNo));
     }
 
     /**
@@ -77,17 +91,27 @@ public class DisputeController {
     }
 
     /**
-     * 提交举证材料。
+     * 提交举证材料：说明与材料凭证一起落表，且不覆盖银行单号前缀。
      *
      * @param disputeNo 案件号
-     * @param request   举证说明，可空
+     * @param request   举证说明与材料，可空
      * @return 更新后的案件
      */
     @PostMapping("/{disputeNo}/evidence")
     @PreAuthorize("hasAuthority('dispute:operate')")
     public ApiResult<Dispute> evidence(@PathVariable String disputeNo,
                                        @Valid @RequestBody(required = false) DisputeEvidenceDTO request) {
-        return ApiResult.ok(service.submitEvidence(disputeNo, request == null ? null : request.note()));
+        if (request == null) {
+            return ApiResult.ok(service.submitEvidence(disputeNo, null));
+        }
+        return ApiResult.ok(service.submitEvidence(disputeNo, request.note(), request.docType(), request.fileUrl()));
+    }
+
+    /** 某案件的举证材料列表。 */
+    @GetMapping("/{disputeNo}/documents")
+    @PreAuthorize("hasAuthority('dispute:view')")
+    public ApiResult<List<com.chaipay.dispute.entity.ChargebackDocument>> documents(@PathVariable String disputeNo) {
+        return ApiResult.ok(service.documentsOf(disputeNo));
     }
 
     /**

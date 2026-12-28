@@ -13,7 +13,8 @@ import java.time.LocalDateTime;
 
 /**
  * 出款明细：商户问「为什么少了两万块」时的唯一答案。
- * TRADE 正数、REFUND/CHARGEBACK/FEE 负数、ADJUST 补差，合计等于出款净额。
+ * TRADE 正数、REFUND/CHARGEBACK/FEE/HOLD 负数、ADJUST 补差，合计等于出款净额。
+ * HOLD 把在扣暂扣从笼统的「账本差额」里拆出来，sourceNo 直接是暂扣号，可逐笔追溯。
  */
 @TableName("payout_item")
 @Getter
@@ -27,6 +28,7 @@ public class PayoutItem {
     public static final String FEE = "FEE";
     public static final String ADJUST = "ADJUST";
     public static final String FX = "FX";
+    public static final String HOLD = "HOLD";
 
     /** 主键。 */
     @TableId(type = IdType.ASSIGN_ID)
