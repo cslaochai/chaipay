@@ -40,6 +40,18 @@ public class ClearingFileService {
         if (existing.isPresent()) {
             return existing.get();
         }
+        // uk_clearing_file_scope(channel_code, file_type, biz_date, currency) 决定同日同渠道
+        // 同币种只能有一份汇总文件；补批复用当日已下发文件，避免撞唯一键导致整批回滚
+        List<ClearingFile> sameDay = files.findByBizDate(batch.getSettleDate());
+        if (sameDay != null) {
+            for (ClearingFile f : sameDay) {
+                if (batch.getChannelCode().equals(f.getChannelCode())
+                        && "SETTLE".equals(f.getFileType())
+                        && batch.getCurrency().equals(f.getCurrency())) {
+                    return f;
+                }
+            }
+        }
         ClearingFile file = new ClearingFile();
         file.setFileNo(batch.getBatchNo());
         file.setChannelCode(batch.getChannelCode());

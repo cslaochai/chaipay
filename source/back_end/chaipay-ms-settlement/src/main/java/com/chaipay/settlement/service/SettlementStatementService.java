@@ -37,18 +37,51 @@ public class SettlementStatementService {
      * @param netMinor    净额（分）
      * @return 冻结的结算单
      */
+    /** settlement_statement.statement_no 为 varchar(40)；IdGen.next("STM") 固定 23 字符。 */
+    private static final int STATEMENT_NO_MAX = 40;
+    private static final int ID_SUFFIX_LEN = 23;
+
+    /**
+     * 结算单号前缀：短冻结键保留可读格式；长键（批次号:商户号:币种，实测约 68 字符）
+     * 压缩成 12 位稳定摘要，保证 前缀 + 23 位后缀 不超 40，且同键同前缀可幂等反查。
+     */
+    private static String statementPrefix(String freezeKey) {
+        String readable = "ST-" + freezeKey + "-";
+        if (readable.length() + ID_SUFFIX_LEN <= STATEMENT_NO_MAX) {
+            return readable;
+        }
+        return "ST-" + digest12(freezeKey) + "-";
+    }
+
+    private static String digest12(String value) {
+        try {
+            byte[] bytes = java.security.MessageDigest.getInstance("MD5")
+                    .digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(12);
+            for (int i = 0; i < 6; i++) {
+                sb.append(String.format("%02x", bytes[i]));
+            }
+            return sb.toString();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("MD5 unavailable", e);
+        }
+    }
+
     @Transactional
     public SettlementStatement freeze(String freezeKey, String merchantNo, LocalDate periodStart,
                                       LocalDate periodEnd, String currency, long netMinor) {
         // 幂等键编码进结算单号前缀的一部分：用冻结键反查，避免重复落单
+        String prefix = statementPrefix(freezeKey);
         List<SettlementStatement> all = statements.listRecent(1000);
-        for (SettlementStatement s : all) {
-            if (s.getStatementNo() != null && s.getStatementNo().startsWith("ST-" + freezeKey + "-")) {
-                return s;
+        if (all != null) {
+            for (SettlementStatement s : all) {
+                if (s.getStatementNo() != null && s.getStatementNo().startsWith(prefix)) {
+                    return s;
+                }
             }
         }
         SettlementStatement s = new SettlementStatement();
-        s.setStatementNo("ST-" + freezeKey + "-" + IdGen.next("STM"));
+        s.setStatementNo(prefix + IdGen.next("STM"));
         s.setMerchantNo(merchantNo);
         s.setPeriodStart(periodStart);
         s.setPeriodEnd(periodEnd);
